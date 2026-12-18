@@ -105,10 +105,15 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 }
 
 #[tauri::command]
-pub fn set_settings(state: State<'_, AppState>, settings: Settings) -> CmdResult<Settings> {
+pub fn set_settings(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> CmdResult<Settings> {
     let s = settings.sanitized();
     s.save(state.manager.engine().db()).map_err(err)?;
     state.manager.engine().set_connections(s.connections);
+    crate::tray::set_language(&app, crate::tray::language(&s));
     Ok(s)
 }
 

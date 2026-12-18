@@ -3,13 +3,14 @@
 mod commands;
 mod platform;
 mod settings;
+mod tray;
 
 use std::sync::Arc;
 
 use rafaga_core::db::Db;
 use rafaga_core::storage::FsBackend;
 use rafaga_core::{Engine, EngineConfig, Event, Manager};
-use tauri::{Emitter, Manager as _, RunEvent};
+use tauri::{Emitter, Manager as _, RunEvent, WindowEvent};
 
 pub use settings::Settings;
 
@@ -50,10 +51,19 @@ pub fn run() {
             let manager = tauri::async_runtime::block_on(async { Manager::new(engine) })?;
             forward_events(app.handle().clone(), manager.clone());
             app.manage(AppState {
-                manager,
+                manager: manager.clone(),
                 _log_guard: log_guard,
             });
+            tray::create(app.handle(), tray::language(&settings))?;
+            tray::set_errors(app.handle(), failed_count(&manager));
             Ok(())
+        })
+        // Closing the window keeps downloads running in the menu bar.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::list,
@@ -73,13 +83,29 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");
 
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|handle, event| match event {
+        RunEvent::Exit => {
             // Save progress of running downloads before the process ends.
             let manager = handle.state::<AppState>().manager.clone();
             tauri::async_runtime::block_on(manager.shutdown());
         }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => tray::show_main(handle),
+        _ => {}
     });
+}
+
+fn failed_count(manager: &Manager) -> usize {
+    manager
+        .engine()
+        .db()
+        .list()
+        .map(|l| {
+            l.iter()
+                .filter(|d| d.status == rafaga_core::db::Status::Failed)
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 /// Sends core events to the webview and reacts to the ones the platform
@@ -110,7 +136,9 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
                         })
                         .unwrap_or(false);
                     awake.set(active);
+                    tray::set_errors(&app, failed_count(&manager));
                 }
+                Event::Removed { .. } => tray::set_errors(&app, failed_count(&manager)),
                 Event::Completed { file_path, .. } => {
                     platform::mark_quarantined(file_path);
                 }
