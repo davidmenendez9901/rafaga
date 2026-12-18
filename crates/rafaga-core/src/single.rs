@@ -1,0 +1,151 @@
+//! Single-connection download: fallback when the server has no `Range`
+//! support or does not report a size.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use futures_util::StreamExt;
+use reqwest::header;
+use reqwest::{Client, StatusCode};
+use tokio_util::sync::CancellationToken;
+
+use crate::db::{Db, Download, Status};
+use crate::engine::{PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking};
+use crate::error::{Error, Result};
+use crate::storage::Storage;
+
+pub(crate) async fn run(
+    db: &Db,
+    client: &Client,
+    storage: Arc<dyn Storage>,
+    d: &Download,
+    cancel: &CancellationToken,
+    on_progress: &impl Fn(Progress),
+) -> Result<RunOutcome> {
+    let segment = db.segments(d.id)?[0];
+    let mut offset = segment.downloaded;
+    let mut total = d.total_size;
+
+    let mut req = client.get(&d.url);
+    if offset > 0 {
+        req = req.header(header::RANGE, format!("bytes={offset}-"));
+    }
+    let resp = req.send().await?;
+    match resp.status() {
+        StatusCode::PARTIAL_CONTENT => {}
+        StatusCode::OK if offset > 0 => {
+            tracing::info!(id = d.id, "server ignored Range; restarting from zero");
+            db.set_segment_progress(segment.id, 0)?;
+            offset = 0;
+        }
+        s if s.is_success() => {}
+        s => return Err(Error::Status(s.as_u16())),
+    }
+    if total.is_none() && offset == 0 {
+        total = resp.content_length();
+    }
+
+    let mut w = Writer {
+        storage,
+        db,
+        segment_id: segment.id,
+        id: d.id,
+        total,
+        written: offset,
+        buf: Vec::with_capacity(WRITE_BUFFER),
+        last_persist: Instant::now(),
+        last_persisted: offset,
+    };
+    let mut stream = resp.bytes_stream();
+    loop {
+        let next = tokio::select! {
+            _ = cancel.cancelled() => {
+                w.persist(on_progress).await?;
+                return Ok(RunOutcome::Paused);
+            }
+            next = stream.next() => next,
+        };
+        match next {
+            None => break,
+            Some(Err(e)) => {
+                w.persist(on_progress).await?;
+                return Err(e.into());
+            }
+            Some(Ok(bytes)) => {
+                w.buf.extend_from_slice(&bytes);
+                if w.buf.len() >= WRITE_BUFFER {
+                    w.write_buffer().await?;
+                }
+                if w.last_persist.elapsed() >= PERSIST_INTERVAL {
+                    w.persist(on_progress).await?;
+                    if db.status(d.id)? == Some(Status::Paused) {
+                        return Ok(RunOutcome::Paused);
+                    }
+                }
+            }
+        }
+    }
+    w.persist(on_progress).await?;
+    let got = w.written;
+    if let Some(expected) = total
+        && got != expected
+    {
+        return Err(Error::SizeMismatch { expected, got });
+    }
+    // Trim leftovers from an older, longer attempt.
+    let storage = w.storage.clone();
+    blocking(move || {
+        storage.set_len(got)?;
+        storage.sync()
+    })
+    .await?;
+    Ok(RunOutcome::Completed)
+}
+
+/// Buffers incoming bytes and persists progress in the crash-safe order:
+/// write → fsync → database row.
+struct Writer<'a> {
+    storage: Arc<dyn Storage>,
+    db: &'a Db,
+    segment_id: i64,
+    id: i64,
+    total: Option<u64>,
+    written: u64,
+    buf: Vec<u8>,
+    last_persist: Instant,
+    last_persisted: u64,
+}
+
+impl Writer<'_> {
+    async fn write_buffer(&mut self) -> Result<()> {
+        if self.buf.is_empty() {
+            return Ok(());
+        }
+        let data = std::mem::replace(&mut self.buf, Vec::with_capacity(WRITE_BUFFER));
+        let len = data.len() as u64;
+        let storage = self.storage.clone();
+        let offset = self.written;
+        blocking(move || storage.write_at(offset, &data)).await?;
+        self.written += len;
+        Ok(())
+    }
+
+    async fn persist(&mut self, on_progress: &impl Fn(Progress)) -> Result<()> {
+        self.write_buffer().await?;
+        let storage = self.storage.clone();
+        blocking(move || storage.sync()).await?;
+        self.db
+            .set_segment_progress(self.segment_id, self.written)?;
+        let elapsed = self.last_persist.elapsed().as_secs_f64().max(1e-3);
+        on_progress(Progress {
+            id: self.id,
+            downloaded: self.written,
+            total: self.total,
+            speed: (self.written - self.last_persisted) as f64 / elapsed,
+            connections: 1,
+        });
+        self.last_persisted = self.written;
+        self.last_persist = Instant::now();
+        Ok(())
+    }
+}

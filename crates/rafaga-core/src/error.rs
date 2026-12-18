@@ -19,6 +19,16 @@ pub enum Error {
     ResumeBlocked(String),
     #[error("size mismatch: expected {expected} bytes, got {got}")]
     SizeMismatch { expected: u64, got: u64 },
+    #[error("the server stopped honoring byte ranges")]
+    RangeNotHonored,
+    #[error("a connection closed before its segment was complete")]
+    IncompleteSegment,
+    #[error("{algo} checksum mismatch: expected {expected}, got {actual}")]
+    ChecksumMismatch {
+        algo: &'static str,
+        expected: String,
+        actual: String,
+    },
     #[error("invalid URL: {0}")]
     InvalidUrl(String),
     #[error("internal task failed: {0}")]

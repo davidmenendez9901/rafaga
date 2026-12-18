@@ -35,6 +35,9 @@ const MIGRATIONS: &[&str] = &[
         key    TEXT PRIMARY KEY,
         value  TEXT NOT NULL
     );",
+    // 2 — optional checksum verification
+    "ALTER TABLE downloads ADD COLUMN checksum_algo TEXT;
+     ALTER TABLE downloads ADD COLUMN checksum_hex TEXT;",
 ];
 
 /// Lifecycle state of a download.
@@ -88,6 +91,39 @@ pub struct Download {
     pub last_modified: Option<String>,
     pub status: Status,
     pub error: Option<String>,
+    /// Expected checksum, verified after completion.
+    pub checksum: Option<Checksum>,
+}
+
+/// Supported checksum algorithms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChecksumAlgo {
+    Sha256,
+    Md5,
+}
+
+impl ChecksumAlgo {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ChecksumAlgo::Sha256 => "sha256",
+            ChecksumAlgo::Md5 => "md5",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "sha256" => Some(ChecksumAlgo::Sha256),
+            "md5" => Some(ChecksumAlgo::Md5),
+            _ => None,
+        }
+    }
+}
+
+/// An expected checksum (lowercase hex).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checksum {
+    pub algo: ChecksumAlgo,
+    pub hex: String,
 }
 
 /// Fields needed to create a download.
@@ -99,6 +135,7 @@ pub struct NewDownload {
     pub accepts_ranges: bool,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
+    pub checksum: Option<Checksum>,
 }
 
 /// A byte range of a download. `end` is inclusive; `None` when the size is unknown.
@@ -159,8 +196,8 @@ impl Db {
         let now = now();
         tx.execute(
             "INSERT INTO downloads (url, file_path, total_size, accepts_ranges, etag,
-                 last_modified, status, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                 last_modified, status, created_at, updated_at, checksum_algo, checksum_hex)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10)",
             params![
                 d.url,
                 d.file_path.to_string_lossy(),
@@ -169,7 +206,9 @@ impl Db {
                 d.etag,
                 d.last_modified,
                 Status::Queued.as_str(),
-                now
+                now,
+                d.checksum.as_ref().map(|c| c.algo.as_str()),
+                d.checksum.as_ref().map(|c| c.hex.to_ascii_lowercase()),
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -233,13 +272,59 @@ impl Db {
         Ok(())
     }
 
-    /// Resets all segments to zero progress (e.g. server does not support resume).
+    /// Replaces all segments with one segment at zero progress (restart from
+    /// scratch, e.g. the server no longer supports resume).
     pub fn reset_progress(&self, download_id: i64) -> rusqlite::Result<()> {
-        self.conn().execute(
-            "UPDATE segments SET downloaded = 0 WHERE download_id = ?1",
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let total: Option<i64> = tx.query_row(
+            "SELECT total_size FROM downloads WHERE id = ?1",
             [download_id],
+            |r| r.get(0),
         )?;
-        Ok(())
+        tx.execute("DELETE FROM segments WHERE download_id = ?1", [download_id])?;
+        tx.execute(
+            "INSERT INTO segments (download_id, start, end, downloaded) VALUES (?1, 0, ?2, 0)",
+            params![download_id, total.and_then(|t| t.checked_sub(1))],
+        )?;
+        tx.commit()
+    }
+
+    /// Splits a segment: `segment_id` now ends at `new_end` (inclusive) and a new
+    /// segment `[new_end + 1, old_end]` is created. Returns the new segment id.
+    pub fn split_segment(
+        &self,
+        download_id: i64,
+        segment_id: i64,
+        new_end: u64,
+        old_end: u64,
+    ) -> rusqlite::Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE segments SET end = ?2 WHERE id = ?1",
+            params![segment_id, to_i64(new_end)],
+        )?;
+        tx.execute(
+            "INSERT INTO segments (download_id, start, end, downloaded) VALUES (?1, ?2, ?3, 0)",
+            params![download_id, to_i64(new_end + 1), to_i64(old_end)],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Records progress of several segments atomically. Call only after the data is synced.
+    pub fn persist_progress(&self, progress: &[(i64, u64)]) -> rusqlite::Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare("UPDATE segments SET downloaded = ?2 WHERE id = ?1")?;
+            for (id, downloaded) in progress {
+                stmt.execute(params![id, to_i64(*downloaded)])?;
+            }
+        }
+        tx.commit()
     }
 
     /// Updates size and validators after a new probe, and rewrites the single segment end.
@@ -318,8 +403,8 @@ impl Db {
     }
 }
 
-const DOWNLOAD_COLS: &str =
-    "id, url, file_path, total_size, accepts_ranges, etag, last_modified, status, error";
+const DOWNLOAD_COLS: &str = "id, url, file_path, total_size, accepts_ranges, etag, \
+     last_modified, status, error, checksum_algo, checksum_hex";
 
 fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
     Ok(Download {
@@ -332,6 +417,15 @@ fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
         last_modified: r.get(6)?,
         status: Status::parse(&r.get::<_, String>(7)?)?,
         error: r.get(8)?,
+        checksum: match (
+            r.get::<_, Option<String>>(9)?,
+            r.get::<_, Option<String>>(10)?,
+        ) {
+            (Some(algo), Some(hex)) => {
+                ChecksumAlgo::parse(&algo).map(|algo| Checksum { algo, hex })
+            }
+            _ => None,
+        },
     })
 }
 
@@ -373,6 +467,7 @@ mod tests {
             accepts_ranges: true,
             etag: Some("\"x\"".into()),
             last_modified: None,
+            checksum: None,
         }
     }
 
@@ -436,6 +531,42 @@ mod tests {
         assert!(db.delete(id).unwrap());
         assert!(db.get(id).unwrap().is_none());
         assert!(db.segments(id).unwrap().is_empty(), "segments cascade");
+    }
+
+    #[test]
+    fn split_and_persist_segments() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db.insert_download(&sample("/tmp/a")).unwrap();
+        let first = db.segments(id).unwrap()[0].id;
+        let second = db.split_segment(id, first, 49, 99).unwrap();
+        db.persist_progress(&[(first, 10), (second, 5)]).unwrap();
+        let segs = db.segments(id).unwrap();
+        assert_eq!(
+            segs.iter()
+                .map(|s| (s.start, s.end, s.downloaded))
+                .collect::<Vec<_>>(),
+            vec![(0, Some(49), 10), (50, Some(99), 5)]
+        );
+        db.reset_progress(id).unwrap();
+        let segs = db.segments(id).unwrap();
+        assert_eq!(segs.len(), 1);
+        assert_eq!(
+            (segs[0].start, segs[0].end, segs[0].downloaded),
+            (0, Some(99), 0)
+        );
+    }
+
+    #[test]
+    fn stores_checksum() {
+        let db = Db::open_in_memory().unwrap();
+        let mut d = sample("/tmp/c");
+        d.checksum = Some(Checksum {
+            algo: ChecksumAlgo::Sha256,
+            hex: "ABCD".into(),
+        });
+        let id = db.insert_download(&d).unwrap();
+        let c = db.get(id).unwrap().unwrap().checksum.unwrap();
+        assert_eq!((c.algo, c.hex.as_str()), (ChecksumAlgo::Sha256, "abcd"));
     }
 
     #[test]

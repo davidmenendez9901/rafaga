@@ -5,18 +5,28 @@ use std::time::Duration;
 
 use rafaga_core::db::{Db, Status};
 use rafaga_core::storage::{FsBackend, Storage, StorageBackend};
-use rafaga_core::{AddOptions, Engine, Error, RunOutcome};
+use rafaga_core::{AddOptions, Engine, EngineConfig, Error, RunOutcome};
 use rafaga_testkit::{ServerConfig, TestServer, test_content};
 use tokio_util::sync::CancellationToken;
 
+/// Single-connection engine: these tests cover the one-connection path
+/// (multi-connection behavior lives in tests/multi.rs).
 fn engine(backend: Arc<dyn StorageBackend>) -> Engine {
-    Engine::new(Arc::new(Db::open_in_memory().unwrap()), backend).unwrap()
+    Engine::with_config(
+        Arc::new(Db::open_in_memory().unwrap()),
+        backend,
+        EngineConfig {
+            connections: 1,
+            ..Default::default()
+        },
+    )
+    .unwrap()
 }
 
 fn opts(dir: &Path) -> AddOptions {
     AddOptions {
         dir: dir.to_path_buf(),
-        file_name: None,
+        ..Default::default()
     }
 }
 

@@ -10,6 +10,8 @@ use std::sync::Arc;
 pub trait Storage: Send + Sync {
     /// Writes all of `buf` at `offset`.
     fn write_at(&self, offset: u64, buf: &[u8]) -> io::Result<()>;
+    /// Reads up to `buf.len()` bytes at `offset`; returns the number read (0 at EOF).
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize>;
     /// Makes written data durable (`fsync` of the data).
     fn sync(&self) -> io::Result<()>;
     /// Sets the file length (preallocation or truncation).
@@ -105,6 +107,18 @@ impl Storage for FileStorage {
         Ok(())
     }
 
+    #[cfg(unix)]
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
+        use std::os::unix::fs::FileExt;
+        self.file.read_at(buf, offset)
+    }
+
+    #[cfg(windows)]
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
+        use std::os::windows::fs::FileExt;
+        self.file.seek_read(buf, offset)
+    }
+
     fn sync(&self) -> io::Result<()> {
         self.file.sync_data()
     }
@@ -133,6 +147,9 @@ mod tests {
         s.sync().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"helloworld");
         assert_eq!(s.len().unwrap(), 10);
+        let mut buf = [0u8; 5];
+        assert_eq!(s.read_at(5, &mut buf).unwrap(), 5);
+        assert_eq!(&buf, b"world");
     }
 
     #[test]

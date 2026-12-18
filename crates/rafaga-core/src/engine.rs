@@ -1,31 +1,53 @@
-//! Download engine. Sprint 2: single-connection downloads with crash-safe resume.
+//! Download engine: registers downloads and runs them over one connection
+//! (fallback) or several with dynamic splitting.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use futures_util::StreamExt;
-use reqwest::header;
-use reqwest::{Client, StatusCode};
+use reqwest::Client;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Db, Download, NewDownload, Status};
+use crate::db::{Checksum, Db, Download, NewDownload, Status};
 use crate::error::{Error, Result};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
-use crate::storage::{Storage, StorageBackend};
+use crate::storage::StorageBackend;
 
 /// Bytes buffered in memory before a positional write.
-const WRITE_BUFFER: usize = 1024 * 1024;
+pub(crate) const WRITE_BUFFER: usize = 1024 * 1024;
 /// How often progress is synced to disk and persisted.
-const PERSIST_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const PERSIST_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Maximum connections per download.
+pub const MAX_CONNECTIONS: usize = 16;
+
+/// Engine tuning.
+#[derive(Debug, Clone)]
+pub struct EngineConfig {
+    /// Connections per download (1..=16).
+    pub connections: usize,
+    /// Never create segments smaller than this when splitting.
+    pub min_split: u64,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            connections: 8,
+            min_split: 1024 * 1024,
+        }
+    }
+}
 
 /// Options for [`Engine::add`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct AddOptions {
     /// Target directory.
     pub dir: PathBuf,
     /// Overrides the detected file name.
     pub file_name: Option<String>,
+    /// Expected checksum, verified after completion.
+    pub checksum: Option<Checksum>,
 }
 
 /// Progress snapshot passed to the progress callback.
@@ -37,6 +59,8 @@ pub struct Progress {
     pub total: Option<u64>,
     /// Bytes per second since the previous snapshot.
     pub speed: f64,
+    /// Open connections.
+    pub connections: usize,
 }
 
 /// How a run ended without error.
@@ -51,19 +75,35 @@ pub struct Engine {
     db: Arc<Db>,
     backend: Arc<dyn StorageBackend>,
     client: Client,
+    config: EngineConfig,
 }
 
 impl Engine {
     pub fn new(db: Arc<Db>, backend: Arc<dyn StorageBackend>) -> Result<Self> {
+        Self::with_config(db, backend, EngineConfig::default())
+    }
+
+    pub fn with_config(
+        db: Arc<Db>,
+        backend: Arc<dyn StorageBackend>,
+        mut config: EngineConfig,
+    ) -> Result<Self> {
+        config.connections = config.connections.clamp(1, MAX_CONNECTIONS);
+        config.min_split = config.min_split.max(1);
         Ok(Self {
             db,
             backend,
             client: http_client()?,
+            config,
         })
     }
 
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    pub fn config(&self) -> &EngineConfig {
+        &self.config
     }
 
     /// Probes `url` and registers a queued download. Does not start it.
@@ -86,6 +126,7 @@ impl Engine {
             accepts_ranges: info.accepts_ranges,
             etag: info.etag,
             last_modified: info.last_modified,
+            checksum: opts.checksum.clone(),
         })?;
         tracing::info!(id, url, "download added");
         Ok(id)
@@ -124,7 +165,7 @@ impl Engine {
             return Ok(RunOutcome::Completed);
         }
         self.db.set_status(id, Status::Downloading, None)?;
-        let result = self.run_single(&d, &cancel, &on_progress).await;
+        let result = self.run_inner(&d, &cancel, &on_progress).await;
         match &result {
             Ok(RunOutcome::Completed) => self.db.set_status(id, Status::Completed, None)?,
             Ok(RunOutcome::Paused) => self.db.set_status(id, Status::Paused, None)?,
@@ -137,105 +178,69 @@ impl Engine {
         result
     }
 
-    async fn run_single(
+    async fn run_inner(
         &self,
         d: &Download,
         cancel: &CancellationToken,
         on_progress: &impl Fn(Progress),
     ) -> Result<RunOutcome> {
-        let segment = self.db.segments(d.id)?[0];
-        let mut offset = segment.downloaded;
-        let mut total = d.total_size;
-
-        if offset > 0 {
+        let mut d = d.clone();
+        if self.db.downloaded(d.id)? > 0 {
             let info = probe(&self.client, &d.url).await?;
-            check_unchanged(d, &info)?;
-            if !info.accepts_ranges {
-                tracing::info!(id = d.id, "server does not support resume; restarting");
+            check_unchanged(&d, &info)?;
+            if !info.accepts_ranges && d.accepts_ranges {
+                tracing::info!(id = d.id, "server no longer supports resume; restarting");
                 self.db.reset_progress(d.id)?;
-                offset = 0;
+                d.accepts_ranges = false;
             }
         }
-        if let Some(t) = total {
+        let done = self.db.downloaded(d.id)?;
+        if let Some(t) = d.total_size {
             let dir = d.file_path.parent().unwrap_or(Path::new("."));
-            self.ensure_space(dir, t.saturating_sub(offset))?;
+            self.ensure_space(dir, t.saturating_sub(done))?;
         }
 
         let storage = self.backend.open(&d.file_path)?;
-        let mut req = self.client.get(&d.url);
-        if offset > 0 {
-            req = req.header(header::RANGE, format!("bytes={offset}-"));
-        }
-        let resp = req.send().await?;
-        match resp.status() {
-            StatusCode::PARTIAL_CONTENT => {}
-            StatusCode::OK if offset > 0 => {
-                tracing::info!(id = d.id, "server ignored Range; restarting from zero");
-                self.db.reset_progress(d.id)?;
-                offset = 0;
+        let outcome = match d.total_size {
+            Some(total) if d.accepts_ranges && total > 0 => {
+                crate::multi::run(
+                    &self.db,
+                    &self.client,
+                    storage.clone(),
+                    &d,
+                    total,
+                    &self.config,
+                    cancel,
+                    on_progress,
+                )
+                .await?
             }
-            s if s.is_success() => {}
-            s => return Err(Error::Status(s.as_u16())),
-        }
-        if total.is_none() && offset == 0 {
-            total = resp.content_length();
-        }
-
-        let mut w = Writer {
-            storage,
-            db: &self.db,
-            segment_id: segment.id,
-            id: d.id,
-            total,
-            written: offset,
-            buf: Vec::with_capacity(WRITE_BUFFER),
-            last_persist: Instant::now(),
-            last_persisted: offset,
+            _ => {
+                if self.db.segments(d.id)?.len() > 1 {
+                    self.db.reset_progress(d.id)?;
+                }
+                crate::single::run(
+                    &self.db,
+                    &self.client,
+                    storage.clone(),
+                    &d,
+                    cancel,
+                    on_progress,
+                )
+                .await?
+            }
         };
-        let mut stream = resp.bytes_stream();
-        loop {
-            let next = tokio::select! {
-                _ = cancel.cancelled() => {
-                    w.persist(on_progress).await?;
-                    return Ok(RunOutcome::Paused);
-                }
-                next = stream.next() => next,
-            };
-            match next {
-                None => break,
-                Some(Err(e)) => {
-                    w.persist(on_progress).await?;
-                    return Err(e.into());
-                }
-                Some(Ok(bytes)) => {
-                    w.buf.extend_from_slice(&bytes);
-                    if w.buf.len() >= WRITE_BUFFER {
-                        w.write_buffer().await?;
-                    }
-                    if w.last_persist.elapsed() >= PERSIST_INTERVAL {
-                        w.persist(on_progress).await?;
-                        if self.db.status(d.id)? == Some(Status::Paused) {
-                            return Ok(RunOutcome::Paused);
-                        }
-                    }
-                }
-            }
-        }
-        w.persist(on_progress).await?;
-        let got = w.written;
-        if let Some(expected) = total
-            && got != expected
+        if outcome == RunOutcome::Completed
+            && let Some(expected) = d.checksum.clone()
         {
-            return Err(Error::SizeMismatch { expected, got });
+            tracing::info!(
+                id = d.id,
+                algo = expected.algo.as_str(),
+                "verifying checksum"
+            );
+            blocking(move || crate::verify::verify(storage, &expected)).await?;
         }
-        // Trim leftovers from an older, longer attempt.
-        let storage = w.storage.clone();
-        tokio::task::spawn_blocking(move || {
-            storage.set_len(got)?;
-            storage.sync()
-        })
-        .await??;
-        Ok(RunOutcome::Completed)
+        Ok(outcome)
     }
 
     fn ensure_space(&self, dir: &Path, needed: u64) -> Result<()> {
@@ -267,52 +272,14 @@ impl Engine {
     }
 }
 
-/// Buffers incoming bytes and persists progress in the crash-safe order:
-/// write → fsync → database row.
-struct Writer<'a> {
-    storage: Arc<dyn Storage>,
-    db: &'a Db,
-    segment_id: i64,
-    id: i64,
-    total: Option<u64>,
-    /// Bytes handed to the storage (written, maybe not yet synced) plus offset.
-    written: u64,
-    buf: Vec<u8>,
-    last_persist: Instant,
-    last_persisted: u64,
-}
-
-impl Writer<'_> {
-    async fn write_buffer(&mut self) -> Result<()> {
-        if self.buf.is_empty() {
-            return Ok(());
-        }
-        let data = std::mem::replace(&mut self.buf, Vec::with_capacity(WRITE_BUFFER));
-        let len = data.len() as u64;
-        let storage = self.storage.clone();
-        let offset = self.written;
-        tokio::task::spawn_blocking(move || storage.write_at(offset, &data)).await??;
-        self.written += len;
-        Ok(())
-    }
-
-    async fn persist(&mut self, on_progress: &impl Fn(Progress)) -> Result<()> {
-        self.write_buffer().await?;
-        let storage = self.storage.clone();
-        tokio::task::spawn_blocking(move || storage.sync()).await??;
-        self.db
-            .set_segment_progress(self.segment_id, self.written)?;
-        let elapsed = self.last_persist.elapsed().as_secs_f64().max(1e-3);
-        on_progress(Progress {
-            id: self.id,
-            downloaded: self.written,
-            total: self.total,
-            speed: (self.written - self.last_persisted) as f64 / elapsed,
-        });
-        self.last_persisted = self.written;
-        self.last_persist = Instant::now();
-        Ok(())
-    }
+/// Runs blocking storage work off the async threads.
+pub(crate) async fn blocking<T, E, F>(f: F) -> Result<T>
+where
+    T: Send + 'static,
+    E: Into<Error> + Send + 'static,
+    F: FnOnce() -> std::result::Result<T, E> + Send + 'static,
+{
+    tokio::task::spawn_blocking(move || f().map_err(Into::into)).await?
 }
 
 /// Safe resume: refuse to continue if the remote file is not the same one.
@@ -335,7 +302,8 @@ fn check_unchanged(d: &Download, info: &RemoteInfo) -> Result<()> {
     Ok(())
 }
 
-/// HTTP client. HTTP/1.1 only (plan.md §2a): later, one TCP connection per segment.
+/// HTTP client. HTTP/1.1 only (plan.md §2a): concurrent requests each get
+/// their own TCP connection, so N segments really use N connections.
 pub fn http_client() -> Result<Client> {
     Ok(Client::builder()
         .http1_only()
