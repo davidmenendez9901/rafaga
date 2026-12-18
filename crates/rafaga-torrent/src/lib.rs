@@ -7,11 +7,13 @@
 //! is off: Ráfaga's database keeps the metainfo and the file selection, and
 //! a resumed torrent re-checks the pieces already on disk.
 
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use librqbit::api::TorrentIdOrHash;
@@ -23,6 +25,7 @@ use librqbit::{
 };
 use rafaga_core::db::TorrentRecord;
 use rafaga_core::probe::sanitize_file_name;
+use rafaga_core::ratelimit::{RateLimiter, leftover_budget};
 use rafaga_core::torrent::{BoxFuture, TorrentProgress, TorrentRun, TorrentRunner};
 use rafaga_core::{Error, Result, RunOutcome};
 use tokio::sync::OnceCell;
@@ -132,6 +135,30 @@ fn info_of<B: AsRef<[u8]>>(
     })
 }
 
+/// Sets the torrent session's download limit. Every `set` builds a new
+/// librqbit limiter with a full second of burst, so it only follows real
+/// changes (see [`needs_update`]).
+fn set_session_budget(session: &Session, budget: Option<u64>) {
+    let current = session
+        .ratelimits
+        .get_download_bps()
+        .map(|b| u64::from(b.get()));
+    if needs_update(current, budget) {
+        session.ratelimits.set_download_bps(budget.map(|b| {
+            NonZeroU32::new(u32::try_from(b).unwrap_or(u32::MAX)).unwrap_or(NonZeroU32::MIN)
+        }));
+    }
+}
+
+/// Whether the session limit should move from `current` to `budget`:
+/// on/off changes always, otherwise only beyond 20 %.
+fn needs_update(current: Option<u64>, budget: Option<u64>) -> bool {
+    match (current, budget) {
+        (Some(c), Some(b)) => c.abs_diff(b) * 5 > c,
+        (c, b) => c.is_some() != b.is_some(),
+    }
+}
+
 fn err(e: impl std::fmt::Display) -> Error {
     Error::Torrent(format!("{e:#}"))
 }
@@ -144,6 +171,11 @@ pub struct LibrqbitRunner {
 struct Inner {
     config: Config,
     session: OnceCell<Arc<Session>>,
+    /// Own limit each torrent was added with (info hash → bytes/s).
+    own_limits: Mutex<HashMap<String, u64>>,
+    /// Bytes torrents charged to the global limiter.
+    torrent_bytes: Arc<AtomicU64>,
+    coordinator: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl LibrqbitRunner {
@@ -152,6 +184,9 @@ impl LibrqbitRunner {
             inner: Arc::new(Inner {
                 config,
                 session: OnceCell::new(),
+                own_limits: Default::default(),
+                torrent_bytes: Default::default(),
+                coordinator: Default::default(),
             }),
         }
     }
@@ -164,6 +199,9 @@ impl LibrqbitRunner {
 
     /// Stops every torrent (app exit).
     pub async fn shutdown(&self) {
+        if let Some(t) = self.inner.coordinator.lock().unwrap().take() {
+            t.abort();
+        }
         if let Some(s) = self.inner.session.get() {
             s.stop().await;
         }
@@ -272,8 +310,10 @@ impl Inner {
         let total = info.selected_size(only.as_deref());
         db.set_torrent_metainfo(id, &info.metainfo, &info.root_in(&dir), total)?;
 
-        let handle = match self.managed(&record.info_hash) {
-            Some(h) => {
+        let own = limits.own.rate();
+        self.start_coordinator(&session, &limits.global);
+        let mut handle = match self.managed(&record.info_hash) {
+            Some(h) if self.applied_own(&record.info_hash) == Some(own) => {
                 if let Some(files) = &only {
                     session
                         .update_only_files(&h, &files.iter().copied().collect())
@@ -285,33 +325,22 @@ impl Inner {
                 }
                 h
             }
-            None => session
-                .add_torrent(
-                    AddTorrent::from_bytes(info.metainfo.clone()),
-                    Some(AddTorrentOptions {
-                        only_files: only.clone(),
-                        // Resume over what is already on disk (pieces are re-checked).
-                        overwrite: true,
-                        output_folder: Some(info.output_folder(&dir).to_string_lossy().into()),
-                        initial_peers: self.initial_peers(),
-                        ratelimits: LimitsConfig {
-                            download_bps: u32::try_from(limits.own.rate())
-                                .ok()
-                                .and_then(NonZeroU32::new),
-                            upload_bps: None,
-                        },
-                        ..Default::default()
-                    }),
-                )
-                .await
-                .map_err(err)?
-                .into_handle()
-                .ok_or_else(|| Error::Torrent("torrent was not added".into()))?,
+            existing => {
+                if let Some(h) = existing {
+                    session
+                        .delete(TorrentIdOrHash::Id(h.id()), false)
+                        .await
+                        .map_err(err)?;
+                }
+                self.add(&session, &record, &info, &dir, own).await?
+            }
         };
 
-        // Bytes counted by the data saver: received plus sent, since the
-        // live counters start (they restart from zero after a pause).
+        // Counters of the live torrent (they restart from zero after a
+        // pause or a re-add): received+sent for the data saver, received
+        // for the shared global limit.
         let mut counted = 0u64;
+        let mut fetched = 0u64;
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -331,6 +360,13 @@ impl Inner {
                         usage.add(moved.saturating_sub(counted));
                     }
                     counted = counted.max(moved);
+                    // Debt in the shared bucket slows HTTP transfers down.
+                    let got = l.snapshot.fetched_bytes.saturating_sub(fetched);
+                    if got > 0 {
+                        limits.global.reserve(got);
+                        self.torrent_bytes.fetch_add(got, Ordering::Relaxed);
+                    }
+                    fetched = fetched.max(l.snapshot.fetched_bytes);
                     (
                         l.download_speed.as_bytes() as f64,
                         l.snapshot.peer_stats.live as usize,
@@ -365,7 +401,99 @@ impl Inner {
                 }
                 return Ok(RunOutcome::Paused);
             }
+            // librqbit fixes a torrent's own limit when it is added: a new
+            // limit means adding it again (the pieces on disk are re-checked).
+            let own_now = limits.own.rate();
+            if self.applied_own(&record.info_hash) != Some(own_now) {
+                tracing::info!(id, own_now, "applying the new torrent speed limit");
+                session
+                    .delete(TorrentIdOrHash::Id(handle.id()), false)
+                    .await
+                    .map_err(err)?;
+                handle = self.add(&session, &record, &info, &dir, own_now).await?;
+                counted = 0;
+                fetched = 0;
+            }
         }
+    }
+
+    fn applied_own(&self, info_hash: &str) -> Option<u64> {
+        self.own_limits.lock().unwrap().get(info_hash).copied()
+    }
+
+    async fn add(
+        &self,
+        session: &Arc<Session>,
+        record: &TorrentRecord,
+        info: &TorrentInfo,
+        dir: &Path,
+        own: u64,
+    ) -> Result<Arc<ManagedTorrent>> {
+        // A stored magnet's metainfo has no tracker list: keep the magnet's.
+        let trackers = record
+            .magnet
+            .as_deref()
+            .and_then(|m| Magnet::parse(m).ok())
+            .map(|m| m.trackers)
+            .filter(|t| !t.is_empty());
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(info.metainfo.clone()),
+                Some(AddTorrentOptions {
+                    only_files: record.only_files.clone(),
+                    // Resume over what is already on disk (pieces are re-checked).
+                    overwrite: true,
+                    output_folder: Some(info.output_folder(dir).to_string_lossy().into()),
+                    initial_peers: self.initial_peers(),
+                    trackers,
+                    ratelimits: LimitsConfig {
+                        download_bps: u32::try_from(own).ok().and_then(NonZeroU32::new),
+                        upload_bps: None,
+                    },
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map_err(err)?
+            .into_handle()
+            .ok_or_else(|| Error::Torrent("torrent was not added".into()))?;
+        self.own_limits
+            .lock()
+            .unwrap()
+            .insert(record.info_hash.clone(), own);
+        Ok(handle)
+    }
+
+    /// Once per second, gives the torrent session what the global limit
+    /// leaves after HTTP (and other) transfers: their rate is everything the
+    /// shared bucket saw minus what torrents charged to it.
+    fn start_coordinator(&self, session: &Arc<Session>, global: &Arc<RateLimiter>) {
+        let mut slot = self.coordinator.lock().unwrap();
+        if slot.as_ref().is_some_and(|t| !t.is_finished()) {
+            return;
+        }
+        // Before the first torrent starts: the task's first tick may come
+        // after a fast peer already delivered everything.
+        set_session_budget(session, leftover_budget(global.rate(), 0));
+        let session = Arc::downgrade(session);
+        let global = global.clone();
+        let torrent_bytes = self.torrent_bytes.clone();
+        *slot = Some(tokio::spawn(async move {
+            let mut last_total = global.consumed();
+            let mut last_torrent = torrent_bytes.load(Ordering::Relaxed);
+            let mut tick = tokio::time::interval(Duration::from_secs(1));
+            loop {
+                tick.tick().await;
+                let Some(session) = session.upgrade() else {
+                    return;
+                };
+                let total = global.consumed();
+                let torrent = torrent_bytes.load(Ordering::Relaxed);
+                let others = (total - last_total).saturating_sub(torrent - last_torrent);
+                (last_total, last_torrent) = (total, torrent);
+                set_session_budget(&session, leftover_budget(global.rate(), others));
+            }
+        }));
     }
 
     async fn remove(
@@ -427,5 +555,20 @@ impl TorrentRunner for LibrqbitRunner {
     ) -> BoxFuture<Result<()>> {
         let inner = self.inner.clone();
         Box::pin(async move { inner.remove(record, file_path, delete_files).await })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_limit_follows_only_real_changes() {
+        assert!(needs_update(None, Some(1000)));
+        assert!(needs_update(Some(1000), None));
+        assert!(!needs_update(None, None));
+        assert!(!needs_update(Some(1000), Some(1100)));
+        assert!(needs_update(Some(1000), Some(1300)));
+        assert!(needs_update(Some(1000), Some(700)));
     }
 }

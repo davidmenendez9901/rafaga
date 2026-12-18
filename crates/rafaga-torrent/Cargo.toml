@@ -18,5 +18,6 @@ tracing.workspace = true
 workspace = true
 
 [dev-dependencies]
+rafaga-testkit.workspace = true
 tokio.workspace = true
 tempfile.workspace = true

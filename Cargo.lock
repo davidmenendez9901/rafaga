@@ -4408,6 +4408,7 @@ version = "0.1.0"
 dependencies = [
  "librqbit",
  "rafaga-core",
+ "rafaga-testkit",
  "tempfile",
  "tokio",
  "tracing",

@@ -24,6 +24,9 @@ const MIN_BURST: f64 = 16.0 * 1024.0;
 pub struct RateLimiter {
     rate: AtomicU64,
     bucket: Mutex<Bucket>,
+    /// Every byte reserved so far (also while unlimited): lets a
+    /// coordinator measure how fast the transfers sharing it go.
+    consumed: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -41,6 +44,7 @@ impl RateLimiter {
                 tokens: 0.0,
                 last: Instant::now(),
             }),
+            consumed: AtomicU64::new(0),
         }
     }
 
@@ -62,8 +66,14 @@ impl RateLimiter {
         b.last = Instant::now();
     }
 
+    /// Total bytes reserved since creation.
+    pub fn consumed(&self) -> u64 {
+        self.consumed.load(Ordering::Relaxed)
+    }
+
     /// Takes `n` bytes of allowance and returns how long to wait for it.
     pub fn reserve(&self, n: u64) -> Duration {
+        self.consumed.fetch_add(n, Ordering::Relaxed);
         let rate = self.rate();
         if rate == 0 {
             return Duration::ZERO;
@@ -82,6 +92,14 @@ impl RateLimiter {
             Duration::from_secs_f64(-b.tokens / rate)
         }
     }
+}
+
+/// Download budget for an engine that cannot wait inside the shared bucket
+/// (librqbit limits itself): what the global limit leaves after the other
+/// transfers' measured rate, but never under a quarter of it so a torrent
+/// is not starved. `None` = no global limit.
+pub fn leftover_budget(global: u64, others_rate: u64) -> Option<u64> {
+    (global > 0).then(|| global.saturating_sub(others_rate).max(global / 4).max(1))
 }
 
 /// The limiters that apply to one running transfer.
@@ -126,6 +144,25 @@ impl Limits {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leftover_budget_shares_the_global_limit() {
+        assert_eq!(leftover_budget(0, 5_000), None);
+        assert_eq!(leftover_budget(1000, 0), Some(1000));
+        assert_eq!(leftover_budget(1000, 400), Some(600));
+        // HTTP alone at the limit still leaves a quarter for torrents.
+        assert_eq!(leftover_budget(1000, 1000), Some(250));
+        assert_eq!(leftover_budget(1000, 5000), Some(250));
+        assert_eq!(leftover_budget(2, 9), Some(1));
+    }
+
+    #[test]
+    fn counts_reserved_bytes_even_when_unlimited() {
+        let l = RateLimiter::unlimited();
+        l.reserve(10);
+        l.reserve(5);
+        assert_eq!(l.consumed(), 15);
+    }
 
     #[tokio::test(start_paused = true)]
     async fn holds_the_average_rate() {

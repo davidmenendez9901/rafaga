@@ -4,12 +4,13 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use librqbit::{CreateTorrentOptions, ListenerMode, ListenerOptions, Session, SessionOptions};
 use rafaga_core::db::{Db, NewTorrent, Status};
 use rafaga_core::storage::FsBackend;
-use rafaga_core::{Engine, Event, Manager};
+use rafaga_core::{AddOptions, Engine, Event, Manager};
+use rafaga_testkit::{Content, ServerConfig, TestServer};
 use rafaga_torrent::{Config, LibrqbitRunner, parse_magnet, parse_torrent};
 use tokio::sync::broadcast::Receiver;
 
@@ -263,4 +264,120 @@ async fn pause_resume_and_remove_with_files() {
         );
     }
     assert!(out.path().join("keep.txt").exists());
+}
+
+fn whole_torrent(seed: &Seed, out: &Path) -> NewTorrent {
+    let info = parse_torrent(&seed.bytes).unwrap();
+    NewTorrent {
+        url: "pack.torrent".into(),
+        file_path: out.join("pack"),
+        info_hash: info.info_hash.clone(),
+        metainfo: Some(seed.bytes.clone()),
+        magnet: None,
+        total_size: Some(info.selected_size(None)),
+        only_files: None,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn shares_the_global_limit_with_http() {
+    let seed = seed().await;
+    let http = TestServer::start(
+        Content::Generated {
+            len: 2 * 1024 * 1024,
+            seed: 9,
+        },
+        ServerConfig::default(),
+    )
+    .await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let m = manager(runner(data.path(), &seed));
+    m.engine().set_global_limit(1024 * 1024);
+    let mut rx = m.engine().subscribe();
+
+    let start = Instant::now();
+    let h = m
+        .add(
+            &http.url("x.bin"),
+            &AddOptions {
+                dir: out.path().to_path_buf(),
+                ..Default::default()
+            },
+            true,
+        )
+        .await
+        .unwrap();
+    let t = m
+        .add_torrent(&whole_torrent(&seed, out.path()), true)
+        .unwrap();
+
+    let (mut h_done, mut t_done) = (None, None);
+    tokio::time::timeout(Duration::from_secs(60), async {
+        while h_done.is_none() || t_done.is_none() {
+            match rx.recv().await {
+                Ok(Event::Completed { id, .. }) if id == h => h_done = Some(start.elapsed()),
+                Ok(Event::Completed { id, .. }) if id == t => t_done = Some(start.elapsed()),
+                Ok(Event::Failed { message, .. }) => panic!("{message}"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("downloads did not finish");
+    let (h_done, t_done) = (h_done.unwrap(), t_done.unwrap());
+    let all = h_done.max(t_done).as_secs_f64();
+    println!("http {h_done:?}, torrent {t_done:?}");
+    for (name, _) in FILES {
+        assert!(
+            same(&out.path().join("pack").join(name), &seed.root.join(name)),
+            "{name}"
+        );
+    }
+    // ~6 MiB through one 1 MiB/s limit. Approximate by design: librqbit
+    // allows a 1 s burst and the last HTTP chunk does not wait out the
+    // debt torrents left. Unlimited, the torrent takes ~1 s over localhost.
+    assert!(all >= 3.0, "limit exceeded: everything in {all:.2}s");
+    assert!(
+        t_done.as_secs_f64() >= 2.5,
+        "torrent ignored the global limit: {t_done:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_new_own_limit_applies_while_running() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let m = manager(runner(data.path(), &seed));
+    let mut rx = m.engine().subscribe();
+    let id = m
+        .add_torrent(&whole_torrent(&seed, out.path()), false)
+        .unwrap();
+    // 4.2 MB at 256 KiB/s would take ~16 s.
+    m.engine().set_download_limit(id, 256 * 1024).unwrap();
+    m.start(id).unwrap();
+    wait_for(
+        &mut rx,
+        |e| matches!(e, Event::Progress { id: i, downloaded, .. } if *i == id && *downloaded > 0),
+    )
+    .await;
+    let lifted = Instant::now();
+    m.engine().set_download_limit(id, 0).unwrap();
+    wait_for(
+        &mut rx,
+        |e| matches!(e, Event::Completed { id: i, .. } if *i == id),
+    )
+    .await;
+    assert!(
+        lifted.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        lifted.elapsed()
+    );
+    for (name, _) in FILES {
+        assert!(
+            same(&out.path().join("pack").join(name), &seed.root.join(name)),
+            "{name}"
+        );
+    }
 }
