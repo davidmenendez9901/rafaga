@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 5 — Tauri shell and core UI (macOS)
-- **Status:** not started
-- **Next step:** scaffold `apps/desktop` with Tauri 2 + React + Vite + TypeScript (pnpm), embed `rafaga-core`, expose commands (add/pause/resume/remove/list/refresh) and a progress event stream; design tokens CSS; reset stale `downloading` rows to `paused` at startup (Sprint 2 follow-up).
+- **Status:** in progress — core side done (commit e5e4071: `events.rs` typed event bus, `manager.rs` Manager with stale-row reset, tests/manager.rs).
+- **Next step:** scaffold `apps/desktop` (Tauri 2.13 + React 19 + Vite 8 + TS, pnpm) with `src-tauri` as a workspace member embedding `rafaga_core::Manager`; Tauri commands add/start/pause/remove/list/refresh/pause_all/resume_all; forward `Manager::subscribe()` events to the webview; then design tokens CSS, layout, settings, i18n, keepawake, quarantine xattr.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -36,6 +36,12 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 5 — Tauri shell and core UI (in progress)
+
+- Core: `Event` enum (serde, `type` tag, camelCase) with `FailureKind` mapping errors to §6b rows; engine broadcasts events (1024-slot channel; progress is periodic so lag is harmless). `WaitingForNetwork`/`NetworkRestored` come from connection errors (single: retry loop; multi: tick with errors and no bytes).
+- `Manager`: background tasks per download, `pause` waits for saved progress, `resume_all`/`pause_all`/`shutdown`, `DownloadView` with segment map for the inspector; resets stale `downloading` rows to `paused` (Sprint 2 follow-up done).
+- Deviation: MSRV raised 1.90 → **1.94** (tauri 2.13 needs 1.92, tauri-plugin-dialog 2.9 needs 1.94). Local toolchain is 1.99.1.
 
 ### Sprint 4 — Slow and unstable networks (done 2026-12-18, AC pending CI)
 
