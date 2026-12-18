@@ -265,7 +265,7 @@ impl Engine {
             checksum: opts.checksum.clone(),
             request: opts.request.clone(),
         })?;
-        tracing::info!(id, url, "download added");
+        tracing::info!(id, url = %log_url(url), "download added");
         self.emit(Event::Added { id });
         Ok(id)
     }
@@ -634,6 +634,20 @@ pub(crate) fn status_error(resp: &reqwest::Response) -> Error {
 }
 
 /// Safe resume: refuse to continue if the remote file is not the same one.
+/// The URL as written to the log: scheme, host and path only. Query strings
+/// and user info often carry signed tokens or passwords.
+fn log_url(url: &str) -> String {
+    match reqwest::Url::parse(url) {
+        Ok(u) => format!(
+            "{}://{}{}",
+            u.scheme(),
+            u.host_str().unwrap_or(""),
+            u.path()
+        ),
+        Err(_) => "<invalid url>".into(),
+    }
+}
+
 fn check_unchanged(d: &Download, info: &RemoteInfo) -> Result<()> {
     if let (Some(a), Some(b)) = (d.total_size, info.total_size)
         && a != b
@@ -671,4 +685,16 @@ pub fn http_client(proxy: Option<&str>) -> Result<Client> {
         builder = builder.proxy(p);
     }
     Ok(builder.build()?)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn log_url_drops_tokens_and_credentials() {
+        assert_eq!(
+            super::log_url("https://user:pw@cdn.example.com/a/b.zip?sig=secret#x"),
+            "https://cdn.example.com/a/b.zip"
+        );
+        assert_eq!(super::log_url("not a url"), "<invalid url>");
+    }
 }
