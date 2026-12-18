@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 7 — Chrome extension + Native Messaging (started; Sprint 6 AC waits for the user's Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** in progress. Done: `rafaga-host` (3072f15), sidecar bundling + manifest registration (a7c3187).
-- **Next step:** MV3 extension in `extension/` (TypeScript + Vite, pnpm; manifest with the dev public `key` → ID `ainagiklncgpdkflibpglikofiggiean`): service worker with `chrome.downloads.onDeterminingFilename`/`onCreated` interception (min size, file types, site allow/deny), context menus "Download with Ráfaga" / "Download all links" (filter), cookies via `chrome.cookies` (incl. HttpOnly) + referer + UA, fallback to the browser download when the host says `appNotRunning`, popup with status; Edge build; store listing notes.
+- **Sprint:** 8 — Queue control (started; Sprint 7 AC waits for the user's manual Chrome test, Sprint 6 AC for the Developer ID certificate, Sprint 5 for the manual UI check)
+- **Status:** Sprint 7 implemented: `rafaga-host` (3072f15), sidecar + manifest registration (a7c3187), MV3 extension + in-app "captured" notice + store notes (b9c5c8f).
+- **Next step:** Sprint 8 in `rafaga-core`: a protocol-agnostic `Transfer` abstraction (§2a) under a `Queue`/scheduler — max concurrent downloads (setting), priorities + `position` column (DB migration), reorder API; `Manager` starts queued items as slots free up. Then categories by extension with target folders, "on queue finish" (notify / sleep / shut down via AppleEvents with a clear message on denial), UI (drag-to-reorder, queue settings).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -15,6 +15,12 @@
 (Things only the user can do or decide. The loop keeps working on everything else.)
 
 - **Sprint 5 manual UI test (≈10 min).** Run `cd apps/desktop && pnpm tauri dev` (or open `target/release/bundle/macos/Ráfaga.app` after `pnpm tauri build --bundles app`). Check: Add a link → progress, speed, ETA and segment map move; Pause / Resume (row and toolbar); quit the app mid-download and reopen → it shows Paused and resumes; Remove and "Remove and delete file"; Settings → theme light/dark/system, language es/en, connections; a completed file opens and "Show in folder" works; a notification appears on completion; while downloading `pmset -g assertions` lists "Downloading files" (automated test already passes). Tell me what looks wrong or ugly; final look is decided after this testing (plan §6a).
+- **Sprint 7 manual test (blocks the Sprint 7 AC, ≈10 min).**
+  1. Build and open the app once so it registers the Native Messaging host: `cd apps/desktop && pnpm tauri build --bundles app`, then open `target/release/bundle/macos/Ráfaga.app` (or run `pnpm tauri dev`).
+  2. Build the extension: `pnpm --dir extension build`. In Chrome open `chrome://extensions`, turn on Developer mode, "Load unpacked" → pick `extension/dist/chrome`. The ID must be `ainagiklncgpdkflibpglikofiggiean`.
+  3. Click the Ráfaga toolbar icon: it should say "Connected to Ráfaga 0.1.0".
+  4. **AC:** on a site where you are logged in, download a file bigger than 1 MB that needs the session (e.g. a private file from Google Drive/Dropbox, or an invoice PDF from an account). Chrome's copy should disappear, the download appears in Ráfaga with an in-app "Browser extension sent a download" notice, and it completes with the right content (not a login page).
+  5. Also try: right-click a link → "Download with Ráfaga"; right-click a page → "Download all links with Ráfaga" (filter, select, send); quit Ráfaga and download again → Chrome keeps the download itself (popup says "not running"). Optional: Edge with `extension/dist/edge`.
 - **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
 - **Sprint 6 signing (blocks the Sprint 6 AC).** Your keychain only has an "Apple Development" certificate; distribution outside the App Store needs **Developer ID Application**. Steps (≈10 min):
   1. Xcode → Settings → Accounts → your team → Manage Certificates → **+** → "Developer ID Application" (or developer.apple.com → Certificates). It lands in your login keychain.
@@ -44,7 +50,12 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 7 — Chrome extension + Native Messaging (in progress)
+### Sprint 7 — Chrome extension + Native Messaging (implemented 2026-12-18; AC waits for the user's manual Chrome test)
+
+- Extension (`extension/`, TypeScript + Vite, pnpm workspace): MV3 service worker intercepts in `downloads.onDeterminingFilename` using rules in `src/rules.ts` (enabled, min size 1 MB default — unknown size is captured, file types, site allow/deny lists incl. subdomains); sends `add` with cookies from `chrome.cookies.getAll` (includes HttpOnly), referer (only http/https) and UA; cancels and erases Chrome's copy **only after** Ráfaga answers ok, otherwise the browser keeps it (fallback). Fallback re-downloads from the context menu are tracked in a bypass set so they are not captured again. Context menus: "Download with Ráfaga" (link/video/audio/image) and "Download all links" (collects anchors with `scripting.executeScript`, opens `links.html` with text/type filter and selection). Popup: status via `ping` (connected / not running → "Open Ráfaga" / not installed), enable toggle. Options page. `_locales` en/es. `scripts/manifest.mjs` writes `dist/chrome` and `dist/edge` (same code); `STORE=1` drops the dev `key`. 11 vitest tests (rules + native classification).
+- Desktop: IPC `add` emits `rafaga://captured`; the notification center shows "Browser extension sent a download" (in-app only, §6b).
+- Store listing draft with permission justifications: `docs/store/chrome-web-store.md`.
+- Gitleaks: `.gitleaks.toml` allowlists the DER prefix shared by RSA public keys (the manifest `key`); private keys still fail.
 
 - `rafaga-host`: Native Messaging framing (u32 native-endian length + JSON; 1 MiB in/out cap), forwards `rafaga-ipc` requests over the socket; actions (`add`, `show`) start the app with `open -g -b app.rafaga.desktop` and wait ≤ 10 s, `ping` never starts it; replies `error: "appNotRunning: …"` so the extension can fall back. Refuses callers not in `rafaga_ipc::ALLOWED_EXTENSION_ORIGINS` (exit 2). Tests: unit + real binary against a fake socket.
 - Extension ID: dev key pair generated; only the public key is kept (goes in `extension/manifest.json` `key`), private key deleted — not needed for unpacked loading; the Web Store assigns the store ID (add it to the allowed origins in Sprint 10).
