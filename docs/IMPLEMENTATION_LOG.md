@@ -25,6 +25,12 @@
     - The Add dialog shows "not supported in this version yet".
     - The `add` command and the browser extension's IPC refuse them, using `rafaga_telegram::parse_link`; the desktop app now depends on `rafaga-telegram`, which has no MTProto library yet.
     - The TS `isTelegramLink` mirrors the Rust parser and has tests.
+  - **Sprint 14 is paused on the user** (MTProxy decision, `api_id`); so are Sprints 15–16, which are also Telegram. Until then the loop moves to the parts of **Sprint 17** that can be done on this Mac without the user:
+    - a Firefox build of the extension (MV3 background script, `browser_specific_settings.gecko.id`, `web-ext lint`);
+    - the Firefox Native Messaging host manifest on macOS (registered by the app, like Chrome's);
+    - the Windows registry registration code for Chrome/Edge/Firefox hosts, compiled with `cargo check --target x86_64-pc-windows-msvc -p rafaga-host` if that crate has no C dependencies.
+
+    None of Sprint 17 can be marked passed without a Windows machine and store accounts.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
