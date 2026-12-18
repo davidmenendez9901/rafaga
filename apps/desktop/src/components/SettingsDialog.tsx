@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { NotifyPrefs, Settings } from "../api";
+import { api, type LoginItem, type NotifyPrefs, type Settings } from "../api";
 import { Modal } from "./Modal";
 
 export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
   const { t } = useTranslation();
   const [s, setS] = useState(props.settings);
   const [error, setError] = useState<string | null>(null);
+  const [login, setLogin] = useState<LoginItem | null>(null);
+  useEffect(() => {
+    void api.getLoginItem().then(setLogin);
+  }, []);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   const setN = <K extends keyof NotifyPrefs>(k: K, v: NotifyPrefs[K]) => setS((x) => ({ ...x, notify: { ...x.notify, [k]: v } }));
   const events: [keyof NotifyPrefs, string][] = [
@@ -67,6 +71,31 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
             <option value="es">Español</option>
             <option value="en">English</option>
           </select>
+        </label>
+        {login?.supported && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={login.enabled || login.requiresApproval}
+              onChange={async (e) => {
+                try {
+                  setLogin(await api.setLoginItem(e.target.checked));
+                } catch (err) {
+                  setError(String(err));
+                }
+              }}
+            />
+            {t("settings.openAtLogin")}
+            {login.requiresApproval && (
+              <button type="button" className="btn small" onClick={() => void api.openLoginItemsSettings()}>
+                {t("settings.approveInSystem")}
+              </button>
+            )}
+          </label>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={s.watchClipboard} onChange={(e) => set("watchClipboard", e.target.checked)} />
+          {t("settings.watchClipboard")}
         </label>
         <label className="check">
           <input type="checkbox" checked={s.notifications} onChange={(e) => set("notifications", e.target.checked)} />

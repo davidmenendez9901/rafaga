@@ -18,6 +18,8 @@ pub struct Settings {
     pub notifications: bool,
     /// Per-event switches, quiet hours and grouping (plan.md §6b).
     pub notify: NotifyPrefs,
+    /// Offer to add a link found in the clipboard when the window is focused.
+    pub watch_clipboard: bool,
 }
 
 /// Which §6b events show a native notification, and when.
@@ -77,6 +79,7 @@ impl Default for Settings {
             language: String::new(),
             notifications: true,
             notify: NotifyPrefs::default(),
+            watch_clipboard: true,
         }
     }
 }

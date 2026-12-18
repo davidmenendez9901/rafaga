@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, onFocus, type DownloadView, type Settings } from "./api";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, onAddUrls, onFocus, type DownloadView, type Settings } from "./api";
 import { systemLanguage } from "./i18n";
 import { useDownloads } from "./store";
 import { Sidebar, type Filter } from "./components/Sidebar";
@@ -12,7 +13,7 @@ import { RefreshDialog } from "./components/RefreshDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { NotificationCenter } from "./components/NotificationCenter";
 
-type Dialog = { kind: "add" } | { kind: "settings" } | { kind: "refresh"; download: DownloadView } | null;
+type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "refresh"; download: DownloadView } | null;
 
 export function matches(d: DownloadView, f: Filter): boolean {
   switch (f) {
@@ -28,7 +29,7 @@ export function matches(d: DownloadView, f: Filter): boolean {
 }
 
 export default function App() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { downloads, live, notices, unread, markRead, clearNotices } = useDownloads();
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<number | null>(null);
@@ -36,10 +37,62 @@ export default function App() {
   const [showNotices, setShowNotices] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [offered] = useState(() => new Set<string>());
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     void api.getSettings().then(setSettings);
   }, []);
+
+  // Links from the system (Dock drop, .webloc) and from drops on the window.
+  const receiveLinks = async (urls: string[]) => {
+    if (urls.length === 0) return;
+    if (urls.length === 1) {
+      setDialog({ kind: "add", url: urls[0] });
+      return;
+    }
+    for (const u of urls) {
+      try {
+        await api.add(u, true);
+      } catch (e) {
+        setError(`${u}: ${String(e)}`);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const unlisten = onAddUrls((urls) => void receiveLinks(urls));
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  }, []);
+
+  // Offer a copied link when the window comes to the front.
+  useEffect(() => {
+    if (!settings?.watchClipboard) return;
+    const check = async () => {
+      const url = await api.clipboardUrl().catch(() => null);
+      if (!url || offered.has(url)) return;
+      offered.add(url);
+      if ((await api.list()).some((d) => d.url === url)) return;
+      setCopied(url);
+    };
+    void check();
+    const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+      if (focused) void check();
+    });
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  }, [settings?.watchClipboard, offered]);
+
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+    if (text) await receiveLinks(await api.parseLinks(text));
+  };
 
   // A click on a native notification selects its download.
   useEffect(() => {
@@ -83,7 +136,20 @@ export default function App() {
     p.catch((e: unknown) => setError(String(e)));
 
   return (
-    <div className="app">
+    <div
+      className={`app${dragging ? " dragging" : ""}`}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.some((t) => t === "text/uri-list" || t === "text/plain")) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => void onDrop(e)}
+    >
       <Toolbar
         unread={unread}
         onAdd={() => setDialog({ kind: "add" })}
@@ -95,6 +161,25 @@ export default function App() {
         }}
         onSettings={() => setDialog({ kind: "settings" })}
       />
+      {copied && (
+        <div className="banner info" role="status">
+          <span>
+            {t("clipboard.found")} <span className="mono">{copied}</span>
+          </span>
+          <button
+            className="btn small primary"
+            onClick={() => {
+              setDialog({ kind: "add", url: copied });
+              setCopied(null);
+            }}
+          >
+            {t("toolbar.add")}
+          </button>
+          <button className="btn small" onClick={() => setCopied(null)}>
+            {t("clipboard.dismiss")}
+          </button>
+        </div>
+      )}
       {error && (
         <div className="banner" role="alert" onClick={() => setError(null)}>
           {error}
@@ -157,6 +242,7 @@ export default function App() {
       </div>
       {dialog?.kind === "add" && settings && (
         <AddDialog
+          initialUrl={dialog.url}
           defaultDir={settings.downloadDir}
           onCancel={() => setDialog(null)}
           onAdd={async (url, dir, name, start) => {

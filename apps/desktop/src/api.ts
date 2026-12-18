@@ -55,6 +55,13 @@ export interface Settings {
   language: "" | "es" | "en";
   notifications: boolean;
   notify: NotifyPrefs;
+  watchClipboard: boolean;
+}
+
+export interface LoginItem {
+  supported: boolean;
+  enabled: boolean;
+  requiresApproval: boolean;
 }
 
 /** Sent when the user clicks a native notification. */
@@ -76,12 +83,21 @@ export const api = {
   openFile: (id: number) => invoke<void>("open_file", { id }),
   restart: (id: number) => invoke<void>("restart", { id }),
   showInFolder: (id: number) => invoke<void>("show_in_folder", { id }),
+  clipboardUrl: () => invoke<string | null>("clipboard_url"),
+  parseLinks: (text: string) => invoke<string[]>("parse_links", { text }),
+  getLoginItem: () => invoke<LoginItem>("get_login_item"),
+  setLoginItem: (enabled: boolean) => invoke<LoginItem>("set_login_item", { enabled }),
+  openLoginItemsSettings: () => invoke<void>("open_login_items_settings"),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
 };
 
 export function onFocus(cb: (f: Focus) => void): Promise<UnlistenFn> {
   return listen<Focus>("rafaga://focus", (e) => cb(e.payload));
+}
+
+export function onAddUrls(cb: (urls: string[]) => void): Promise<UnlistenFn> {
+  return listen<string[]>("rafaga://add-urls", (e) => cb(e.payload));
 }
 
 export function onCoreEvent(cb: (e: CoreEvent) => void): Promise<UnlistenFn> {

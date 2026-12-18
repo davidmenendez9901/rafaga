@@ -138,3 +138,6 @@ dd { margin: 0; }
 .notify-prefs legend { font-size: var(--text-sm); color: var(--text-muted); padding: 0 var(--space-1); }
 .notify-prefs input[type="time"] { padding: 2px var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .modal { max-height: 90vh; overflow-y: auto; }
+.banner.info { display: flex; align-items: center; gap: var(--space-2); background: var(--bg-selected); color: var(--text); cursor: default; }
+.banner.info > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app.dragging .body { outline: 2px dashed var(--accent); outline-offset: -6px; }

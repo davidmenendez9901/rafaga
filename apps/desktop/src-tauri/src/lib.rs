@@ -1,6 +1,8 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
 mod commands;
+mod links;
+mod login_item;
 mod notify;
 mod platform;
 mod settings;
@@ -18,6 +20,9 @@ pub use settings::Settings;
 /// Name of the webview event that carries every core [`Event`].
 pub const EVENT: &str = "rafaga://event";
 
+/// Links handed to the app by the system; the UI offers to add them.
+pub const ADD_URLS_EVENT: &str = "rafaga://add-urls";
+
 pub struct AppState {
     pub manager: Arc<Manager>,
     _log_guard: Option<rafaga_core::logging::WorkerGuard>,
@@ -32,6 +37,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -89,6 +95,11 @@ pub fn run() {
             commands::get_settings,
             commands::set_settings,
             commands::default_download_dir,
+            commands::get_login_item,
+            commands::clipboard_url,
+            commands::parse_links,
+            commands::set_login_item,
+            commands::open_login_items_settings,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");
@@ -101,6 +112,22 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => tray::show_main(handle),
+        // Links dropped on the Dock icon or opened with Ráfaga (.webloc).
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            let found: Vec<String> = urls
+                .iter()
+                .filter_map(|u| match u.scheme() {
+                    "http" | "https" => links::extract_url(u.as_str()),
+                    "file" => u.to_file_path().ok().and_then(|p| links::from_webloc(&p)),
+                    _ => None,
+                })
+                .collect();
+            if !found.is_empty() {
+                tray::show_main(handle);
+                let _ = handle.emit(ADD_URLS_EVENT, found);
+            }
+        }
         _ => {}
     });
 }

@@ -13,7 +13,9 @@ const en = {
   inspector: { none: "Select a download to see its details.", url: "Link", path: "File", segments: "Segments", connections: "Connections", error: "Error" },
   settings: { title: "Settings", folder: "Download folder", connections: "Max connections per download", connectionsHint: "Applies to downloads started afterwards.", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark", language: "Language", languageSystem: "System", notifications: "Show system notifications",
     notifyHeading: "Notify me about", onlyInBackground: "Only when Ráfaga is in the background", groupCompleted: "Group downloads that finish together",
-    quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored" },
+    quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
+    openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy" },
+  clipboard: { found: "Copied link:", dismiss: "Not now" },
   notif: {
     title: "Notifications", empty: "Nothing yet.", clear: "Clear",
     completed: "Download completed", failed: "Download failed",
@@ -35,7 +37,9 @@ const es: typeof en = {
   inspector: { none: "Selecciona una descarga para ver sus detalles.", url: "Enlace", path: "Archivo", segments: "Segmentos", connections: "Conexiones", error: "Error" },
   settings: { title: "Ajustes", folder: "Carpeta de descargas", connections: "Conexiones máximas por descarga", connectionsHint: "Se aplica a las descargas que empiecen después.", theme: "Tema", themeSystem: "Sistema", themeLight: "Claro", themeDark: "Oscuro", language: "Idioma", languageSystem: "Sistema", notifications: "Mostrar notificaciones del sistema",
     notifyHeading: "Avisarme de", onlyInBackground: "Solo cuando Ráfaga está en segundo plano", groupCompleted: "Agrupar descargas que terminan juntas",
-    quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida" },
+    quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
+    openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio" },
+  clipboard: { found: "Enlace copiado:", dismiss: "Ahora no" },
   notif: {
     title: "Notificaciones", empty: "Nada por ahora.", clear: "Borrar",
     completed: "Descarga completada", failed: "La descarga falló",

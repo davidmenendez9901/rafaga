@@ -22,6 +22,8 @@ tauri-plugin-notification.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-single-instance.workspace = true
+tauri-plugin-clipboard-manager.workspace = true
+plist.workspace = true
 keepawake.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -33,6 +35,8 @@ jiff.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr.workspace = true
+objc2-service-management.workspace = true
+objc2-foundation.workspace = true
 
 [lints]
 workspace = true

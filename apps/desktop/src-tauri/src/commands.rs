@@ -138,3 +138,39 @@ pub fn set_settings(
 pub fn default_download_dir() -> PathBuf {
     crate::settings::default_download_dir()
 }
+
+#[tauri::command]
+pub fn get_login_item() -> crate::login_item::LoginItem {
+    crate::login_item::get()
+}
+
+#[tauri::command]
+pub fn set_login_item(enabled: bool) -> CmdResult<crate::login_item::LoginItem> {
+    crate::login_item::set(enabled)
+}
+
+#[tauri::command]
+pub fn open_login_items_settings() {
+    crate::login_item::open_settings();
+}
+
+/// The clipboard's text when it is exactly one http(s) link.
+#[tauri::command]
+pub fn clipboard_url(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard()
+        .read_text()
+        .ok()
+        .and_then(|t| crate::links::extract_url(&t))
+}
+
+/// Links from dropped text (`text/uri-list` or plain text).
+#[tauri::command]
+pub fn parse_links(text: String) -> Vec<String> {
+    let list = crate::links::from_uri_list(&text);
+    if list.is_empty() {
+        crate::links::extract_url(&text).into_iter().collect()
+    } else {
+        list
+    }
+}

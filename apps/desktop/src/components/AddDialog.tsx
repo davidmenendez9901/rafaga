@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
+import { api } from "../api";
 import { Modal } from "./Modal";
 
 export function isHttpUrl(s: string): boolean {
@@ -13,23 +14,25 @@ export function isHttpUrl(s: string): boolean {
 }
 
 export function AddDialog(props: {
+  initialUrl?: string;
   defaultDir: string;
   onCancel: () => void;
   onAdd: (url: string, dir: string, name: string | undefined, start: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(props.initialUrl ?? "");
   const [dir, setDir] = useState(props.defaultDir);
   const [name, setName] = useState("");
   const [start, setStart] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Prefill from the clipboard when it holds a link.
+  // Prefill from the clipboard when it holds a link (read in Rust: no
+  // WebKit paste prompt).
   useEffect(() => {
-    navigator.clipboard
-      ?.readText()
-      .then((s) => isHttpUrl(s) && setUrl((u) => u || s.trim()))
+    api
+      .clipboardUrl()
+      .then((s) => s && setUrl((u) => u || s))
       .catch(() => {});
   }, []);
 
