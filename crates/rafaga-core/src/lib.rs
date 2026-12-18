@@ -12,6 +12,7 @@ pub mod manager;
 mod multi;
 pub mod probe;
 pub mod queue;
+pub mod ratelimit;
 pub mod retry;
 mod single;
 pub mod storage;

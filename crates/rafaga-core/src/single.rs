@@ -5,26 +5,31 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use futures_util::StreamExt;
+use reqwest::StatusCode;
 use reqwest::header;
-use reqwest::{Client, StatusCode};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, Download, Status};
-use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking, status_error};
+use crate::engine::RunCtx;
+use crate::engine::{PERSIST_INTERVAL, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::probe::with_headers;
 use crate::storage::Storage;
 
 pub(crate) async fn run(
-    db: &Db,
-    client: &Client,
+    ctx: &RunCtx<'_>,
     storage: Arc<dyn Storage>,
     d: &Download,
-    config: &EngineConfig,
     cancel: &CancellationToken,
     emit: &impl Fn(Event),
 ) -> Result<RunOutcome> {
+    let RunCtx {
+        db,
+        client,
+        config,
+        limits,
+    } = *ctx;
     let segment = db.segments(d.id)?[0];
     let mut offset = segment.downloaded;
     let mut total = d.total_size;
@@ -81,6 +86,8 @@ pub(crate) async fn run(
             }
             Some(Ok(bytes)) => {
                 w.buf.extend_from_slice(&bytes);
+                // Cancelled while throttled: the select above handles it next.
+                limits.acquire(bytes.len() as u64, cancel).await;
                 if w.buf.len() >= w.block {
                     w.write_buffer().await?;
                 }

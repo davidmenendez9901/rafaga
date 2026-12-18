@@ -19,10 +19,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::db::RequestOptions;
 use crate::db::{Db, Download, Status};
+use crate::engine::RunCtx;
 use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::probe::with_headers;
+use crate::ratelimit::Limits;
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::Storage;
 
@@ -73,6 +75,7 @@ struct WorkerCtx {
     request: RequestOptions,
     /// Shared counter of failed attempts, read by the adaptive logic.
     errors: Arc<AtomicU64>,
+    limits: Limits,
 }
 
 struct Coordinator<'a> {
@@ -85,20 +88,25 @@ struct Coordinator<'a> {
     errors: Arc<AtomicU64>,
     /// Per-worker cancel tokens, keyed by segment id (to shed connections).
     tokens: Arc<Mutex<HashMap<i64, CancellationToken>>>,
+    limits: Limits,
 }
 
 /// Seconds without errors before trying one more connection.
 const QUIET_TICKS_TO_GROW: u32 = 10;
 
 pub(crate) async fn run(
-    db: &Db,
-    client: &Client,
+    ctx: &RunCtx<'_>,
     storage: Arc<dyn Storage>,
     d: &Download,
-    config: &EngineConfig,
     cancel: &CancellationToken,
     emit: &impl Fn(Event),
 ) -> Result<RunOutcome> {
+    let RunCtx {
+        db,
+        client,
+        config,
+        limits,
+    } = *ctx;
     let total = d.total_size.ok_or(Error::SizeMismatch {
         expected: 0,
         got: 0,
@@ -135,6 +143,7 @@ pub(crate) async fn run(
         segs: Mutex::new(segs),
         errors: Arc::new(AtomicU64::new(0)),
         tokens: Arc::new(Mutex::new(HashMap::new())),
+        limits: limits.clone(),
     };
     co.drive(total, cancel, emit).await
 }
@@ -333,6 +342,7 @@ impl Coordinator<'_> {
             block_size: self.config.block_size,
             request: self.download.request.clone(),
             errors: self.errors.clone(),
+            limits: self.limits.clone(),
         };
         let cancel = cancel.child_token();
         self.tokens.lock().unwrap().insert(seg.id, cancel.clone());
@@ -524,6 +534,8 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
             flush(data, at).await?;
             last_flush = Instant::now();
         }
+        // Every received byte pays, the last chunk included.
+        ctx.limits.acquire(take as u64, cancel).await;
         if reached_end {
             return Ok(());
         }

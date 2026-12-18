@@ -1,0 +1,179 @@
+//! Token-bucket speed limits (§2a: protocol-agnostic).
+//!
+//! A [`RateLimiter`] knows only bytes and time, so HTTP, torrents and
+//! Telegram transfers share the same global limit. Readers call
+//! [`Limits::acquire`] after receiving a chunk and before reading the next
+//! one: waiting there slows the TCP stream down instead of dropping data.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+/// How much unused allowance may pile up (as time at the configured rate).
+const BURST: Duration = Duration::from_millis(250);
+/// Smallest burst, so tiny limits still let a whole chunk through.
+const MIN_BURST: f64 = 16.0 * 1024.0;
+
+/// A token bucket shared by any number of transfers. Rate 0 = unlimited.
+#[derive(Debug)]
+pub struct RateLimiter {
+    rate: AtomicU64,
+    bucket: Mutex<Bucket>,
+}
+
+#[derive(Debug)]
+struct Bucket {
+    /// May go negative: a debt that later callers wait for (fair queueing).
+    tokens: f64,
+    last: Instant,
+}
+
+impl RateLimiter {
+    pub fn new(bytes_per_sec: u64) -> Self {
+        Self {
+            rate: AtomicU64::new(bytes_per_sec),
+            bucket: Mutex::new(Bucket {
+                tokens: 0.0,
+                last: Instant::now(),
+            }),
+        }
+    }
+
+    pub fn unlimited() -> Self {
+        Self::new(0)
+    }
+
+    /// Bytes per second; 0 means no limit.
+    pub fn rate(&self) -> u64 {
+        self.rate.load(Ordering::Relaxed)
+    }
+
+    /// Changes the limit; running transfers adapt within one chunk.
+    pub fn set_rate(&self, bytes_per_sec: u64) {
+        self.rate.store(bytes_per_sec, Ordering::Relaxed);
+        let mut b = self.bucket.lock().unwrap();
+        // Forget old debt/credit so a new limit applies right away.
+        b.tokens = 0.0;
+        b.last = Instant::now();
+    }
+
+    /// Takes `n` bytes of allowance and returns how long to wait for it.
+    pub fn reserve(&self, n: u64) -> Duration {
+        let rate = self.rate();
+        if rate == 0 {
+            return Duration::ZERO;
+        }
+        let rate = rate as f64;
+        let mut b = self.bucket.lock().unwrap();
+        let now = Instant::now();
+        let burst = (rate * BURST.as_secs_f64()).max(MIN_BURST);
+        let refill = now.duration_since(b.last).as_secs_f64() * rate;
+        b.tokens = (b.tokens + refill).min(burst);
+        b.last = now;
+        b.tokens -= n as f64;
+        if b.tokens >= 0.0 {
+            Duration::ZERO
+        } else {
+            Duration::from_secs_f64(-b.tokens / rate)
+        }
+    }
+}
+
+/// The limiters that apply to one running transfer.
+#[derive(Debug, Clone)]
+pub struct Limits {
+    pub global: Arc<RateLimiter>,
+    /// This transfer's own limit.
+    pub own: Arc<RateLimiter>,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            global: Arc::new(RateLimiter::unlimited()),
+            own: Arc::new(RateLimiter::unlimited()),
+        }
+    }
+}
+
+impl Limits {
+    /// Accounts for `n` received bytes, waiting as both limits require.
+    /// Returns false if cancelled while waiting.
+    pub async fn acquire(&self, n: u64, cancel: &CancellationToken) -> bool {
+        let wait = self.global.reserve(n).max(self.own.reserve(n));
+        if wait.is_zero() {
+            return true;
+        }
+        tokio::select! {
+            _ = cancel.cancelled() => false,
+            _ = tokio::time::sleep(wait) => true,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn holds_the_average_rate() {
+        let l = RateLimiter::new(100 * 1024);
+        let start = Instant::now();
+        let cancel = CancellationToken::new();
+        let limits = Limits {
+            global: Arc::new(l),
+            own: Arc::new(RateLimiter::unlimited()),
+        };
+        // 1 MiB in 16 KiB chunks at 100 KiB/s ≈ 10 s.
+        for _ in 0..64 {
+            assert!(limits.acquire(16 * 1024, &cancel).await);
+        }
+        let secs = start.elapsed().as_secs_f64();
+        assert!((9.5..=10.5).contains(&secs), "{secs}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_stricter_limit_wins_and_changes_apply() {
+        let limits = Limits {
+            global: Arc::new(RateLimiter::new(1024 * 1024)),
+            own: Arc::new(RateLimiter::new(64 * 1024)),
+        };
+        let cancel = CancellationToken::new();
+        let start = Instant::now();
+        for _ in 0..16 {
+            limits.acquire(16 * 1024, &cancel).await;
+        }
+        let secs = start.elapsed().as_secs_f64();
+        assert!((3.5..=4.5).contains(&secs), "{secs}");
+
+        limits.own.set_rate(0);
+        let start = Instant::now();
+        for _ in 0..16 {
+            limits.acquire(16 * 1024, &cancel).await;
+        }
+        // Now only the 1 MiB/s global limit: 256 KiB ≈ 0.25 s.
+        assert!(start.elapsed() <= Duration::from_millis(300));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unlimited_never_waits_and_cancel_interrupts() {
+        let limits = Limits::default();
+        let cancel = CancellationToken::new();
+        let start = Instant::now();
+        for _ in 0..1000 {
+            limits.acquire(1 << 20, &cancel).await;
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+
+        let slow = Limits {
+            global: Arc::new(RateLimiter::new(1024)),
+            own: Arc::new(RateLimiter::unlimited()),
+        };
+        slow.acquire(1 << 20, &cancel).await; // goes deep into debt
+        cancel.cancel();
+        assert!(!slow.acquire(1, &cancel).await);
+    }
+}

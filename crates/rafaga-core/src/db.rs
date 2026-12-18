@@ -46,6 +46,8 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE downloads ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE downloads ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
      UPDATE downloads SET position = id;",
+    // 5 — per-download speed limit in bytes per second (0 = none)
+    "ALTER TABLE downloads ADD COLUMN speed_limit INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Queue priority. Higher runs first; ties keep the user's order.
@@ -146,6 +148,8 @@ pub struct Download {
     pub priority: Priority,
     /// Place in the user's order (smaller first).
     pub position: i64,
+    /// Own speed limit in bytes per second; 0 = none.
+    pub speed_limit: u64,
 }
 
 /// Per-download request headers. Cookies may hold a login session: they stay
@@ -459,6 +463,13 @@ impl Db {
         )? > 0)
     }
 
+    pub fn set_speed_limit(&self, id: i64, bytes_per_sec: u64) -> rusqlite::Result<bool> {
+        Ok(self.conn().execute(
+            "UPDATE downloads SET speed_limit = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, to_i64(bytes_per_sec), now()],
+        )? > 0)
+    }
+
     /// Puts the given downloads first, in this order; the rest keep their
     /// relative order after them.
     pub fn reorder(&self, ids: &[i64]) -> rusqlite::Result<()> {
@@ -526,7 +537,7 @@ impl Db {
 
 const DOWNLOAD_COLS: &str = "id, url, file_path, total_size, accepts_ranges, etag, \
      last_modified, status, error, checksum_algo, checksum_hex, referer, user_agent, cookies, \
-     priority, position";
+     priority, position, speed_limit";
 
 fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
     Ok(Download {
@@ -555,6 +566,7 @@ fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
         },
         priority: Priority::from_i64(r.get(14)?),
         position: r.get(15)?,
+        speed_limit: from_i64(r.get(16)?),
     })
 }
 

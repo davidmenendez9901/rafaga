@@ -14,6 +14,7 @@ use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
 use crate::error::{Error, Result};
 use crate::events::{Event, FailureKind};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
+use crate::ratelimit::{Limits, RateLimiter};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
 
@@ -77,6 +78,15 @@ impl EngineConfig {
     }
 }
 
+/// What a protocol run needs from the engine.
+#[derive(Clone, Copy)]
+pub(crate) struct RunCtx<'a> {
+    pub db: &'a Db,
+    pub client: &'a Client,
+    pub config: &'a EngineConfig,
+    pub limits: &'a Limits,
+}
+
 /// Options for [`Engine::add`].
 #[derive(Debug, Clone, Default)]
 pub struct AddOptions {
@@ -122,6 +132,10 @@ pub struct Engine {
     /// Connection limit for downloads started from now on (settings change).
     connections: std::sync::atomic::AtomicUsize,
     events: broadcast::Sender<Event>,
+    /// Shared by every transfer.
+    global_limit: Arc<RateLimiter>,
+    /// Own limiters of running downloads, so a change applies immediately.
+    own_limits: std::sync::Mutex<std::collections::HashMap<i64, Arc<RateLimiter>>>,
 }
 
 impl Engine {
@@ -144,6 +158,8 @@ impl Engine {
             connections: config.connections.into(),
             config,
             events: broadcast::channel(1024).0,
+            global_limit: Arc::new(RateLimiter::unlimited()),
+            own_limits: Default::default(),
         })
     }
 
@@ -156,6 +172,26 @@ impl Engine {
     /// Publishes an event (no receivers is fine).
     pub fn emit(&self, event: Event) {
         let _ = self.events.send(event);
+    }
+
+    /// Global speed limit in bytes per second (0 = none). Applies at once.
+    pub fn set_global_limit(&self, bytes_per_sec: u64) {
+        self.global_limit.set_rate(bytes_per_sec);
+    }
+
+    pub fn global_limit(&self) -> u64 {
+        self.global_limit.rate()
+    }
+
+    /// One download's own limit (0 = none). Applies at once if it is running.
+    pub fn set_download_limit(&self, id: i64, bytes_per_sec: u64) -> Result<()> {
+        if !self.db.set_speed_limit(id, bytes_per_sec)? {
+            return Err(Error::NotFound(id));
+        }
+        if let Some(l) = self.own_limits.lock().unwrap().get(&id) {
+            l.set_rate(bytes_per_sec);
+        }
+        Ok(())
     }
 
     /// Stores a status and emits [`Event::StatusChanged`].
@@ -323,7 +359,16 @@ impl Engine {
             }
             self.emit(ev);
         };
-        let result = self.run_inner(&d, &cancel, &emit).await;
+        let limits = Limits {
+            global: self.global_limit.clone(),
+            own: Arc::new(RateLimiter::new(d.speed_limit)),
+        };
+        self.own_limits
+            .lock()
+            .unwrap()
+            .insert(id, limits.own.clone());
+        let result = self.run_inner(&d, &cancel, &limits, &emit).await;
+        self.own_limits.lock().unwrap().remove(&id);
         match &result {
             Ok(RunOutcome::Completed) => {
                 self.set_status(id, Status::Completed, None)?;
@@ -351,6 +396,7 @@ impl Engine {
         &self,
         d: &Download,
         cancel: &CancellationToken,
+        limits: &Limits,
         emit: &impl Fn(Event),
     ) -> Result<RunOutcome> {
         let config = EngineConfig {
@@ -389,18 +435,15 @@ impl Engine {
         }
 
         let storage = self.backend.open(&d.file_path)?;
+        let ctx = RunCtx {
+            db: &self.db,
+            client: &self.client,
+            config: &config,
+            limits,
+        };
         let outcome = match d.total_size {
             Some(total) if d.accepts_ranges && total > 0 => {
-                crate::multi::run(
-                    &self.db,
-                    &self.client,
-                    storage.clone(),
-                    &d,
-                    &config,
-                    cancel,
-                    emit,
-                )
-                .await?
+                crate::multi::run(&ctx, storage.clone(), &d, cancel, emit).await?
             }
             _ => {
                 if self.db.segments(d.id)?.len() > 1 {
@@ -418,17 +461,7 @@ impl Engine {
                         d.id,
                         cancel,
                         emit,
-                        || {
-                            crate::single::run(
-                                &self.db,
-                                &self.client,
-                                storage.clone(),
-                                &d,
-                                &config,
-                                cancel,
-                                emit,
-                            )
-                        },
+                        || crate::single::run(&ctx, storage.clone(), &d, cancel, emit),
                         progressed,
                     )
                     .await?;
