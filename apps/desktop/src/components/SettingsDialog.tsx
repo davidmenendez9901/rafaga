@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { Settings } from "../api";
+import type { NotifyPrefs, Settings } from "../api";
 import { Modal } from "./Modal";
 
 export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
@@ -9,6 +9,16 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
   const [s, setS] = useState(props.settings);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+  const setN = <K extends keyof NotifyPrefs>(k: K, v: NotifyPrefs[K]) => setS((x) => ({ ...x, notify: { ...x.notify, [k]: v } }));
+  const events: [keyof NotifyPrefs, string][] = [
+    ["completed", "notif.completed"],
+    ["failed", "notif.failed"],
+    ["linkExpired", "notif.linkExpired"],
+    ["fileChanged", "notif.fileChanged"],
+    ["checksumMismatch", "notif.checksumMismatch"],
+    ["lowDiskSpace", "notif.lowDiskSpace"],
+    ["network", "settings.networkEvents"],
+  ];
   return (
     <Modal title={t("settings.title")} onClose={props.onCancel}>
       <form
@@ -62,6 +72,33 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
           <input type="checkbox" checked={s.notifications} onChange={(e) => set("notifications", e.target.checked)} />
           {t("settings.notifications")}
         </label>
+        {s.notifications && (
+          <fieldset className="notify-prefs">
+            <legend>{t("settings.notifyHeading")}</legend>
+            {events.map(([k, label]) => (
+              <label key={k} className="check">
+                <input type="checkbox" checked={s.notify[k] as boolean} onChange={(e) => setN(k, e.target.checked)} />
+                {t(label)}
+              </label>
+            ))}
+            <label className="check">
+              <input type="checkbox" checked={s.notify.onlyInBackground} onChange={(e) => setN("onlyInBackground", e.target.checked)} />
+              {t("settings.onlyInBackground")}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={s.notify.groupCompleted} onChange={(e) => setN("groupCompleted", e.target.checked)} />
+              {t("settings.groupCompleted")}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={s.notify.quietHours} onChange={(e) => setN("quietHours", e.target.checked)} />
+              {t("settings.quietHours")}
+              <span className="muted">{t("settings.quietFrom")}</span>
+              <input type="time" value={s.notify.quietStart} disabled={!s.notify.quietHours} onChange={(e) => setN("quietStart", e.target.value)} />
+              <span className="muted">{t("settings.quietTo")}</span>
+              <input type="time" value={s.notify.quietEnd} disabled={!s.notify.quietHours} onChange={(e) => setN("quietEnd", e.target.value)} />
+            </label>
+          </fieldset>
+        )}
         {error && <p className="error-text">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={props.onCancel}>

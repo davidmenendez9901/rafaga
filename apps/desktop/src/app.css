@@ -133,3 +133,8 @@ dd { margin: 0; }
 .input-row { display: flex; gap: var(--space-2); }
 .input-row input { flex: 1; }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+.notice-actions { display: flex; gap: var(--space-1); margin-top: var(--space-1); }
+.notify-prefs { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.notify-prefs legend { font-size: var(--text-sm); color: var(--text-muted); padding: 0 var(--space-1); }
+.notify-prefs input[type="time"] { padding: 2px var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.modal { max-height: 90vh; overflow-y: auto; }

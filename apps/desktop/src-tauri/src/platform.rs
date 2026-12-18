@@ -2,11 +2,6 @@
 
 use std::path::Path;
 
-use rafaga_core::{Event, FailureKind, Manager};
-use tauri_plugin_notification::NotificationExt;
-
-use crate::Settings;
-
 /// Holds a "prevent idle sleep" assertion while downloads are active
 /// (`IOPMAssertion` on macOS, `SetThreadExecutionState` on Windows).
 #[derive(Default)]
@@ -66,38 +61,6 @@ pub fn mark_quarantined(path: &Path) {
 /// `flags;hex-timestamp;agent;uuid` (0x0081: downloaded, user approval needed).
 pub fn quarantine_value(unix_secs: u64) -> String {
     format!("0081;{unix_secs:08x};Ráfaga;")
-}
-
-/// Native notification for the §6b rows marked "On".
-pub fn notify(app: &tauri::AppHandle, manager: &Manager, ev: &Event) {
-    let (title, body) = match ev {
-        Event::Completed { file_path, .. } => (
-            "Download completed",
-            file_name(file_path).unwrap_or_default(),
-        ),
-        Event::Failed { id, kind, message } => {
-            let name = manager.get(*id).map(|d| d.file_name).unwrap_or_default();
-            let title = match kind {
-                FailureKind::Generic => "Download failed",
-                FailureKind::LinkExpired => "Link expired: paste a new link",
-                FailureKind::FileChanged => "File changed on the server",
-                FailureKind::ChecksumMismatch => "Checksum mismatch",
-                FailureKind::LowDiskSpace => "Not enough disk space",
-            };
-            (title, format!("{name}\n{message}"))
-        }
-        _ => return,
-    };
-    if !Settings::load(manager.engine().db()).notifications {
-        return;
-    }
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        tracing::debug!(error = %e, "notification not shown");
-    }
-}
-
-fn file_name(p: &Path) -> Option<String> {
-    p.file_name().map(|n| n.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

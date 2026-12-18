@@ -246,6 +246,32 @@ impl Engine {
         Ok(())
     }
 
+    /// Starts a download over from zero with the server's current file
+    /// (the answer to "file changed on server").
+    pub async fn restart(&self, id: i64) -> Result<()> {
+        let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
+        let info = probe(&self.client, &d.url, &d.request)
+            .await
+            .map_err(|e| match e {
+                Error::Status(c @ (401 | 403 | 404 | 410)) => Error::LinkExpired(c),
+                e => e,
+            })?;
+        self.db.update_remote_info(
+            id,
+            info.total_size,
+            info.accepts_ranges,
+            info.etag.as_deref(),
+            info.last_modified.as_deref(),
+        )?;
+        self.db.reset_progress(id)?;
+        if self.backend.exists(&d.file_path) {
+            self.backend.remove(&d.file_path)?;
+        }
+        self.set_status(id, Status::Paused, None)?;
+        tracing::info!(id, "download restarted from zero");
+        Ok(())
+    }
+
     /// Deletes a download, optionally with its file.
     pub fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;

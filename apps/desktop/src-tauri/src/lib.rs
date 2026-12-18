@@ -1,6 +1,7 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
 mod commands;
+mod notify;
 mod platform;
 mod settings;
 mod tray;
@@ -54,7 +55,15 @@ pub fn run() {
                 manager: manager.clone(),
                 _log_guard: log_guard,
             });
-            tray::create(app.handle(), tray::language(&settings))?;
+            let lang = tray::language(&settings);
+            tray::create(app.handle(), lang)?;
+            notify::register_actions(app.handle(), lang);
+            {
+                use tauri_plugin_notification::NotificationExt;
+                let handle = app.handle().clone();
+                app.notification()
+                    .on_action(move |p| notify::on_action(&handle, p))?;
+            }
             tray::set_errors(app.handle(), failed_count(&manager));
             Ok(())
         })
@@ -75,6 +84,7 @@ pub fn run() {
             commands::pause_all,
             commands::resume_all,
             commands::open_file,
+            commands::restart,
             commands::show_in_folder,
             commands::get_settings,
             commands::set_settings,
@@ -114,8 +124,22 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
     let mut rx = manager.subscribe();
     tauri::async_runtime::spawn(async move {
         let mut awake = platform::SleepGuard::default();
+        let mut notifier = notify::Notifier::new(app.clone(), manager.clone());
         loop {
-            let ev = match rx.recv().await {
+            let deadline = notifier.deadline();
+            let received = tokio::select! {
+                r = rx.recv() => r,
+                _ = async {
+                    match deadline {
+                        Some(d) => tokio::time::sleep_until(d).await,
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    notifier.flush();
+                    continue;
+                }
+            };
+            let ev = match received {
                 Ok(ev) => ev,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                     tracing::debug!(n, "UI event receiver lagged");
@@ -144,7 +168,7 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
                 }
                 _ => {}
             }
-            platform::notify(&app, &manager, &ev);
+            notifier.handle(&ev);
         }
     });
 }

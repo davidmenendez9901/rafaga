@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type DownloadView, type Settings } from "./api";
+import { api, onFocus, type DownloadView, type Settings } from "./api";
 import { systemLanguage } from "./i18n";
 import { useDownloads } from "./store";
 import { Sidebar, type Filter } from "./components/Sidebar";
@@ -39,6 +39,21 @@ export default function App() {
 
   useEffect(() => {
     void api.getSettings().then(setSettings);
+  }, []);
+
+  // A click on a native notification selects its download.
+  useEffect(() => {
+    const unlisten = onFocus(async ({ id, action }) => {
+      setSelected(id);
+      setShowNotices(false);
+      if (action === "newLink") {
+        const d = (await api.list()).find((x) => x.id === id);
+        if (d) setDialog({ kind: "refresh", download: d });
+      }
+    });
+    return () => {
+      void unlisten.then((f) => f());
+    };
   }, []);
 
   useEffect(() => {
@@ -106,6 +121,7 @@ export default function App() {
           }}
           onOpen={(id) => run(api.openFile(id))}
           onShow={(id) => run(api.showInFolder(id))}
+          onRestart={(id) => run(api.restart(id))}
           onNewLink={(d) => setDialog({ kind: "refresh", download: d })}
         />
         {showNotices && (
@@ -117,6 +133,25 @@ export default function App() {
               setSelected(id);
               setShowNotices(false);
             }}
+            onAction={(n, action) => {
+              const d = downloads.find((x) => x.id === n.id);
+              switch (action) {
+                case "open":
+                  return run(api.openFile(n.id));
+                case "show":
+                  return run(api.showInFolder(n.id));
+                case "retry":
+                  return run(api.start(n.id));
+                case "restart":
+                  return run(api.restart(n.id));
+                case "delete":
+                  return run(api.remove(n.id, true));
+                case "newLink":
+                  if (d) setDialog({ kind: "refresh", download: d });
+                  return;
+              }
+            }}
+            exists={(id) => downloads.some((d) => d.id === id)}
           />
         )}
       </div>

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ExternalLink, FolderOpen, Link, Pause, Play, Trash2 } from "lucide-react";
+import { ExternalLink, FolderOpen, Link, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
 import type { DownloadView } from "../api";
 import type { Live } from "../store";
 import { SegmentMap } from "./SegmentMap";
@@ -12,6 +12,7 @@ export function Inspector(props: {
   onRemove: (id: number, deleteFile: boolean) => void;
   onOpen: (id: number) => void;
   onShow: (id: number) => void;
+  onRestart: (id: number) => void;
   onNewLink: (d: DownloadView) => void;
 }) {
   const { t } = useTranslation();
@@ -44,6 +45,11 @@ export function Inspector(props: {
         <button className="btn" onClick={() => props.onShow(d.id)}>
           <FolderOpen size={14} aria-hidden /> {t("actions.showInFolder")}
         </button>
+        {d.status === "failed" && (
+          <button className="btn" onClick={() => props.onRestart(d.id)}>
+            <RotateCcw size={14} aria-hidden /> {t("actions.restart")}
+          </button>
+        )}
         {d.status !== "completed" && (
           <button className="btn" onClick={() => props.onNewLink(d)}>
             <Link size={14} aria-hidden /> {t("actions.newLink")}

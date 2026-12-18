@@ -133,6 +133,13 @@ impl Manager {
         self.engine.refresh_url(id, url).await
     }
 
+    /// Throws away the partial file and starts again from zero.
+    pub async fn restart(self: &Arc<Self>, id: i64) -> Result<()> {
+        self.pause(id).await?;
+        self.engine.restart(id).await?;
+        self.start(id)
+    }
+
     pub async fn pause_all(&self) -> Result<()> {
         let ids: Vec<i64> = self.running.lock().unwrap().keys().copied().collect();
         for id in ids {

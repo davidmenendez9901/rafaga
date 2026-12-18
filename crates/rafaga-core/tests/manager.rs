@@ -243,3 +243,60 @@ async fn reports_waiting_for_network_and_recovery() {
     );
     assert_eq!(m.get(id).unwrap().status, Status::Completed);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restart_after_file_changed_on_server() {
+    let len = 4 * 1024 * 1024;
+    let server = TestServer::start(
+        Content::Generated { len, seed: 5 },
+        ServerConfig {
+            rate: Some(512 * 1024),
+            ..Default::default()
+        },
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager(Db::open_in_memory().unwrap());
+    let mut rx = m.subscribe();
+    let id = m
+        .add(&server.url("c.bin"), &opts(tmp.path()), true)
+        .await
+        .unwrap();
+    wait_for(
+        &mut rx,
+        |e| matches!(e, Event::Progress { downloaded, .. } if *downloaded > 0),
+    )
+    .await;
+    m.pause(id).await.unwrap();
+
+    // The server now has a different file (new ETag, new size).
+    let new_len = 3 * 1024 * 1024;
+    server.set_content(Content::Generated {
+        len: new_len,
+        seed: 6,
+    });
+    server.update_config(|c| {
+        c.etag = Some("\"v2\"".into());
+        c.rate = None;
+    });
+    m.start(id).unwrap();
+    let seen = wait_for(&mut rx, |e| matches!(e, Event::Failed { .. })).await;
+    assert!(matches!(
+        seen.last().unwrap(),
+        Event::Failed {
+            kind: FailureKind::FileChanged,
+            ..
+        }
+    ));
+
+    m.restart(id).await.unwrap();
+    wait_for(&mut rx, |e| matches!(e, Event::Completed { .. })).await;
+    let v = m.get(id).unwrap();
+    assert_eq!(v.status, Status::Completed);
+    assert_eq!(v.total_size, Some(new_len));
+    let data = std::fs::read(&v.file_path).unwrap();
+    assert_eq!(
+        data,
+        rafaga_testkit::generated_chunk(6, 0, new_len as usize)
+    );
+}

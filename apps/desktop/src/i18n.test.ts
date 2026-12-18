@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import i18n from "./i18n";
+import { NOTICE_ACTIONS } from "./components/NotificationCenter";
+
+describe("i18n", () => {
+  it("has every notice and action key in both languages", () => {
+    for (const lng of ["en", "es"]) {
+      const t = i18n.getFixedT(lng);
+      for (const [kind, actions] of Object.entries(NOTICE_ACTIONS)) {
+        expect(i18n.exists(`notif.${kind}`, { lng })).toBe(true);
+        for (const a of actions) expect(i18n.exists(`actions.${a}`, { lng }), `${lng} actions.${a}`).toBe(true);
+      }
+      expect(t("notif.waiting")).not.toBe("notif.waiting");
+    }
+  });
+});

@@ -6,7 +6,7 @@ use rafaga_core::db::Db;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub download_dir: PathBuf,
     pub connections: usize,
@@ -16,6 +16,56 @@ pub struct Settings {
     pub language: String,
     /// Native notifications on/off (the in-app center always records).
     pub notifications: bool,
+    /// Per-event switches, quiet hours and grouping (plan.md §6b).
+    pub notify: NotifyPrefs,
+}
+
+/// Which §6b events show a native notification, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NotifyPrefs {
+    pub completed: bool,
+    pub failed: bool,
+    pub link_expired: bool,
+    pub file_changed: bool,
+    pub checksum_mismatch: bool,
+    pub low_disk_space: bool,
+    /// "Waiting for network" / "network restored": in-app only by default.
+    pub network: bool,
+    /// Skip native notifications while the Ráfaga window is focused.
+    pub only_in_background: bool,
+    /// Several completions close together become one summary.
+    pub group_completed: bool,
+    pub quiet_hours: bool,
+    /// "HH:MM", local time.
+    pub quiet_start: String,
+    pub quiet_end: String,
+}
+
+impl Default for NotifyPrefs {
+    fn default() -> Self {
+        Self {
+            completed: true,
+            failed: true,
+            link_expired: true,
+            file_changed: true,
+            checksum_mismatch: true,
+            low_disk_space: true,
+            network: false,
+            only_in_background: false,
+            group_completed: true,
+            quiet_hours: false,
+            quiet_start: "22:00".into(),
+            quiet_end: "08:00".into(),
+        }
+    }
+}
+
+/// Minutes since midnight for "HH:MM".
+pub fn parse_hhmm(s: &str) -> Option<u32> {
+    let (h, m) = s.trim().split_once(':')?;
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
 impl Default for Settings {
@@ -26,6 +76,7 @@ impl Default for Settings {
             theme: "system".into(),
             language: String::new(),
             notifications: true,
+            notify: NotifyPrefs::default(),
         }
     }
 }
@@ -61,6 +112,13 @@ impl Settings {
         if !matches!(self.language.as_str(), "" | "es" | "en") {
             self.language = String::new();
         }
+        let d = NotifyPrefs::default();
+        if parse_hhmm(&self.notify.quiet_start).is_none() {
+            self.notify.quiet_start = d.quiet_start;
+        }
+        if parse_hhmm(&self.notify.quiet_end).is_none() {
+            self.notify.quiet_end = d.quiet_end;
+        }
         self
     }
 }
@@ -85,5 +143,25 @@ mod tests {
         assert_eq!(s.language, "");
         s.save(&db).unwrap();
         assert_eq!(Settings::load(&db), s);
+    }
+
+    #[test]
+    fn old_settings_json_still_loads() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_setting(
+            KEY,
+            r#"{"downloadDir":"/tmp","connections":4,"theme":"dark","language":"es","notifications":true}"#,
+        )
+        .unwrap();
+        let s = Settings::load(&db);
+        assert_eq!(s.connections, 4);
+        assert_eq!(s.notify, NotifyPrefs::default());
+    }
+
+    #[test]
+    fn hhmm() {
+        assert_eq!(parse_hhmm("22:30"), Some(22 * 60 + 30));
+        assert_eq!(parse_hhmm("24:00"), None);
+        assert_eq!(parse_hhmm("x"), None);
     }
 }

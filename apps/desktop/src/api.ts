@@ -33,12 +33,34 @@ export type CoreEvent =
   | { type: "networkRestored"; id: number }
   | { type: "removed"; id: number };
 
+export interface NotifyPrefs {
+  completed: boolean;
+  failed: boolean;
+  linkExpired: boolean;
+  fileChanged: boolean;
+  checksumMismatch: boolean;
+  lowDiskSpace: boolean;
+  network: boolean;
+  onlyInBackground: boolean;
+  groupCompleted: boolean;
+  quietHours: boolean;
+  quietStart: string;
+  quietEnd: string;
+}
+
 export interface Settings {
   downloadDir: string;
   connections: number;
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;
+  notify: NotifyPrefs;
+}
+
+/** Sent when the user clicks a native notification. */
+export interface Focus {
+  id: number;
+  action: string;
 }
 
 export const api = {
@@ -52,10 +74,15 @@ export const api = {
   pauseAll: () => invoke<void>("pause_all"),
   resumeAll: () => invoke<void>("resume_all"),
   openFile: (id: number) => invoke<void>("open_file", { id }),
+  restart: (id: number) => invoke<void>("restart", { id }),
   showInFolder: (id: number) => invoke<void>("show_in_folder", { id }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
 };
+
+export function onFocus(cb: (f: Focus) => void): Promise<UnlistenFn> {
+  return listen<Focus>("rafaga://focus", (e) => cb(e.payload));
+}
 
 export function onCoreEvent(cb: (e: CoreEvent) => void): Promise<UnlistenFn> {
   return listen<CoreEvent>("rafaga://event", (e) => cb(e.payload));

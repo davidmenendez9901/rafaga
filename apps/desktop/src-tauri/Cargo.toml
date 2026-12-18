@@ -25,10 +25,11 @@ tauri-plugin-single-instance.workspace = true
 keepawake.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["sync", "rt"] }
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 tracing.workspace = true
 dirs.workspace = true
 sys-locale.workspace = true
+jiff.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr.workspace = true

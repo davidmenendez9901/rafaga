@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use rafaga_core::{AddOptions, DownloadView};
+use rafaga_core::{AddOptions, DownloadView, Manager};
 use tauri::State;
 use tauri_plugin_opener::OpenerExt;
 
@@ -79,24 +79,39 @@ pub fn resume_all(state: State<'_, AppState>) -> CmdResult<()> {
     state.manager.resume_all().map_err(err)
 }
 
-/// Opens a completed download with its default app (only files we own).
-#[tauri::command]
-pub fn open_file(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
-    let d = state.manager.get(id).map_err(err)?;
+/// Opens a download's file with its default app (only files we own).
+pub(crate) fn open_download(app: &tauri::AppHandle, manager: &Manager, id: i64) -> CmdResult<()> {
+    let d = manager.get(id).map_err(err)?;
     app.opener()
         .open_path(d.file_path.to_string_lossy(), None::<&str>)
         .map_err(err)
 }
 
-#[tauri::command]
-pub fn show_in_folder(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
-    let d = state.manager.get(id).map_err(err)?;
+/// Shows a download's file (or its folder) in Finder.
+pub(crate) fn reveal_download(app: &tauri::AppHandle, manager: &Manager, id: i64) -> CmdResult<()> {
+    let d = manager.get(id).map_err(err)?;
     let target = if d.file_path.exists() {
         d.file_path
     } else {
         d.file_path.parent().map(PathBuf::from).unwrap_or_default()
     };
     app.opener().reveal_item_in_dir(target).map_err(err)
+}
+
+#[tauri::command]
+pub fn open_file(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    open_download(&app, &state.manager, id)
+}
+
+#[tauri::command]
+pub fn show_in_folder(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    reveal_download(&app, &state.manager, id)
+}
+
+/// Throws away the partial file and downloads the server's current file.
+#[tauri::command]
+pub async fn restart(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    state.manager.restart(id).await.map_err(err)
 }
 
 #[tauri::command]
@@ -113,7 +128,9 @@ pub fn set_settings(
     let s = settings.sanitized();
     s.save(state.manager.engine().db()).map_err(err)?;
     state.manager.engine().set_connections(s.connections);
-    crate::tray::set_language(&app, crate::tray::language(&s));
+    let lang = crate::tray::language(&s);
+    crate::tray::set_language(&app, lang);
+    crate::notify::register_actions(&app, lang);
     Ok(s)
 }
 
