@@ -103,6 +103,8 @@ mod windows {
 
     /// Creates the first instance of `name` (see [`crate::new_pipe_name`]).
     /// Publish the name in [`crate::pipe_file`] only after this succeeds.
+    /// Must run inside a Tokio runtime (the pipe registers with its
+    /// reactor); outside one it fails.
     pub fn bind_pipe(name: &str) -> io::Result<NamedPipeServer> {
         create(name, true)
     }
