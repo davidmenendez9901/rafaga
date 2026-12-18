@@ -1,11 +1,11 @@
-//! "When the queue finishes": sleep or shut down the Mac (plan Sprint 8).
+//! "When the queue finishes": sleep or shut down the computer (plan Sprint 8).
 //!
 //! The action waits [`COUNTDOWN`] so the user can cancel it from the window.
-//! Sleep uses `pmset sleepnow` (no permission needed). Shut down asks System
-//! Events through AppleEvents, which needs the user's Automation permission;
-//! when it is denied the user gets a clear message and a link to the setting.
+//! macOS: sleep uses `pmset sleepnow` (no permission needed). Shut down asks
+//! System Events through AppleEvents, which needs the user's Automation
+//! permission; when it is denied the user gets a clear message and a link to
+//! the setting. Windows: see `rafaga_winsys::power`.
 
-use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -116,7 +116,24 @@ pub fn cancel(app: &AppHandle) -> bool {
     }
 }
 
+#[cfg(windows)]
 fn perform(action: PowerAction) -> Result<(), PowerError> {
+    match action {
+        PowerAction::Nothing => Ok(()),
+        PowerAction::Sleep | PowerAction::Shutdown => {
+            rafaga_winsys::power::run(action == PowerAction::Shutdown).map_err(|message| {
+                PowerError {
+                    kind: "failed",
+                    message,
+                }
+            })
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn perform(action: PowerAction) -> Result<(), PowerError> {
+    use std::process::Command;
     let output = match action {
         PowerAction::Nothing => return Ok(()),
         PowerAction::Sleep => Command::new("/usr/bin/pmset").arg("sleepnow").output(),
@@ -135,6 +152,7 @@ fn perform(action: PowerAction) -> Result<(), PowerError> {
 }
 
 /// Maps osascript's error output to a user-facing error.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn classify(stderr: &str) -> PowerError {
     // -1743: "Not authorized to send Apple events"; -1744: consent required.
     if stderr.contains("-1743") || stderr.contains("-1744") {

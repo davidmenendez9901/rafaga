@@ -58,7 +58,12 @@
     - Turning it on here also clears Task Manager's "off" record. "Open settings" opens `ms-settings:startupapps`.
     - `login_item.rs` has a Windows `imp`. `cargo clippy --target x86_64-pc-windows-msvc -p rafaga-winsys --all-targets` passes.
     - **Pending, needs Windows:** the toggle in Settings, and its agreement with Task Manager's Startup tab.
-  - **Next (Sprint 17, offline):** Windows wording and behaviour for "when done: sleep / shut down" (`power.rs` is macOS-only; Windows: `shutdown /s /t 60` and `rundll32 powrprof.dll,SetSuspendState`, or the `SetSuspendState` API), plus the i18n strings that name the Mac. Then the Flutter/Android skeleton (Sprint 18).
+  - **Sleep / shut down when the queue finishes, Windows (offline, type-checked only):**
+    - `rafaga_winsys::power`: shutdown `shutdown.exe /s /t 0` (the app's 60 s countdown already happened); sleep through PowerShell `SetSuspendState('Suspend', …)`, because `rundll32 powrprof.dll,SetSuspendState` hibernates when hibernation is on. No console window.
+    - `power.rs` uses it on Windows; the macOS-only imports are behind cfg.
+    - UI texts say "the computer" / "el equipo" instead of "the Mac", except the Automation-permission message, which only appears on macOS.
+    - **Pending, needs Windows:** that sleep really sleeps (not hibernates), and that shutdown works without administrator rights.
+  - **Next (Sprint 17, offline):** check the remaining macOS-only paths in the desktop app for Windows gaps (`safari.rs`, the tray, `links::from_webloc`, `RunEvent::Opened` → on Windows links arrive as arguments to a second instance through the single-instance plugin; handle `magnet:`/`.torrent` there). Then the Flutter/Android skeleton (Sprint 18).
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

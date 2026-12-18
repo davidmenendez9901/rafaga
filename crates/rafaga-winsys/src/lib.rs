@@ -4,3 +4,4 @@
 //! cross-compile).
 
 pub mod login;
+pub mod power;
