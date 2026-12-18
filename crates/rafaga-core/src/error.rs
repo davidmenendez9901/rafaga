@@ -1,0 +1,28 @@
+//! Engine error type.
+
+/// Errors produced by the engine.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("network error: {0}")]
+    Http(#[from] reqwest::Error),
+    #[error("server answered HTTP {0}")]
+    Status(u16),
+    #[error("database error: {0}")]
+    Db(#[from] rusqlite::Error),
+    #[error("disk error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("download {0} not found")]
+    NotFound(i64),
+    #[error("not enough disk space: {needed} bytes needed, {available} available")]
+    InsufficientSpace { needed: u64, available: u64 },
+    #[error("the file changed on the server ({0}); resume blocked to avoid mixing data")]
+    ResumeBlocked(String),
+    #[error("size mismatch: expected {expected} bytes, got {got}")]
+    SizeMismatch { expected: u64, got: u64 },
+    #[error("invalid URL: {0}")]
+    InvalidUrl(String),
+    #[error("internal task failed: {0}")]
+    Join(#[from] tokio::task::JoinError),
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;

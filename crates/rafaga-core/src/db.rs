@@ -1,0 +1,449 @@
+//! SQLite state: downloads, segments, settings. Forward-only migrations keyed
+//! on `PRAGMA user_version`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+/// Ordered migrations. Never edit a released entry; append a new one.
+const MIGRATIONS: &[&str] = &[
+    // 1 — initial schema
+    "CREATE TABLE downloads (
+        id              INTEGER PRIMARY KEY,
+        url             TEXT    NOT NULL,
+        file_path       TEXT    NOT NULL,
+        total_size      INTEGER,
+        accepts_ranges  INTEGER NOT NULL,
+        etag            TEXT,
+        last_modified   TEXT,
+        status          TEXT    NOT NULL,
+        error           TEXT,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL
+    );
+    CREATE TABLE segments (
+        id           INTEGER PRIMARY KEY,
+        download_id  INTEGER NOT NULL REFERENCES downloads(id) ON DELETE CASCADE,
+        start        INTEGER NOT NULL,
+        end          INTEGER,
+        downloaded   INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX segments_download ON segments(download_id);
+    CREATE TABLE settings (
+        key    TEXT PRIMARY KEY,
+        value  TEXT NOT NULL
+    );",
+];
+
+/// Lifecycle state of a download.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Queued,
+    Downloading,
+    Paused,
+    Completed,
+    Failed,
+}
+
+impl Status {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Status::Queued => "queued",
+            Status::Downloading => "downloading",
+            Status::Paused => "paused",
+            Status::Completed => "completed",
+            Status::Failed => "failed",
+        }
+    }
+
+    fn parse(s: &str) -> rusqlite::Result<Self> {
+        Ok(match s {
+            "queued" => Status::Queued,
+            "downloading" => Status::Downloading,
+            "paused" => Status::Paused,
+            "completed" => Status::Completed,
+            "failed" => Status::Failed,
+            other => {
+                return Err(rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    format!("unknown status {other}").into(),
+                ));
+            }
+        })
+    }
+}
+
+/// A download row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    pub id: i64,
+    pub url: String,
+    pub file_path: PathBuf,
+    pub total_size: Option<u64>,
+    pub accepts_ranges: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub status: Status,
+    pub error: Option<String>,
+}
+
+/// Fields needed to create a download.
+#[derive(Debug, Clone)]
+pub struct NewDownload {
+    pub url: String,
+    pub file_path: PathBuf,
+    pub total_size: Option<u64>,
+    pub accepts_ranges: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+}
+
+/// A byte range of a download. `end` is inclusive; `None` when the size is unknown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Segment {
+    pub id: i64,
+    pub start: u64,
+    pub end: Option<u64>,
+    /// Bytes from `start` that are durably on disk.
+    pub downloaded: u64,
+}
+
+/// Thread-safe handle to the state database.
+pub struct Db {
+    conn: Mutex<Connection>,
+}
+
+impl Db {
+    /// Opens (or creates) the database at `path` and runs pending migrations.
+    pub fn open(path: &Path) -> rusqlite::Result<Self> {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        Self::init(Connection::open(path)?)
+    }
+
+    /// In-memory database (tests).
+    pub fn open_in_memory() -> rusqlite::Result<Self> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(mut conn: Connection) -> rusqlite::Result<Self> {
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        // FULL: a progress row is never durable before the data it describes.
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        migrate(&mut conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    /// Current schema version.
+    pub fn schema_version(&self) -> rusqlite::Result<u32> {
+        self.conn()
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+    }
+
+    fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Inserts a download with a single segment covering the whole file.
+    pub fn insert_download(&self, d: &NewDownload) -> rusqlite::Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let now = now();
+        tx.execute(
+            "INSERT INTO downloads (url, file_path, total_size, accepts_ranges, etag,
+                 last_modified, status, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+            params![
+                d.url,
+                d.file_path.to_string_lossy(),
+                d.total_size.map(to_i64),
+                d.accepts_ranges,
+                d.etag,
+                d.last_modified,
+                Status::Queued.as_str(),
+                now
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO segments (download_id, start, end, downloaded) VALUES (?1, 0, ?2, 0)",
+            params![id, d.total_size.and_then(|s| s.checked_sub(1)).map(to_i64)],
+        )?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn get(&self, id: i64) -> rusqlite::Result<Option<Download>> {
+        self.conn()
+            .query_row(
+                &format!("SELECT {DOWNLOAD_COLS} FROM downloads WHERE id = ?1"),
+                [id],
+                row_to_download,
+            )
+            .optional()
+    }
+
+    pub fn list(&self) -> rusqlite::Result<Vec<Download>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {DOWNLOAD_COLS} FROM downloads ORDER BY id"
+        ))?;
+        stmt.query_map([], row_to_download)?.collect()
+    }
+
+    pub fn segments(&self, download_id: i64) -> rusqlite::Result<Vec<Segment>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT id, start, end, downloaded FROM segments WHERE download_id = ?1 ORDER BY start",
+        )?;
+        stmt.query_map([download_id], |r| {
+            Ok(Segment {
+                id: r.get(0)?,
+                start: from_i64(r.get(1)?),
+                end: r.get::<_, Option<i64>>(2)?.map(from_i64),
+                downloaded: from_i64(r.get(3)?),
+            })
+        })?
+        .collect()
+    }
+
+    /// Total bytes durably downloaded.
+    pub fn downloaded(&self, download_id: i64) -> rusqlite::Result<u64> {
+        Ok(self
+            .segments(download_id)?
+            .iter()
+            .map(|s| s.downloaded)
+            .sum())
+    }
+
+    /// Records progress of a segment. Call only after the data is synced to disk.
+    pub fn set_segment_progress(&self, segment_id: i64, downloaded: u64) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE segments SET downloaded = ?2 WHERE id = ?1",
+            params![segment_id, to_i64(downloaded)],
+        )?;
+        Ok(())
+    }
+
+    /// Resets all segments to zero progress (e.g. server does not support resume).
+    pub fn reset_progress(&self, download_id: i64) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE segments SET downloaded = 0 WHERE download_id = ?1",
+            [download_id],
+        )?;
+        Ok(())
+    }
+
+    /// Updates size and validators after a new probe, and rewrites the single segment end.
+    pub fn update_remote_info(
+        &self,
+        id: i64,
+        total_size: Option<u64>,
+        accepts_ranges: bool,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        let conn = self.conn();
+        conn.execute(
+            "UPDATE downloads SET total_size = ?2, accepts_ranges = ?3, etag = ?4,
+                 last_modified = ?5, updated_at = ?6 WHERE id = ?1",
+            params![
+                id,
+                total_size.map(to_i64),
+                accepts_ranges,
+                etag,
+                last_modified,
+                now()
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE downloads SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1",
+            params![id, status.as_str(), error, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn status(&self, id: i64) -> rusqlite::Result<Option<Status>> {
+        self.conn()
+            .query_row("SELECT status FROM downloads WHERE id = ?1", [id], |r| {
+                Status::parse(&r.get::<_, String>(0)?)
+            })
+            .optional()
+    }
+
+    /// Whether another download already targets `path`.
+    pub fn path_in_use(&self, path: &Path) -> rusqlite::Result<bool> {
+        self.conn().query_row(
+            "SELECT EXISTS(SELECT 1 FROM downloads WHERE file_path = ?1)",
+            [path.to_string_lossy()],
+            |r| r.get(0),
+        )
+    }
+
+    /// Deletes a download and its segments. Returns whether it existed.
+    pub fn delete(&self, id: i64) -> rusqlite::Result<bool> {
+        Ok(self
+            .conn()
+            .execute("DELETE FROM downloads WHERE id = ?1", [id])?
+            > 0)
+    }
+
+    pub fn get_setting(&self, key: &str) -> rusqlite::Result<Option<String>> {
+        self.conn()
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
+            .optional()
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [key, value],
+        )?;
+        Ok(())
+    }
+}
+
+const DOWNLOAD_COLS: &str =
+    "id, url, file_path, total_size, accepts_ranges, etag, last_modified, status, error";
+
+fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
+    Ok(Download {
+        id: r.get(0)?,
+        url: r.get(1)?,
+        file_path: PathBuf::from(r.get::<_, String>(2)?),
+        total_size: r.get::<_, Option<i64>>(3)?.map(from_i64),
+        accepts_ranges: r.get(4)?,
+        etag: r.get(5)?,
+        last_modified: r.get(6)?,
+        status: Status::parse(&r.get::<_, String>(7)?)?,
+        error: r.get(8)?,
+    })
+}
+
+fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    let current: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i as u32 + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn to_i64(v: u64) -> i64 {
+    i64::try_from(v).unwrap_or(i64::MAX)
+}
+
+fn from_i64(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(path: &str) -> NewDownload {
+        NewDownload {
+            url: "http://example.com/a.bin".into(),
+            file_path: PathBuf::from(path),
+            total_size: Some(100),
+            accepts_ranges: true,
+            etag: Some("\"x\"".into()),
+            last_modified: None,
+        }
+    }
+
+    #[test]
+    fn migrates_to_latest() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.schema_version().unwrap() as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn reopening_file_db_keeps_data_and_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("state.db");
+        let id = Db::open(&path)
+            .unwrap()
+            .insert_download(&sample("/tmp/a"))
+            .unwrap();
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap() as usize, MIGRATIONS.len());
+        assert_eq!(db.get(id).unwrap().unwrap().url, "http://example.com/a.bin");
+    }
+
+    #[test]
+    fn upgrades_from_older_version() {
+        // A database at version 0 (fresh file) is migrated forward on open.
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("old.db");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("CREATE TABLE unrelated (x INTEGER);")
+            .unwrap();
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap() as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn download_crud_and_segments() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db.insert_download(&sample("/tmp/a")).unwrap();
+        let d = db.get(id).unwrap().unwrap();
+        assert_eq!(d.status, Status::Queued);
+        assert_eq!(d.total_size, Some(100));
+
+        let segs = db.segments(id).unwrap();
+        assert_eq!(segs.len(), 1);
+        assert_eq!((segs[0].start, segs[0].end), (0, Some(99)));
+
+        db.set_segment_progress(segs[0].id, 40).unwrap();
+        assert_eq!(db.downloaded(id).unwrap(), 40);
+        db.reset_progress(id).unwrap();
+        assert_eq!(db.downloaded(id).unwrap(), 0);
+
+        db.set_status(id, Status::Failed, Some("boom")).unwrap();
+        let d = db.get(id).unwrap().unwrap();
+        assert_eq!(
+            (d.status, d.error.as_deref()),
+            (Status::Failed, Some("boom"))
+        );
+
+        assert!(db.path_in_use(Path::new("/tmp/a")).unwrap());
+        assert!(db.delete(id).unwrap());
+        assert!(db.get(id).unwrap().is_none());
+        assert!(db.segments(id).unwrap().is_empty(), "segments cascade");
+    }
+
+    #[test]
+    fn settings_roundtrip() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.get_setting("k").unwrap(), None);
+        db.set_setting("k", "1").unwrap();
+        db.set_setting("k", "2").unwrap();
+        assert_eq!(db.get_setting("k").unwrap().as_deref(), Some("2"));
+    }
+}
