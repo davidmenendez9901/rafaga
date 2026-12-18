@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 7 — Chrome extension + Native Messaging (started; Sprint 6 AC waits for the user's Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** not started.
-- **Next step:** `rafaga-host` (Native Messaging framing: 4-byte native-endian length + JSON, 1 MiB limit host→browser / 64 MiB browser→host per Chrome docs) forwarding to `rafaga-ipc`; app writes/repairs `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/<name>.json` on launch; MV3 extension in `extension/` (TypeScript, pnpm): context menu, download interception with size/type rules and site allow/deny lists, toolbar popup with app status.
+- **Status:** in progress. Done: `rafaga-host` (3072f15), sidecar bundling + manifest registration (a7c3187).
+- **Next step:** MV3 extension in `extension/` (TypeScript + Vite, pnpm; manifest with the dev public `key` → ID `ainagiklncgpdkflibpglikofiggiean`): service worker with `chrome.downloads.onDeterminingFilename`/`onCreated` interception (min size, file types, site allow/deny), context menus "Download with Ráfaga" / "Download all links" (filter), cookies via `chrome.cookies` (incl. HttpOnly) + referer + UA, fallback to the browser download when the host says `appNotRunning`, popup with status; Edge build; store listing notes.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -43,6 +43,13 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 7 — Chrome extension + Native Messaging (in progress)
+
+- `rafaga-host`: Native Messaging framing (u32 native-endian length + JSON; 1 MiB in/out cap), forwards `rafaga-ipc` requests over the socket; actions (`add`, `show`) start the app with `open -g -b app.rafaga.desktop` and wait ≤ 10 s, `ping` never starts it; replies `error: "appNotRunning: …"` so the extension can fall back. Refuses callers not in `rafaga_ipc::ALLOWED_EXTENSION_ORIGINS` (exit 2). Tests: unit + real binary against a fake socket.
+- Extension ID: dev key pair generated; only the public key is kept (goes in `extension/manifest.json` `key`), private key deleted — not needed for unpacked loading; the Web Store assigns the store ID (add it to the allowed origins in Sprint 10).
+- Bundling: Tauri `externalBin` sidecar `binaries/rafaga-host` (gitignored); `pnpm build:host` builds it (hooked into beforeDev/BuildCommand); `build.rs` writes an empty placeholder so cargo/clippy/CI work; `release-mac.sh` refuses an empty host. App registers/repairs manifests for installed Chrome/Beta/Canary/Chromium/Edge/Brave on each launch. Verified: built app wrote `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.rafaga.host.json` and a framed ping through the bundled host returned `{"ok":true,"version":"0.1.0"}`.
+- Note: that manifest currently points into `target/release/...`; it is repaired automatically whenever the app is launched from elsewhere.
 
 ### Sprint 6 — macOS integration and signed builds (implemented 2026-12-18; AC waits for the Developer ID certificate)
 
