@@ -23,6 +23,64 @@ pub fn test_content(len: usize, seed: u64) -> Vec<u8> {
         .collect()
 }
 
+/// Content generated on the fly from its position, so huge files (1 GB) need no memory.
+/// Byte `i` depends only on `seed` and `i`.
+pub fn generated_chunk(seed: u64, offset: u64, len: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(len);
+    let mut pos = offset;
+    let end = offset + len as u64;
+    while pos < end {
+        let word = splitmix64(seed ^ (pos / 8).wrapping_mul(0x9E37_79B9_7F4A_7C15)).to_le_bytes();
+        let from = (pos % 8) as usize;
+        let take = (8 - from).min((end - pos) as usize);
+        out.extend_from_slice(&word[from..from + take]);
+        pos += take as u64;
+    }
+    out
+}
+
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
+}
+
+/// What the server serves.
+#[derive(Debug, Clone)]
+pub enum Content {
+    /// Bytes held in memory.
+    Bytes(Arc<Vec<u8>>),
+    /// [`generated_chunk`] content of `len` bytes.
+    Generated { len: u64, seed: u64 },
+}
+
+impl Content {
+    pub fn len(&self) -> u64 {
+        match self {
+            Content::Bytes(b) => b.len() as u64,
+            Content::Generated { len, .. } => *len,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn slice(&self, offset: u64, len: usize) -> Vec<u8> {
+        match self {
+            Content::Bytes(b) => b[offset as usize..offset as usize + len].to_vec(),
+            Content::Generated { seed, .. } => generated_chunk(*seed, offset, len),
+        }
+    }
+}
+
+impl From<Vec<u8>> for Content {
+    fn from(v: Vec<u8>) -> Self {
+        Content::Bytes(Arc::new(v))
+    }
+}
+
 /// Server behavior, changeable while the server runs.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -38,6 +96,8 @@ pub struct ServerConfig {
     pub content_disposition: Option<String>,
     /// Omit `Content-Length` on full (200) responses.
     pub hide_length: bool,
+    /// Answer `429 Too Many Requests` when more connections than this are open.
+    pub max_connections: Option<u64>,
 }
 
 impl Default for ServerConfig {
@@ -49,15 +109,18 @@ impl Default for ServerConfig {
             last_modified: Some("Wed, 16 Dec 2026 10:00:00 GMT".into()),
             content_disposition: None,
             hide_length: false,
+            max_connections: None,
         }
     }
 }
 
 struct Shared {
-    content: Mutex<Arc<Vec<u8>>>,
+    content: Mutex<Content>,
     config: Mutex<ServerConfig>,
     requests: AtomicU64,
     connections: AtomicU64,
+    active: AtomicU64,
+    peak: AtomicU64,
     stop: AtomicBool,
 }
 
@@ -69,14 +132,16 @@ pub struct TestServer {
 
 impl TestServer {
     /// Starts a server on 127.0.0.1 with a random port, serving `content` at any path.
-    pub async fn start(content: Vec<u8>, config: ServerConfig) -> Self {
+    pub async fn start(content: impl Into<Content>, config: ServerConfig) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let addr = listener.local_addr().expect("addr");
         let shared = Arc::new(Shared {
-            content: Mutex::new(Arc::new(content)),
+            content: Mutex::new(content.into()),
             config: Mutex::new(config),
             requests: AtomicU64::new(0),
             connections: AtomicU64::new(0),
+            active: AtomicU64::new(0),
+            peak: AtomicU64::new(0),
             stop: AtomicBool::new(false),
         });
         let s = shared.clone();
@@ -86,9 +151,12 @@ impl TestServer {
                     continue;
                 };
                 s.connections.fetch_add(1, Ordering::Relaxed);
+                let now = s.active.fetch_add(1, Ordering::Relaxed) + 1;
+                s.peak.fetch_max(now, Ordering::Relaxed);
                 let s = s.clone();
                 tokio::spawn(async move {
-                    let _ = handle(stream, s).await;
+                    let _ = handle(stream, s.clone()).await;
+                    s.active.fetch_sub(1, Ordering::Relaxed);
                 });
             }
         });
@@ -101,8 +169,8 @@ impl TestServer {
     }
 
     /// Replaces the served content.
-    pub fn set_content(&self, content: Vec<u8>) {
-        *self.shared.content.lock().unwrap() = Arc::new(content);
+    pub fn set_content(&self, content: impl Into<Content>) {
+        *self.shared.content.lock().unwrap() = content.into();
     }
 
     /// Changes the server behavior.
@@ -118,6 +186,17 @@ impl TestServer {
     /// Total TCP connections accepted.
     pub fn connections(&self) -> u64 {
         self.shared.connections.load(Ordering::Relaxed)
+    }
+
+    /// Highest number of simultaneously open TCP connections.
+    pub fn peak_connections(&self) -> u64 {
+        self.shared.peak.load(Ordering::Relaxed)
+    }
+
+    /// Resets the peak connection counter.
+    pub fn reset_peak(&self) {
+        let now = self.shared.active.load(Ordering::Relaxed);
+        self.shared.peak.store(now, Ordering::Relaxed);
     }
 }
 
@@ -135,19 +214,23 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         shared.requests.fetch_add(1, Ordering::Relaxed);
         let content = shared.content.lock().unwrap().clone();
         let config = shared.config.lock().unwrap().clone();
+        if let Some(limit) = config.max_connections
+            && shared.active.load(Ordering::Relaxed) > limit
+        {
+            stream
+                .write_all(b"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await?;
+            return Ok(());
+        }
         let is_head = head.starts_with("HEAD ");
-        let range = header(&head, "range").and_then(|r| parse_range(&r, content.len() as u64));
+        let range = header(&head, "range").and_then(|r| parse_range(&r, content.len()));
 
-        let total = content.len() as u64;
+        let total = content.len();
         let (status, start, end) = match range {
             Some((s, e)) if config.accept_ranges => ("206 Partial Content", s, e),
             _ => ("200 OK", 0, total.saturating_sub(1)),
         };
-        let body: &[u8] = if total == 0 {
-            &[]
-        } else {
-            &content[start as usize..=end as usize]
-        };
+        let body_len = if total == 0 { 0 } else { end - start + 1 };
 
         let mut resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/octet-stream\r\n");
         if config.accept_ranges {
@@ -160,7 +243,7 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         if close {
             resp.push_str("Connection: close\r\n");
         } else {
-            resp.push_str(&format!("Content-Length: {}\r\n", body.len()));
+            resp.push_str(&format!("Content-Length: {body_len}\r\n"));
         }
         if let Some(v) = &config.etag {
             resp.push_str(&format!("ETag: {v}\r\n"));
@@ -174,7 +257,7 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         resp.push_str("\r\n");
         stream.write_all(resp.as_bytes()).await?;
         if !is_head {
-            send_body(&mut stream, body, config.rate).await?;
+            send_body(&mut stream, &content, start, body_len, config.rate).await?;
         }
         stream.flush().await?;
         if close {
@@ -183,20 +266,28 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
     }
 }
 
-async fn send_body(stream: &mut TcpStream, body: &[u8], rate: Option<u64>) -> std::io::Result<()> {
-    match rate {
-        None => stream.write_all(body).await,
-        Some(rate) => {
-            // Send in 10 ticks per second.
-            let chunk = (rate / 10).max(1) as usize;
-            for part in body.chunks(chunk) {
-                stream.write_all(part).await?;
-                stream.flush().await?;
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-            Ok(())
+async fn send_body(
+    stream: &mut TcpStream,
+    content: &Content,
+    start: u64,
+    len: u64,
+    rate: Option<u64>,
+) -> std::io::Result<()> {
+    // Unthrottled: 256 KiB pieces. Throttled: 10 pieces per second.
+    let piece = rate.map(|r| (r / 10).max(1)).unwrap_or(256 * 1024);
+    let mut sent = 0;
+    while sent < len {
+        let n = piece.min(len - sent);
+        stream
+            .write_all(&content.slice(start + sent, n as usize))
+            .await?;
+        sent += n;
+        if rate.is_some() {
+            stream.flush().await?;
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
     }
+    Ok(())
 }
 
 async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<String>> {
@@ -248,6 +339,13 @@ mod tests {
     fn content_is_deterministic() {
         assert_eq!(test_content(1000, 7), test_content(1000, 7));
         assert_ne!(test_content(1000, 7), test_content(1000, 8));
+    }
+
+    #[test]
+    fn generated_chunks_are_position_based() {
+        let whole = generated_chunk(9, 0, 100);
+        assert_eq!(generated_chunk(9, 13, 50), whole[13..63].to_vec());
+        assert_ne!(generated_chunk(10, 0, 100), whole);
     }
 
     #[test]
