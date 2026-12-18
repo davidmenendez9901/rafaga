@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rafaga_core::db::{Db, Kind, NewTorrent, Status};
+use rafaga_core::db::{Db, Kind, NewTorrent, Status, TorrentRecord};
 use rafaga_core::storage::FsBackend;
 use rafaga_core::torrent::{BoxFuture, TorrentProgress, TorrentRun, TorrentRunner};
 use rafaga_core::{Engine, Event, Manager, Result, RunOutcome};
@@ -21,7 +21,7 @@ fn manager() -> Arc<Manager> {
 fn magnet() -> NewTorrent {
     NewTorrent {
         url: format!("magnet:?xt=urn:btih:{HASH}&dn=ubuntu"),
-        folder: PathBuf::from("/tmp/rafaga-test/ubuntu"),
+        file_path: PathBuf::from("/tmp/rafaga-test/ubuntu"),
         info_hash: HASH.into(),
         metainfo: None,
         magnet: Some(format!("magnet:?xt=urn:btih:{HASH}")),
@@ -45,7 +45,7 @@ impl TorrentRunner for FakeRunner {
         let wait = self.wait_for_pause;
         Box::pin(async move {
             run.db
-                .set_torrent_metainfo(run.id, b"d4:infod...ee", 1000)?;
+                .set_torrent_metainfo(run.id, b"d4:infod...ee", &run.file_path, 1000)?;
             let report = |downloaded| {
                 (run.progress)(TorrentProgress {
                     downloaded,
@@ -64,11 +64,16 @@ impl TorrentRunner for FakeRunner {
         })
     }
 
-    fn remove(&self, id: i64, info_hash: String, delete_files: bool) -> BoxFuture<Result<()>> {
+    fn remove(
+        &self,
+        record: TorrentRecord,
+        _file_path: PathBuf,
+        delete_files: bool,
+    ) -> BoxFuture<Result<()>> {
         self.removed
             .lock()
             .unwrap()
-            .push((id, info_hash, delete_files));
+            .push((record.download_id, record.info_hash, delete_files));
         Box::pin(async { Ok(()) })
     }
 }

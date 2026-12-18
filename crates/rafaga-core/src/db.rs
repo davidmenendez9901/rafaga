@@ -97,8 +97,10 @@ impl Kind {
 pub struct NewTorrent {
     /// Magnet link, or a description of the .torrent source (shown as the URL).
     pub url: String,
-    /// Folder the torrent's files go into.
-    pub folder: PathBuf,
+    /// Download folder joined with the torrent's name (magnet `dn`, .torrent
+    /// name, or the info hash). Becomes the real root (the file, or the
+    /// folder of a multi-file torrent) once the metadata is known.
+    pub file_path: PathBuf,
     pub info_hash: String,
     /// `.torrent` contents; `None` for a magnet whose metadata is not known yet.
     pub metainfo: Option<Vec<u8>>,
@@ -375,7 +377,7 @@ impl Db {
                  (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads))",
             params![
                 t.url,
-                t.folder.to_string_lossy(),
+                t.file_path.to_string_lossy(),
                 t.total_size.map(to_i64),
                 Status::Queued.as_str(),
                 now,
@@ -431,12 +433,13 @@ impl Db {
             .optional()
     }
 
-    /// Metadata arrived (magnet) or the size is known: stores it and sizes
-    /// the progress segment.
+    /// Metadata arrived (magnet) or the selection changed: stores the
+    /// metainfo, the torrent's root path and the selected size.
     pub fn set_torrent_metainfo(
         &self,
         download_id: i64,
         metainfo: &[u8],
+        file_path: &Path,
         total_size: u64,
     ) -> rusqlite::Result<()> {
         let mut conn = self.conn();
@@ -446,8 +449,13 @@ impl Db {
             params![download_id, metainfo],
         )?;
         tx.execute(
-            "UPDATE downloads SET total_size = ?2, updated_at = ?3 WHERE id = ?1",
-            params![download_id, to_i64(total_size), now()],
+            "UPDATE downloads SET total_size = ?2, file_path = ?3, updated_at = ?4 WHERE id = ?1",
+            params![
+                download_id,
+                to_i64(total_size),
+                file_path.to_string_lossy(),
+                now()
+            ],
         )?;
         tx.execute(
             "UPDATE segments SET end = ?2 WHERE download_id = ?1",

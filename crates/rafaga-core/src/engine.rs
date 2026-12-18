@@ -252,7 +252,7 @@ impl Engine {
             .run(TorrentRun {
                 id,
                 record,
-                folder: d.file_path.clone(),
+                file_path: d.file_path.clone(),
                 limits: limits.clone(),
                 cancel: cancel.clone(),
                 db: self.db.clone(),
@@ -270,6 +270,11 @@ impl Engine {
 
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    /// The database handle, for a second engine over the same data (tests).
+    pub fn db_arc(&self) -> Arc<Db> {
+        self.db.clone()
     }
 
     pub fn config(&self) -> &EngineConfig {
@@ -416,7 +421,7 @@ impl Engine {
             // The runner stops seeding and knows which files are the torrent's.
             Kind::Torrent => {
                 if let (Some(runner), Some(t)) = (self.torrent_runner(), self.db.torrent(id)?) {
-                    runner.remove(id, t.info_hash, delete_file).await?;
+                    runner.remove(t, d.file_path.clone(), delete_file).await?;
                 }
             }
         }

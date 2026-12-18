@@ -4410,6 +4410,7 @@ dependencies = [
  "rafaga-core",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

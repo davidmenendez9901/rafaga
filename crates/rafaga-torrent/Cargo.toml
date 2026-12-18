@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 rafaga-core.workspace = true
 librqbit.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros"] }
+tracing.workspace = true
 
 [lints]
 workspace = true

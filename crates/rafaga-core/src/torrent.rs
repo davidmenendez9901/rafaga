@@ -34,8 +34,9 @@ pub struct TorrentProgress {
 pub struct TorrentRun {
     pub id: i64,
     pub record: TorrentRecord,
-    /// Folder the files go into.
-    pub folder: PathBuf,
+    /// `<download folder>/<name>`: the torrent's root once known (see
+    /// [`crate::db::NewTorrent::file_path`]). Its parent is the download folder.
+    pub file_path: PathBuf,
     /// The global limit (shared with HTTP), this torrent's own limit and
     /// the data saver counter. The runner charges received and sent bytes
     /// to `usage` and follows both rates.
@@ -56,6 +57,12 @@ pub trait TorrentRunner: Send + Sync + 'static {
     /// or until `run.cancel` fires ([`RunOutcome::Paused`]).
     fn run(&self, run: TorrentRun) -> BoxFuture<Result<RunOutcome>>;
 
-    /// Stops seeding and forgets the torrent; deletes its files if asked.
-    fn remove(&self, id: i64, info_hash: String, delete_files: bool) -> BoxFuture<Result<()>>;
+    /// Stops the torrent and forgets it; deletes its files if asked (also
+    /// after a restart, when the engine no longer knows the torrent).
+    fn remove(
+        &self,
+        record: TorrentRecord,
+        file_path: PathBuf,
+        delete_files: bool,
+    ) -> BoxFuture<Result<()>>;
 }
