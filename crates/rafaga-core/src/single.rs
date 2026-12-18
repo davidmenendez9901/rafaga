@@ -2,7 +2,7 @@
 //! support or does not report a size.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use futures_util::StreamExt;
 use reqwest::header;
@@ -10,8 +10,9 @@ use reqwest::{Client, StatusCode};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, Download, Status};
-use crate::engine::{PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking, status_error};
+use crate::engine::{EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
+use crate::probe::with_headers;
 use crate::storage::Storage;
 
 pub(crate) async fn run(
@@ -19,7 +20,7 @@ pub(crate) async fn run(
     client: &Client,
     storage: Arc<dyn Storage>,
     d: &Download,
-    stall_timeout: Duration,
+    config: &EngineConfig,
     cancel: &CancellationToken,
     on_progress: &impl Fn(Progress),
 ) -> Result<RunOutcome> {
@@ -27,7 +28,8 @@ pub(crate) async fn run(
     let mut offset = segment.downloaded;
     let mut total = d.total_size;
 
-    let mut req = client.get(&d.url);
+    let stall_timeout = config.stall_timeout;
+    let mut req = with_headers(client.get(&d.url), &d.request);
     if offset > 0 {
         req = req.header(header::RANGE, format!("bytes={offset}-"));
     }
@@ -53,7 +55,8 @@ pub(crate) async fn run(
         id: d.id,
         total,
         written: offset,
-        buf: Vec::with_capacity(WRITE_BUFFER),
+        block: config.block_size,
+        buf: Vec::with_capacity(config.block_size),
         last_persist: Instant::now(),
         last_persisted: offset,
     };
@@ -77,7 +80,7 @@ pub(crate) async fn run(
             }
             Some(Ok(bytes)) => {
                 w.buf.extend_from_slice(&bytes);
-                if w.buf.len() >= WRITE_BUFFER {
+                if w.buf.len() >= w.block {
                     w.write_buffer().await?;
                 }
                 if w.last_persist.elapsed() >= PERSIST_INTERVAL {
@@ -118,6 +121,7 @@ struct Writer<'a> {
     id: i64,
     total: Option<u64>,
     written: u64,
+    block: usize,
     buf: Vec<u8>,
     last_persist: Instant,
     last_persisted: u64,
@@ -128,7 +132,7 @@ impl Writer<'_> {
         if self.buf.is_empty() {
             return Ok(());
         }
-        let data = std::mem::replace(&mut self.buf, Vec::with_capacity(WRITE_BUFFER));
+        let data = std::mem::replace(&mut self.buf, Vec::with_capacity(self.block));
         let len = data.len() as u64;
         let storage = self.storage.clone();
         let offset = self.written;

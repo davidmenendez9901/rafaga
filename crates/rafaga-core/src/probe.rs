@@ -2,9 +2,24 @@
 
 use percent_encoding::percent_decode_str;
 use reqwest::header::{self, HeaderMap};
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, RequestBuilder, StatusCode, Url};
 
+use crate::db::RequestOptions;
 use crate::error::{Error, Result};
+
+/// Adds the per-download headers to a request.
+pub(crate) fn with_headers(mut req: RequestBuilder, opts: &RequestOptions) -> RequestBuilder {
+    if let Some(v) = &opts.referer {
+        req = req.header(header::REFERER, v);
+    }
+    if let Some(v) = &opts.user_agent {
+        req = req.header(header::USER_AGENT, v);
+    }
+    if let Some(v) = &opts.cookies {
+        req = req.header(header::COOKIE, v);
+    }
+    req
+}
 
 /// What we learned about a remote file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,10 +35,9 @@ pub struct RemoteInfo {
 }
 
 /// Probes `url` with a one-byte range request.
-pub async fn probe(client: &Client, url: &str) -> Result<RemoteInfo> {
+pub async fn probe(client: &Client, url: &str, opts: &RequestOptions) -> Result<RemoteInfo> {
     let parsed = Url::parse(url).map_err(|e| Error::InvalidUrl(format!("{url}: {e}")))?;
-    let resp = client
-        .get(parsed)
+    let resp = with_headers(client.get(parsed), opts)
         .header(header::RANGE, "bytes=0-0")
         .send()
         .await?;

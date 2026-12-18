@@ -38,6 +38,10 @@ const MIGRATIONS: &[&str] = &[
     // 2 — optional checksum verification
     "ALTER TABLE downloads ADD COLUMN checksum_algo TEXT;
      ALTER TABLE downloads ADD COLUMN checksum_hex TEXT;",
+    // 3 — per-download request headers (cleared when the download completes)
+    "ALTER TABLE downloads ADD COLUMN referer TEXT;
+     ALTER TABLE downloads ADD COLUMN user_agent TEXT;
+     ALTER TABLE downloads ADD COLUMN cookies TEXT;",
 ];
 
 /// Lifecycle state of a download.
@@ -93,6 +97,18 @@ pub struct Download {
     pub error: Option<String>,
     /// Expected checksum, verified after completion.
     pub checksum: Option<Checksum>,
+    /// Extra request headers (from the browser extension or the user).
+    pub request: RequestOptions,
+}
+
+/// Per-download request headers. Cookies may hold a login session: they stay
+/// on this device and are erased when the download completes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RequestOptions {
+    pub referer: Option<String>,
+    pub user_agent: Option<String>,
+    /// `Cookie` header value (`a=1; b=2`).
+    pub cookies: Option<String>,
 }
 
 /// Supported checksum algorithms.
@@ -136,6 +152,7 @@ pub struct NewDownload {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub checksum: Option<Checksum>,
+    pub request: RequestOptions,
 }
 
 /// A byte range of a download. `end` is inclusive; `None` when the size is unknown.
@@ -196,8 +213,9 @@ impl Db {
         let now = now();
         tx.execute(
             "INSERT INTO downloads (url, file_path, total_size, accepts_ranges, etag,
-                 last_modified, status, created_at, updated_at, checksum_algo, checksum_hex)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10)",
+                 last_modified, status, created_at, updated_at, checksum_algo, checksum_hex,
+                 referer, user_agent, cookies)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 d.url,
                 d.file_path.to_string_lossy(),
@@ -209,6 +227,9 @@ impl Db {
                 now,
                 d.checksum.as_ref().map(|c| c.algo.as_str()),
                 d.checksum.as_ref().map(|c| c.hex.to_ascii_lowercase()),
+                d.request.referer,
+                d.request.user_agent,
+                d.request.cookies,
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -352,6 +373,29 @@ impl Db {
         Ok(())
     }
 
+    /// Points a download at a new URL (expired link refreshed) with fresh validators.
+    pub fn set_url(
+        &self,
+        id: i64,
+        url: &str,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE downloads SET url = ?2, etag = ?3, last_modified = ?4, updated_at = ?5
+             WHERE id = ?1",
+            params![id, url, etag, last_modified, now()],
+        )?;
+        Ok(())
+    }
+
+    /// Erases stored cookies (privacy: once a download is done they are not needed).
+    pub fn clear_cookies(&self, id: i64) -> rusqlite::Result<()> {
+        self.conn()
+            .execute("UPDATE downloads SET cookies = NULL WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
     pub fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> rusqlite::Result<()> {
         self.conn().execute(
             "UPDATE downloads SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1",
@@ -404,7 +448,7 @@ impl Db {
 }
 
 const DOWNLOAD_COLS: &str = "id, url, file_path, total_size, accepts_ranges, etag, \
-     last_modified, status, error, checksum_algo, checksum_hex";
+     last_modified, status, error, checksum_algo, checksum_hex, referer, user_agent, cookies";
 
 fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
     Ok(Download {
@@ -425,6 +469,11 @@ fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
                 ChecksumAlgo::parse(&algo).map(|algo| Checksum { algo, hex })
             }
             _ => None,
+        },
+        request: RequestOptions {
+            referer: r.get(11)?,
+            user_agent: r.get(12)?,
+            cookies: r.get(13)?,
         },
     })
 }
@@ -468,6 +517,7 @@ mod tests {
             etag: Some("\"x\"".into()),
             last_modified: None,
             checksum: None,
+            request: RequestOptions::default(),
         }
     }
 
@@ -567,6 +617,27 @@ mod tests {
         let id = db.insert_download(&d).unwrap();
         let c = db.get(id).unwrap().unwrap().checksum.unwrap();
         assert_eq!((c.algo, c.hex.as_str()), (ChecksumAlgo::Sha256, "abcd"));
+    }
+
+    #[test]
+    fn request_options_and_url_refresh() {
+        let db = Db::open_in_memory().unwrap();
+        let mut d = sample("/tmp/r");
+        d.request = RequestOptions {
+            referer: Some("https://site/page".into()),
+            user_agent: Some("UA/1".into()),
+            cookies: Some("session=abc".into()),
+        };
+        let id = db.insert_download(&d).unwrap();
+        assert_eq!(db.get(id).unwrap().unwrap().request, d.request);
+        db.clear_cookies(id).unwrap();
+        db.set_url(id, "http://new/url", Some("\"e2\""), None)
+            .unwrap();
+        let got = db.get(id).unwrap().unwrap();
+        assert_eq!(got.request.cookies, None);
+        assert_eq!(got.request.referer.as_deref(), Some("https://site/page"));
+        assert_eq!(got.url, "http://new/url");
+        assert_eq!(got.etag.as_deref(), Some("\"e2\""));
     }
 
     #[test]

@@ -19,6 +19,10 @@ pub enum Error {
     ResumeBlocked(String),
     #[error("size mismatch: expected {expected} bytes, got {got}")]
     SizeMismatch { expected: u64, got: u64 },
+    #[error("the link expired or access was denied (HTTP {0}); paste a new link to continue")]
+    LinkExpired(u16),
+    #[error("the new link points to a different file ({0})")]
+    DifferentFile(String),
     #[error("server is limiting requests (HTTP {status})")]
     Throttled {
         status: u16,

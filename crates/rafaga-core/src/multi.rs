@@ -6,6 +6,7 @@
 //! harmless: the same remote file (validated before resuming) yields the same
 //! bytes at the same offsets.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -16,11 +17,11 @@ use reqwest::{Client, StatusCode};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
+use crate::db::RequestOptions;
 use crate::db::{Db, Download, Status};
-use crate::engine::{
-    EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking, status_error,
-};
+use crate::engine::{EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
+use crate::probe::with_headers;
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::Storage;
 
@@ -67,6 +68,10 @@ struct WorkerCtx {
     storage: Arc<dyn Storage>,
     retry: RetryPolicy,
     stall_timeout: std::time::Duration,
+    block_size: usize,
+    request: RequestOptions,
+    /// Shared counter of failed attempts, read by the adaptive logic.
+    errors: Arc<AtomicU64>,
 }
 
 struct Coordinator<'a> {
@@ -76,7 +81,13 @@ struct Coordinator<'a> {
     download: &'a Download,
     config: &'a EngineConfig,
     segs: Mutex<Vec<Arc<Seg>>>,
+    errors: Arc<AtomicU64>,
+    /// Per-worker cancel tokens, keyed by segment id (to shed connections).
+    tokens: Arc<Mutex<HashMap<i64, CancellationToken>>>,
 }
+
+/// Seconds without errors before trying one more connection.
+const QUIET_TICKS_TO_GROW: u32 = 10;
 
 pub(crate) async fn run(
     db: &Db,
@@ -121,6 +132,8 @@ pub(crate) async fn run(
         download: d,
         config,
         segs: Mutex::new(segs),
+        errors: Arc::new(AtomicU64::new(0)),
+        tokens: Arc::new(Mutex::new(HashMap::new())),
     };
     co.drive(total, cancel, on_progress).await
 }
@@ -147,6 +160,7 @@ impl Coordinator<'_> {
         // Lowered when the server refuses extra connections (429/503).
         let mut max = self.config.connections;
         let mut throttled = 0;
+        let (mut seen_errors, mut quiet_ticks) = (0u64, 0u32);
         self.fill(&mut set, &mut pending, max, &workers_cancel)?;
 
         let mut ticker = tokio::time::interval(PERSIST_INTERVAL);
@@ -168,6 +182,28 @@ impl Coordinator<'_> {
                 biased;
                 _ = cancel.cancelled() => break Ok(RunOutcome::Paused),
                 _ = ticker.tick() => {
+                    if self.config.adaptive {
+                        // AIMD-style: one connection fewer per second with
+                        // errors, one more after a quiet period.
+                        let errors = self.errors.load(Ordering::Relaxed);
+                        if errors > seen_errors {
+                            quiet_ticks = 0;
+                            if max > 1 {
+                                max -= 1;
+                                tracing::info!(download = self.download.id, connections = max, "errors: fewer connections");
+                                self.shed(set.len(), max);
+                            }
+                        } else {
+                            quiet_ticks += 1;
+                            if quiet_ticks >= QUIET_TICKS_TO_GROW && max < self.config.connections {
+                                quiet_ticks = 0;
+                                max += 1;
+                                tracing::info!(download = self.download.id, connections = max, "stable: more connections");
+                                self.fill(&mut set, &mut pending, max, &workers_cancel)?;
+                            }
+                        }
+                        seen_errors = errors;
+                    }
                     let done = self.persist().await?;
                     self.report(&mut last, done, total, set.len(), on_progress);
                     if self.db.status(self.download.id)? == Some(Status::Paused) {
@@ -176,8 +212,12 @@ impl Coordinator<'_> {
                 }
                 res = set.join_next() => match res {
                     Some(Ok(_)) if cancel.is_cancelled() => break Ok(RunOutcome::Paused),
-                    Some(Ok((_, Ok(())))) => {
+                    Some(Ok((seg, Ok(())))) => {
                         throttled = 0;
+                        // A shed worker leaves bytes behind: queue them again.
+                        if seg.written_capped() < seg.len() {
+                            pending.push(seg);
+                        }
                         self.fill(&mut set, &mut pending, max, &workers_cancel)?;
                     }
                     Some(Ok((seg, Err(e)))) if is_throttle(&e) && !set.is_empty() => {
@@ -252,6 +292,20 @@ impl Coordinator<'_> {
         Ok(())
     }
 
+    /// Stops workers until at most `max` run (the one with most bytes left first).
+    fn shed(&self, running: usize, max: usize) {
+        let tokens = self.tokens.lock().unwrap();
+        let segs = self.segs.lock().unwrap();
+        let mut victims: Vec<&Arc<Seg>> = segs
+            .iter()
+            .filter(|s| tokens.get(&s.id).is_some_and(|t| !t.is_cancelled()))
+            .collect();
+        victims.sort_by_key(|s| std::cmp::Reverse(s.remaining()));
+        for seg in victims.into_iter().take(running.saturating_sub(max)) {
+            tokens[&seg.id].cancel();
+        }
+    }
+
     fn spawn(&self, set: &mut Workers, seg: Arc<Seg>, cancel: &CancellationToken) {
         let ctx = WorkerCtx {
             client: self.client.clone(),
@@ -259,10 +313,16 @@ impl Coordinator<'_> {
             storage: self.storage.clone(),
             retry: self.config.retry.clone(),
             stall_timeout: self.config.stall_timeout,
+            block_size: self.config.block_size,
+            request: self.download.request.clone(),
+            errors: self.errors.clone(),
         };
-        let cancel = cancel.clone();
+        let cancel = cancel.child_token();
+        self.tokens.lock().unwrap().insert(seg.id, cancel.clone());
+        let tokens = self.tokens.clone();
         set.spawn(async move {
             let res = worker(&ctx, &seg, &cancel).await;
+            tokens.lock().unwrap().remove(&seg.id);
             (seg, res)
         });
     }
@@ -351,6 +411,7 @@ async fn worker(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) -> 
             // The coordinator decides how to react to throttling.
             Err(e) if is_throttle(&e) => return Err(e),
             Err(e) if is_retryable(&e) => {
+                ctx.errors.fetch_add(1, Ordering::Relaxed);
                 if seg.written.load(Ordering::Acquire) > before {
                     failures = 0;
                 }
@@ -382,8 +443,7 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
     }
     let resp = tokio::select! {
         _ = cancel.cancelled() => return Ok(()),
-        r = ctx.client
-            .get(&ctx.url)
+        r = with_headers(ctx.client.get(&ctx.url), &ctx.request)
             .header(header::RANGE, format!("bytes={from}-{end}"))
             .send() => r?,
     };
@@ -393,7 +453,7 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
         _ => return Err(status_error(&resp)),
     }
 
-    let mut buf: Vec<u8> = Vec::with_capacity(WRITE_BUFFER);
+    let mut buf: Vec<u8> = Vec::with_capacity(ctx.block_size);
     let mut buf_start = from;
     let mut last_flush = Instant::now();
     let mut stream = resp.bytes_stream();
@@ -437,9 +497,11 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
             .fetch_max(pos + take as u64 - seg.start, Ordering::AcqRel);
         let reached_end = pos + take as u64 > end;
         // Flush at least twice per persist interval so a crash loses little.
-        if reached_end || buf.len() >= WRITE_BUFFER || last_flush.elapsed() >= PERSIST_INTERVAL / 2
+        if reached_end
+            || buf.len() >= ctx.block_size
+            || last_flush.elapsed() >= PERSIST_INTERVAL / 2
         {
-            let data = std::mem::replace(&mut buf, Vec::with_capacity(WRITE_BUFFER));
+            let data = std::mem::replace(&mut buf, Vec::with_capacity(ctx.block_size));
             let at = buf_start;
             buf_start += data.len() as u64;
             flush(data, at).await?;

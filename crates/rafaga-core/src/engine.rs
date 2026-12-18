@@ -8,14 +8,12 @@ use std::time::Duration;
 use reqwest::Client;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Checksum, Db, Download, NewDownload, Status};
+use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
 use crate::error::{Error, Result};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
 
-/// Bytes buffered in memory before a positional write.
-pub(crate) const WRITE_BUFFER: usize = 1024 * 1024;
 /// How often progress is synced to disk and persisted.
 pub(crate) const PERSIST_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -33,6 +31,10 @@ pub struct EngineConfig {
     pub retry: RetryPolicy,
     /// A connection that receives nothing for this long is reconnected.
     pub stall_timeout: Duration,
+    /// Bytes buffered per connection before a positional write.
+    pub block_size: usize,
+    /// Adapt the number of connections: fewer after errors, more when stable.
+    pub adaptive: bool,
 }
 
 impl Default for EngineConfig {
@@ -42,6 +44,27 @@ impl Default for EngineConfig {
             min_split: 1024 * 1024,
             retry: RetryPolicy::default(),
             stall_timeout: Duration::from_secs(30),
+            block_size: 1024 * 1024,
+            adaptive: true,
+        }
+    }
+}
+
+impl EngineConfig {
+    /// Slow-connection preset: 256 KB blocks (a drop loses little), fewer
+    /// connections, retry forever and reconnect quickly.
+    pub fn slow() -> Self {
+        Self {
+            connections: 4,
+            min_split: 256 * 1024,
+            retry: RetryPolicy {
+                max_retries: None,
+                base_delay: Duration::from_millis(500),
+                max_delay: Duration::from_secs(10),
+            },
+            stall_timeout: Duration::from_secs(20),
+            block_size: 256 * 1024,
+            adaptive: true,
         }
     }
 }
@@ -55,6 +78,8 @@ pub struct AddOptions {
     pub file_name: Option<String>,
     /// Expected checksum, verified after completion.
     pub checksum: Option<Checksum>,
+    /// Referer, user agent and cookies to send.
+    pub request: RequestOptions,
 }
 
 /// Progress snapshot passed to the progress callback.
@@ -97,6 +122,7 @@ impl Engine {
     ) -> Result<Self> {
         config.connections = config.connections.clamp(1, MAX_CONNECTIONS);
         config.min_split = config.min_split.max(1);
+        config.block_size = config.block_size.clamp(16 * 1024, 16 * 1024 * 1024);
         Ok(Self {
             db,
             backend,
@@ -115,7 +141,7 @@ impl Engine {
 
     /// Probes `url` and registers a queued download. Does not start it.
     pub async fn add(&self, url: &str, opts: &AddOptions) -> Result<i64> {
-        let info = probe(&self.client, url).await?;
+        let info = probe(&self.client, url, &opts.request).await?;
         if let Some(size) = info.total_size {
             self.ensure_space(&opts.dir, size)?;
         }
@@ -134,6 +160,7 @@ impl Engine {
             etag: info.etag,
             last_modified: info.last_modified,
             checksum: opts.checksum.clone(),
+            request: opts.request.clone(),
         })?;
         tracing::info!(id, url, "download added");
         Ok(id)
@@ -147,6 +174,34 @@ impl Engine {
             Some(Status::Completed) => Ok(()),
             Some(_) => Ok(self.db.set_status(id, Status::Paused, None)?),
         }
+    }
+
+    /// Continues a download from a new URL (e.g. an expired signed link), as
+    /// long as it is the same file: same size, and same validators when both
+    /// links report them.
+    pub async fn refresh_url(&self, id: i64, new_url: &str) -> Result<()> {
+        let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
+        let info = probe(&self.client, new_url, &d.request).await?;
+        if d.total_size.is_some() && info.total_size != d.total_size {
+            return Err(Error::DifferentFile(format!(
+                "size {:?} → {:?}",
+                d.total_size, info.total_size
+            )));
+        }
+        if d.total_size.is_none() && self.db.downloaded(id)? > 0 {
+            return Err(Error::DifferentFile("unknown size; cannot verify".into()));
+        }
+        self.db.set_url(
+            id,
+            new_url,
+            info.etag.as_deref(),
+            info.last_modified.as_deref(),
+        )?;
+        if d.status == Status::Failed {
+            self.db.set_status(id, Status::Paused, None)?;
+        }
+        tracing::info!(id, "link refreshed");
+        Ok(())
     }
 
     /// Deletes a download, optionally with its file.
@@ -174,7 +229,10 @@ impl Engine {
         self.db.set_status(id, Status::Downloading, None)?;
         let result = self.run_inner(&d, &cancel, &on_progress).await;
         match &result {
-            Ok(RunOutcome::Completed) => self.db.set_status(id, Status::Completed, None)?,
+            Ok(RunOutcome::Completed) => {
+                self.db.set_status(id, Status::Completed, None)?;
+                self.db.clear_cookies(id)?;
+            }
             Ok(RunOutcome::Paused) => self.db.set_status(id, Status::Paused, None)?,
             Err(e) => {
                 tracing::warn!(id, error = %e, "download failed");
@@ -194,8 +252,12 @@ impl Engine {
         let mut d = d.clone();
         if self.db.downloaded(d.id)? > 0 {
             let Some(info) = self
-                .retrying(cancel, || probe(&self.client, &d.url), || false)
-                .await?
+                .retrying(cancel, || probe(&self.client, &d.url, &d.request), || false)
+                .await
+                .map_err(|e| match e {
+                    Error::Status(c @ (401 | 403 | 404 | 410)) => Error::LinkExpired(c),
+                    e => e,
+                })?
             else {
                 return Ok(RunOutcome::Paused);
             };
@@ -245,7 +307,7 @@ impl Engine {
                                 &self.client,
                                 storage.clone(),
                                 &d,
-                                self.config.stall_timeout,
+                                &self.config,
                                 cancel,
                                 on_progress,
                             )
@@ -347,6 +409,7 @@ where
 pub(crate) fn status_error(resp: &reqwest::Response) -> Error {
     let status = resp.status().as_u16();
     match status {
+        401 | 403 | 404 | 410 => Error::LinkExpired(status),
         429 | 503 => Error::Throttled {
             status,
             retry_after: crate::retry::parse_retry_after(
