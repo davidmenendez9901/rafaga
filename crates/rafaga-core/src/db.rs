@@ -48,6 +48,11 @@ const MIGRATIONS: &[&str] = &[
      UPDATE downloads SET position = id;",
     // 5 — per-download speed limit in bytes per second (0 = none)
     "ALTER TABLE downloads ADD COLUMN speed_limit INTEGER NOT NULL DEFAULT 0;",
+    // 6 — data saver: bytes received per local day ("YYYY-MM-DD")
+    "CREATE TABLE usage (
+        day    TEXT PRIMARY KEY,
+        bytes  INTEGER NOT NULL
+    );",
 ];
 
 /// Queue priority. Higher runs first; ties keep the user's order.
@@ -515,6 +520,26 @@ impl Db {
             .conn()
             .execute("DELETE FROM downloads WHERE id = ?1", [id])?
             > 0)
+    }
+
+    /// Adds received bytes to a day's total.
+    pub fn add_usage(&self, day: &str, bytes: u64) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "INSERT INTO usage (day, bytes) VALUES (?1, ?2)
+             ON CONFLICT(day) DO UPDATE SET bytes = bytes + excluded.bytes",
+            params![day, to_i64(bytes)],
+        )?;
+        Ok(())
+    }
+
+    /// Bytes received on days starting with `prefix` ("2026-12-18" or "2026-12-").
+    pub fn usage(&self, prefix: &str) -> rusqlite::Result<u64> {
+        let total: Option<i64> = self.conn().query_row(
+            "SELECT SUM(bytes) FROM usage WHERE substr(day, 1, length(?1)) = ?1",
+            [prefix],
+            |r| r.get(0),
+        )?;
+        Ok(from_i64(total.unwrap_or(0)))
     }
 
     pub fn get_setting(&self, key: &str) -> rusqlite::Result<Option<String>> {

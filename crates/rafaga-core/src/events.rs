@@ -47,6 +47,9 @@ pub enum Event {
     /// failed) and nothing is waiting. Not sent when the user paused it.
     #[serde(rename_all = "camelCase")]
     QueueFinished { completed: u32, failed: u32 },
+    /// Data saver: the daily or monthly cap was reached; downloads wait in
+    /// the queue until the next day/month or a higher cap.
+    DataCapReached,
     /// A download was removed from the list.
     #[serde(rename_all = "camelCase")]
     Removed { id: i64 },

@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::time::Instant;
+
+use crate::datasaver::Usage;
 use tokio_util::sync::CancellationToken;
 
 /// How much unused allowance may pile up (as time at the configured rate).
@@ -88,6 +90,8 @@ pub struct Limits {
     pub global: Arc<RateLimiter>,
     /// This transfer's own limit.
     pub own: Arc<RateLimiter>,
+    /// Data saver counter, if any.
+    pub usage: Option<Arc<Usage>>,
 }
 
 impl Default for Limits {
@@ -95,6 +99,7 @@ impl Default for Limits {
         Self {
             global: Arc::new(RateLimiter::unlimited()),
             own: Arc::new(RateLimiter::unlimited()),
+            usage: None,
         }
     }
 }
@@ -103,6 +108,10 @@ impl Limits {
     /// Accounts for `n` received bytes, waiting as both limits require.
     /// Returns false if cancelled while waiting.
     pub async fn acquire(&self, n: u64, cancel: &CancellationToken) -> bool {
+        if let Some(u) = &self.usage {
+            // Over the cap cancels the run's token (see Engine::run).
+            u.add(n);
+        }
         let wait = self.global.reserve(n).max(self.own.reserve(n));
         if wait.is_zero() {
             return true;
@@ -126,6 +135,7 @@ mod tests {
         let limits = Limits {
             global: Arc::new(l),
             own: Arc::new(RateLimiter::unlimited()),
+            usage: None,
         };
         // 1 MiB in 16 KiB chunks at 100 KiB/s ≈ 10 s.
         for _ in 0..64 {
@@ -140,6 +150,7 @@ mod tests {
         let limits = Limits {
             global: Arc::new(RateLimiter::new(1024 * 1024)),
             own: Arc::new(RateLimiter::new(64 * 1024)),
+            usage: None,
         };
         let cancel = CancellationToken::new();
         let start = Instant::now();
@@ -171,6 +182,7 @@ mod tests {
         let slow = Limits {
             global: Arc::new(RateLimiter::new(1024)),
             own: Arc::new(RateLimiter::unlimited()),
+            usage: None,
         };
         slow.acquire(1 << 20, &cancel).await; // goes deep into debt
         cancel.cancel();

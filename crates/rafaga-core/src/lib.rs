@@ -3,6 +3,7 @@
 //! All download logic lives here; UIs (desktop, Android, CLI) are thin layers on top.
 
 pub mod categories;
+pub mod datasaver;
 pub mod db;
 pub mod engine;
 pub mod error;

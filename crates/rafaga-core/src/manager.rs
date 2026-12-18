@@ -141,7 +141,7 @@ impl Manager {
 
     /// Starts the best waiting downloads while slots are free.
     pub fn pump(self: &Arc<Self>) {
-        if self.closing.load(Ordering::Relaxed) {
+        if self.closing.load(Ordering::Relaxed) || self.engine.usage().over_cap() {
             return;
         }
         let mut running = self.running.lock().unwrap();

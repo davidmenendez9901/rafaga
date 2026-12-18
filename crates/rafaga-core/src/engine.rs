@@ -10,6 +10,7 @@ use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
 use crate::categories::Category;
+use crate::datasaver::Usage;
 use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
 use crate::error::{Error, Result};
 use crate::events::{Event, FailureKind};
@@ -17,6 +18,9 @@ use crate::probe::{RemoteInfo, probe, sanitize_file_name};
 use crate::ratelimit::{Limits, RateLimiter};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
+
+/// Error text of downloads held back by the data saver.
+pub const DATA_CAP_MESSAGE: &str = "data cap reached";
 
 /// How often progress is synced to disk and persisted.
 pub(crate) const PERSIST_INTERVAL: Duration = Duration::from_secs(1);
@@ -134,6 +138,8 @@ pub struct Engine {
     events: broadcast::Sender<Event>,
     /// Shared by every transfer.
     global_limit: Arc<RateLimiter>,
+    /// Data saver: bytes per day and caps.
+    usage: Arc<Usage>,
     /// Own limiters of running downloads, so a change applies immediately.
     own_limits: std::sync::Mutex<std::collections::HashMap<i64, Arc<RateLimiter>>>,
 }
@@ -151,6 +157,7 @@ impl Engine {
         config.connections = config.connections.clamp(1, MAX_CONNECTIONS);
         config.min_split = config.min_split.max(1);
         config.block_size = config.block_size.clamp(16 * 1024, 16 * 1024 * 1024);
+        let usage = Arc::new(Usage::new(Arc::clone(&db)));
         Ok(Self {
             db,
             backend,
@@ -159,6 +166,7 @@ impl Engine {
             config,
             events: broadcast::channel(1024).0,
             global_limit: Arc::new(RateLimiter::unlimited()),
+            usage,
             own_limits: Default::default(),
         })
     }
@@ -181,6 +189,11 @@ impl Engine {
 
     pub fn global_limit(&self) -> u64 {
         self.global_limit.rate()
+    }
+
+    /// Data saver counters and caps.
+    pub fn usage(&self) -> &Usage {
+        &self.usage
     }
 
     /// One download's own limit (0 = none). Applies at once if it is running.
@@ -339,6 +352,25 @@ impl Engine {
         if d.status == Status::Completed {
             return Ok(RunOutcome::Completed);
         }
+        if self.usage.over_cap() {
+            // Waits in the queue until the next day/month (or a higher cap).
+            self.set_status(id, Status::Queued, Some(DATA_CAP_MESSAGE))?;
+            return Ok(RunOutcome::Paused);
+        }
+        // Stops on the user's pause or when a data cap is reached.
+        let cap = self.usage.stop_token();
+        let stop = cancel.child_token();
+        let watcher = {
+            let stop = stop.clone();
+            let cap = cap.clone();
+            tokio::spawn(async move {
+                tokio::select! {
+                    _ = cap.cancelled() => stop.cancel(),
+                    _ = stop.cancelled() => {}
+                }
+            })
+        };
+        let cancel = stop;
         self.set_status(id, Status::Downloading, None)?;
         let emit = |ev: Event| {
             if let Event::Progress {
@@ -362,6 +394,7 @@ impl Engine {
         let limits = Limits {
             global: self.global_limit.clone(),
             own: Arc::new(RateLimiter::new(d.speed_limit)),
+            usage: Some(self.usage.clone()),
         };
         self.own_limits
             .lock()
@@ -369,6 +402,15 @@ impl Engine {
             .insert(id, limits.own.clone());
         let result = self.run_inner(&d, &cancel, &limits, &emit).await;
         self.own_limits.lock().unwrap().remove(&id);
+        watcher.abort();
+        self.usage.flush();
+        if matches!(result, Ok(RunOutcome::Paused)) && cap.is_cancelled() {
+            self.set_status(id, Status::Queued, Some(DATA_CAP_MESSAGE))?;
+            if self.usage.take_reached() {
+                self.emit(Event::DataCapReached);
+            }
+            return result;
+        }
         match &result {
             Ok(RunOutcome::Completed) => {
                 self.set_status(id, Status::Completed, None)?;

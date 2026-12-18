@@ -163,3 +163,106 @@ async fn scheduled_queue_starts_and_pauses_on_time_under_the_global_limit() {
         assert_eq!(m.get(*id).unwrap().status, Status::Paused);
     }
 }
+
+/// Sprint 9 AC (data saver part): the queue stops when the cap is reached,
+/// waits, and continues when the cap allows it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn queue_stops_at_the_data_cap() {
+    use rafaga_core::Event;
+    use rafaga_core::Manager;
+    use rafaga_core::datasaver::DataCap;
+    use rafaga_core::db::Status;
+
+    let len = 8 * 1024 * 1024;
+    let server = TestServer::start(
+        Content::Generated { len, seed: 24 },
+        ServerConfig::default(),
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let e = engine();
+    let cap = 1024 * 1024;
+    e.usage().set_cap(DataCap {
+        daily: cap,
+        monthly: 0,
+    });
+    // Slow enough that the cap is crossed mid-download.
+    e.set_global_limit(1024 * 1024);
+    let m = Manager::new(e).unwrap();
+    let mut rx = m.subscribe();
+    let mut ids = Vec::new();
+    for i in 0..2 {
+        ids.push(
+            m.add(
+                &server.url("c.bin"),
+                &AddOptions {
+                    dir: tmp.path().to_path_buf(),
+                    file_name: Some(format!("c{i}.bin")),
+                    ..Default::default()
+                },
+                true,
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Ok(Event::DataCapReached) = rx.recv().await {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("no DataCapReached");
+    // Let both runs wind down.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while m.active() > 0 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let usage = m.engine().usage().view();
+    assert!(usage.over_cap);
+    // Overshoot: at most about one read chunk per connection (2 × 4 here),
+    // counted because those bytes were really received.
+    assert!(
+        usage.today >= cap && usage.today < cap + 4 * 1024 * 1024,
+        "{usage:?}"
+    );
+    for id in &ids {
+        let d = m.get(*id).unwrap();
+        assert!(d.downloaded < len, "download {id} was not stopped");
+        assert_eq!(d.status, Status::Queued, "{d:?}");
+        assert_eq!(
+            d.error.as_deref(),
+            Some(rafaga_core::engine::DATA_CAP_MESSAGE)
+        );
+    }
+    m.pump();
+    assert_eq!(m.active(), 0, "nothing starts while over the cap");
+
+    // A higher cap lets the queue finish.
+    m.engine().usage().set_cap(DataCap::default());
+    m.engine().set_global_limit(0);
+    m.pump();
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let mut done = 0;
+        while done < 2 {
+            if let Ok(Event::Completed { .. }) = rx.recv().await {
+                done += 1;
+            }
+        }
+    })
+    .await
+    .expect("queue did not finish after raising the cap");
+    for i in 0..2 {
+        assert_eq!(
+            std::fs::metadata(tmp.path().join(format!("c{i}.bin")))
+                .unwrap()
+                .len(),
+            len
+        );
+    }
+}
