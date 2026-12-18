@@ -17,6 +17,11 @@ const en = {
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
     openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
     sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  schedule: {
+    title: "Schedule", none: "No schedules.", add: "Add schedule", remove: "Remove", enabled: "On", action: "Action", time: "Time",
+    start: "Start the queue", pause: "Pause everything",
+    hint: "“Start” queues every paused download; “Pause” pauses all of them. Ráfaga must be running (it can stay in the menu bar).",
+  },
   power: {
     onQueueFinish: "When the queue finishes", nothing: "Do nothing", sleep: "Sleep the Mac", shutdown: "Shut down the Mac",
     oneShot: "Runs once, after a 60-second warning, then goes back to “Do nothing”.",
@@ -54,6 +59,11 @@ const es: typeof en = {
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
     openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
     sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  schedule: {
+    title: "Horario", none: "Sin horarios.", add: "Añadir horario", remove: "Quitar", enabled: "Activo", action: "Acción", time: "Hora",
+    start: "Iniciar la cola", pause: "Pausar todo",
+    hint: "“Iniciar” pone en cola todas las descargas en pausa; “Pausar” las pausa todas. Ráfaga debe estar abierta (puede quedarse en la barra de menús).",
+  },
   power: {
     onQueueFinish: "Al terminar la cola", nothing: "No hacer nada", sleep: "Suspender el Mac", shutdown: "Apagar el Mac",
     oneShot: "Se aplica una vez, tras un aviso de 60 segundos, y vuelve a “No hacer nada”.",

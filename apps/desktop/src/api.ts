@@ -22,6 +22,14 @@ export interface PowerError {
   kind: "notAllowed" | "failed";
   message: string;
 }
+export interface ScheduleEntry {
+  enabled: boolean;
+  action: "start" | "pause";
+  /** Monday first. */
+  days: boolean[];
+  /** Minutes since midnight. */
+  minute: number;
+}
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
@@ -79,6 +87,7 @@ export interface Settings {
   maxConcurrent: number;
   /** KiB/s; 0 = none. */
   speedLimitKib: number;
+  schedules: ScheduleEntry[];
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;

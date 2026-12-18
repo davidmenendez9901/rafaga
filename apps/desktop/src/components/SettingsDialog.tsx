@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, CATEGORIES, CATEGORY_FOLDER, type Category, type LoginItem, type NotifyPrefs, type Settings } from "../api";
 import { Modal } from "./Modal";
+import { ScheduleEditor } from "./ScheduleEditor";
 
 export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
   const { t } = useTranslation();
@@ -115,6 +116,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
             <span className="muted small">{t("settings.speedLimitHint")}</span>
           </div>
         </label>
+        <ScheduleEditor entries={s.schedules} onChange={(e) => set("schedules", e)} />
         <label>
           {t("power.onQueueFinish")}
           <select value={s.onQueueFinish} onChange={(e) => set("onQueueFinish", e.target.value as Settings["onQueueFinish"])}>

@@ -90,3 +90,76 @@ async fn own_limit_applies_and_unlimited_is_fast() {
     let took = start.elapsed();
     assert!(took >= Duration::from_millis(1500), "{took:?}");
 }
+
+/// Sprint 9 AC (schedule + global limit part): at the start time the paused
+/// queue starts and stays under the global limit; at the stop time it pauses.
+#[tokio::test(flavor = "multi_thread")]
+async fn scheduled_queue_starts_and_pauses_on_time_under_the_global_limit() {
+    use rafaga_core::Manager;
+    use rafaga_core::db::Status;
+    use rafaga_core::schedule::{ScheduleAction, ScheduleEntry, due, minute_of_week};
+
+    let len = 4 * 1024 * 1024;
+    let server = TestServer::start(
+        Content::Generated { len, seed: 23 },
+        ServerConfig::default(),
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let e = engine();
+    e.set_global_limit(512 * 1024);
+    let m = Manager::new(e).unwrap();
+    let mut ids = Vec::new();
+    for i in 0..2 {
+        ids.push(
+            m.add(
+                &server.url("s.bin"),
+                &AddOptions {
+                    dir: tmp.path().to_path_buf(),
+                    file_name: Some(format!("s{i}.bin")),
+                    ..Default::default()
+                },
+                false,
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    let entries = [
+        ScheduleEntry {
+            enabled: true,
+            action: ScheduleAction::Start,
+            days: [true; 7],
+            minute: 2 * 60,
+        },
+        ScheduleEntry {
+            enabled: true,
+            action: ScheduleAction::Pause,
+            days: [true; 7],
+            minute: 2 * 60 + 1,
+        },
+    ];
+    // 01:59 → nothing yet.
+    assert!(due(&entries, minute_of_week(2, 118), minute_of_week(2, 119)).is_empty());
+    assert_eq!(m.active(), 0);
+    // 02:00 → start.
+    for a in due(&entries, minute_of_week(2, 119), minute_of_week(2, 120)) {
+        m.apply_schedule(a).await.unwrap();
+    }
+    assert_eq!(m.active(), 2);
+    let start = Instant::now();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let got: u64 = ids.iter().map(|id| m.get(*id).unwrap().downloaded).sum();
+    let rate = got as f64 / start.elapsed().as_secs_f64();
+    // Persisted progress lags up to 1 s, so only check the upper bound.
+    assert!(got > 0, "nothing downloaded");
+    assert!(rate <= 512.0 * 1024.0 * 1.15, "{rate} B/s");
+    // 02:01 → pause.
+    for a in due(&entries, minute_of_week(2, 120), minute_of_week(2, 121)) {
+        m.apply_schedule(a).await.unwrap();
+    }
+    assert_eq!(m.active(), 0);
+    for id in &ids {
+        assert_eq!(m.get(*id).unwrap().status, Status::Paused);
+    }
+}

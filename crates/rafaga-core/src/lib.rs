@@ -14,6 +14,7 @@ pub mod probe;
 pub mod queue;
 pub mod ratelimit;
 pub mod retry;
+pub mod schedule;
 mod single;
 pub mod storage;
 mod verify;

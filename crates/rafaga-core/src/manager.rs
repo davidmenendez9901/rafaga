@@ -16,6 +16,7 @@ use crate::engine::{AddOptions, Engine, RunOutcome};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::queue::{self, Candidate};
+use crate::schedule::ScheduleAction;
 
 /// Default number of downloads that run at the same time.
 pub const DEFAULT_MAX_CONCURRENT: usize = 3;
@@ -271,6 +272,15 @@ impl Manager {
         self.pause(id).await?;
         self.engine.restart(id).await?;
         self.start(id)
+    }
+
+    /// Runs a schedule action (see [`crate::schedule::due`]).
+    pub async fn apply_schedule(self: &Arc<Self>, action: ScheduleAction) -> Result<()> {
+        tracing::info!(?action, "schedule");
+        match action {
+            ScheduleAction::Start => self.resume_all(),
+            ScheduleAction::Pause => self.pause_all().await,
+        }
     }
 
     /// Pauses running downloads and takes waiting ones out of the queue.

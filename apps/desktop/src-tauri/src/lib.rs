@@ -8,6 +8,7 @@ mod native_host;
 mod notify;
 mod platform;
 mod power;
+mod scheduler;
 mod settings;
 mod tray;
 
@@ -72,6 +73,7 @@ pub fn run() {
                 manager: manager.clone(),
                 _log_guard: log_guard,
             });
+            scheduler::start(app.handle().clone());
             let lang = tray::language(&settings);
             tray::create(app.handle(), lang)?;
             notify::register_actions(app.handle(), lang);

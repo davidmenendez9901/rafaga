@@ -14,6 +14,8 @@ pub struct Settings {
     pub connections: usize,
     /// Downloads running at the same time (the rest wait in the queue).
     pub max_concurrent: usize,
+    /// Start/pause the queue at set times.
+    pub schedules: Vec<rafaga_core::schedule::ScheduleEntry>,
     /// Global speed limit in KiB/s; 0 = none.
     pub speed_limit_kib: u64,
     /// "system", "light" or "dark".
@@ -88,6 +90,9 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
 /// Upper bound for speed limits (10 GiB/s): anything above means "none".
 pub const MAX_LIMIT_KIB: u64 = 10 * 1024 * 1024;
 
+/// Schedule entries kept.
+pub const MAX_SCHEDULES: usize = 20;
+
 /// Upper bound for the "downloads at once" setting.
 pub const MAX_CONCURRENT: usize = 10;
 
@@ -98,6 +103,7 @@ impl Default for Settings {
             connections: 8,
             max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
             speed_limit_kib: 0,
+            schedules: Vec::new(),
             theme: "system".into(),
             language: String::new(),
             notifications: true,
@@ -156,6 +162,10 @@ impl Settings {
         self.connections = self.connections.clamp(1, rafaga_core::MAX_CONNECTIONS);
         self.max_concurrent = self.max_concurrent.clamp(1, MAX_CONCURRENT);
         self.speed_limit_kib = self.speed_limit_kib.min(MAX_LIMIT_KIB);
+        self.schedules.truncate(MAX_SCHEDULES);
+        for e in &mut self.schedules {
+            e.minute = e.minute.min(rafaga_core::schedule::MINUTES_PER_DAY - 1);
+        }
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
         }
