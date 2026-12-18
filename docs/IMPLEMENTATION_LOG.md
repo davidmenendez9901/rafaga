@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 2 — Single-connection downloads and state
+- **Sprint:** 3 — Multi-connection and dynamic splitting
 - **Status:** not started
-- **Next step:** `Storage` trait + desktop file backend in `rafaga-core`, then the HTTP probe (`Range: bytes=0-0`) with reqwest (rustls, `http1_only`).
+- **Next step:** preallocate the file and generalize `engine.rs` from one segment to N workers (default 8, max 16), each with its own HTTP/1.1 connection; testkit already counts TCP connections (`TestServer::connections`).
 
 ## Standing decisions
 
@@ -21,11 +21,26 @@
 
 (ACs verified locally that still need a real GitHub Actions run.)
 
+- Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.
 - Sprint 1 AC: run `.github/workflows/ci.yml` for real (macOS + Linux tests, Windows build, cargo-deny, gitleaks, pnpm). Locally `./scripts/check.sh` passes and `cargo check --target x86_64-pc-windows-msvc` passes; workflows validated with actionlint.
 
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 2 — Single-connection downloads and state (done 2026-12-18)
+
+- `rafaga-core`:
+  - `storage.rs`: `Storage` trait (`write_at`, `sync`, `set_len`, `len`) and `StorageBackend` (`open`, `available_space`, `exists`, `remove`); `FsBackend` with `write_all_at` (Unix) and `seek_write` (Windows); free space via `fs4`.
+  - `db.rs`: SQLite (WAL, `synchronous=FULL`, foreign keys) with forward-only migrations on `user_version`; tables `downloads`, `segments`, `settings`.
+  - `probe.rs`: `Range: bytes=0-0` probe (size, range support, ETag, Last-Modified), file name from `Content-Disposition` (`filename*` first) or the URL, cross-platform sanitizing (incl. Windows reserved names).
+  - `engine.rs`: `Engine::{add, run, pause, remove}`; single connection; 1 MiB write buffer; crash-safe persist every 1 s (write → `sync_data` → DB row); pause through a `CancellationToken` or through the DB status (works across processes); restart from zero when the server ignores `Range`; free-space checks; unique file names (`name (n).ext`); HTTP/1.1-only reqwest client with rustls.
+  - Safe resume pulled forward from Sprint 3: resume is blocked (status `failed`) if size, ETag or Last-Modified changed.
+- `rafaga-testkit` (new, test-only crate): HTTP/1.1 server with `Range`, throttling, switchable validators, request/connection counters, deterministic content.
+- `rafaga-cli`: `rafaga [--data-dir] add|resume|pause|list|rm`; Ctrl-C pauses; default data dir `~/Library/Application Support/Rafaga`.
+- AC: `crates/rafaga-cli/tests/kill_resume.rs` kills the CLI twice (SIGKILL), resumes, and the 8 MiB file matches byte for byte. Also checked by hand against a real 100 MB file (proof.ovh.net) with `kill -9`: SHA-256 matches.
+- Deviations: `logging::init` now takes a default filter (CLI uses `warn`).
+- Follow-ups: after a kill the row stays `downloading` until resumed; the desktop app (Sprint 5, single instance) must reset stale `downloading` rows to `paused` at startup.
 
 ### Sprint 1 — Monorepo and CI (done 2026-12-18, AC pending CI)
 
