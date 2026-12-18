@@ -4395,6 +4395,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rafaga-mobile"
+version = "0.1.0"
+dependencies = [
+ "rafaga-core",
+ "rafaga-testkit",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "rafaga-telegram"
 version = "0.1.0"
 dependencies = [

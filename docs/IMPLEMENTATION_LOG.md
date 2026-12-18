@@ -103,7 +103,19 @@
     - TLS: reqwest 0.13's `rustls` uses `rustls-platform-verifier`, which on Android needs `rustls_platform_verifier::android::init_hosted(env, context)` once and its Kotlin component (Maven artifact); without it every HTTPS download fails.
     - The engine must be a process-wide singleton in Rust, not owned by the Flutter isolate (Sprint 19's background job will need it).
     - Storage: Kotlin opens the MediaStore/SAF target, calls `detachFd()`, and Rust takes ownership (one documented `unsafe` for `File::from_raw_fd`, like `login_item.rs`). Test positional writes on macOS with a temp-file fd; preallocation may be refused on these fds, so fall back to writing without it.
-  - **Next (Sprint 18, offline):** the bridge crate `apps/mobile/rust` (workspace member): the Rust API (singleton engine, list stream, add/pause/resume/remove, settings), with host-side unit tests on macOS. It cannot be built for Android or generated into Dart without the tools in "Waiting on the user" (Android tools for Sprint 18); write the Rust side and tests first.
+  - **Sprint 18, Rust side of the bridge (offline):**
+    - New workspace member `apps/mobile/rust` (crate `rafaga-mobile`), plain Rust with no flutter_rust_bridge yet, so the crate, the Dart package and the codegen can later be pinned to the same version.
+    - `Mobile` owns its own Tokio runtime (2 workers) and a `Manager`. The API is synchronous and callable from any thread: `list`, `add` (http(s) only, into `download_dir`), `pause`, `resume`, `remove(id, delete_file)`, `set_connections`, `set_max_concurrent`, `shutdown`.
+    - `watch(sink)` sends the whole list now and after changes, coalesced to at most 4 updates a second, until the sink returns false (the bridge will pass a Dart `StreamSink`). Speeds come from `Event::Progress`.
+    - `DownloadItem`/`DownloadState` mirror the Dart `Download`.
+    - Process-wide engine: `init(MobileConfig)` (idempotent, behind a mutex) and `global()`. Rust owns it, not the Flutter isolate.
+    - `fd` module: `FdOpener` (path → `OwnedFd`; Kotlin will `detachFd()` and hand it over), `FdBackend: StorageBackend`, and `FdStorage`, which tolerates a refused preallocation (growth) but not a refused shrink. The core gained `FileStorage::from_file`.
+    - No `unsafe` yet: tests build `OwnedFd` from `File`. The raw-fd conversion comes with the Kotlin bridge.
+    - `init` uses `FsBackend` (app-specific folder) until the Kotlin opener exists.
+    - Tests:
+      - `fd`: positional writes through a descriptor, reopen without truncation, remove; read-only fd refusing `ftruncate`;
+      - `tests/end_to_end.rs`: real download from the testkit server through `FdBackend`: progress, pause (speed 0, size known), resume, completed content identical, watcher updates (empty list → downloading with speed → completed), remove with file. Stable 3/3, ~7 s.
+  - **Next (Sprint 18):** with the Android tools ("Waiting on the user"): add `flutter_rust_bridge =2.13.0` with `cdylib`, generate the Dart API, the Dart `BridgeDownloadsRepository` replacing `MemoryDownloadsRepository`, `rustls-platform-verifier` init via JNI, and the Kotlin `FdOpener` (MediaStore Downloads). Without them, nothing else of Sprint 18 can move; the loop then goes to the offline parts of Sprint 19 that do not need the bridge (Dart-side settings for Wi-Fi-only / charging-only, notification channel design), or back to Telegram if the user has answered.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

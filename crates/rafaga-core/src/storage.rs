@@ -83,6 +83,13 @@ pub struct FileStorage {
     file: File,
 }
 
+impl FileStorage {
+    /// Wraps an already open file (Android hands us descriptors).
+    pub fn from_file(file: File) -> Self {
+        Self { file }
+    }
+}
+
 impl Storage for FileStorage {
     #[cfg(unix)]
     fn write_at(&self, offset: u64, buf: &[u8]) -> io::Result<()> {

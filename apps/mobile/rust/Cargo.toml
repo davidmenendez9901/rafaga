@@ -1,0 +1,21 @@
+[package]
+name = "rafaga-mobile"
+description = "Ráfaga's Android bridge: the Rust core behind the Flutter app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rafaga-core.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
+tracing.workspace = true
+
+[dev-dependencies]
+rafaga-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
