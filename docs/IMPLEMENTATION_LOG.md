@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 11 — Safari extension (1.1), starting. Sprint 10 is implemented; its AC waits only on the user (updater key, GitHub repo, Developer ID certificate, Chrome Web Store, DNS, clean-Mac test). Earlier ACs waiting on the user: Sprint 8 manual "sleep on finish", Sprint 7 manual Chrome test, Sprint 6 Developer ID certificate, Sprint 5 manual UI check.
-- **Status:** Sprint 11 spike done (`docs/safari.md`; plan Sprint 11 tasks and AC adjusted). Sprint 10 implemented: updater (b1d3bdc), data-cap fix (e074284), privacy (a401c09), site (70d4c58), test plan (1e07b5f).
-- **Next step:** Sprint 11 implementation, continuing: (1) DONE bd77357 (group socket in signed release builds; works only with a provisioning profile, see "Waiting on the user"); (2) extension `safari` build target (no `downloads`, `sendNativeMessage`); (3) `apps/safari/` Xcode project (generate with `xcrun safari-web-extension-converter --macos-only --swift`, keep only the extension target, bundle ID `app.rafaga.desktop.safari`, app group, handler forwarding JSON lines to the socket and launching the app); (4) `release-mac.sh` embeds + signs the appex; (5) HTML-instead-of-file detection; (6) onboarding sheet. Xcode 27 writes `project.xcproj` (JSON-like text); the converter set the app ID to `app.rafaga.<AppName>` and the extension to `<--bundle-identifier>.Extension` — fix by hand.
+- **Sprint:** 12 — Torrents (1.2), starting. Sprint 11 (Safari) is implemented; its AC waits on the user (provisioning profiles, bundle ID confirmation, manual Safari test). Sprint 10 AC waits on the user (repo, updater key, Developer ID, Chrome Web Store, DNS, clean-Mac test). Earlier: Sprint 8 "sleep on finish", Sprint 7 Chrome test, Sprint 6 Developer ID, Sprint 5 UI check.
+- **Status:** Sprint 11 implemented 2026-12-18 (e37659e spike, bd77357 group socket, 0133e7c Safari build of the extension, d226464 `apps/safari` appex + release embedding, 4002aac web-page-instead-of-file + CI profiles, 67f609b onboarding).
+- **Next step:** Sprint 12 spike (max 2 days, plan §7): librqbit (check latest version, license Apache-2.0, MSRV vs 1.94, compile time, `cargo deny`), whether Ráfaga can enforce its shared `RateLimiter`/queue/data saver (librqbit session ratelimits? a custom storage/stream hook to call `Limits::acquire`?), magnet + `.torrent`, file selection, DHT, persistence. Write `docs/torrent.md`, then the `rafaga-torrent` crate behind the `torrent` feature (stub exists).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -63,9 +63,14 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 11 — Safari extension (in progress; spike done 2026-12-18)
+### Sprint 11 — Safari extension (implemented 2026-12-18; AC waits for provisioning profiles and the manual Safari test)
 
 - Spike results in `docs/safari.md`. Evidence: Safari's converter on our manifest warns only about `downloads` (unsupported in Safari 27.3); Apple forums: no HttpOnly cookies; Developer ID distribution supported from Safari 18.4. Experiment with two signed Swift binaries (no provisioning profile): sandboxed client → socket in the App Group container works; → socket in Application Support is denied ("Operation not permitted").
+- Group socket (bd77357): signed release builds also listen on `~/Library/Group Containers/QK8UL8V9R2.app.rafaga/rafaga.sock` (dev builds skip it: an unsigned app touching a group container would make macOS ask). Launched from Finder the app gets EPERM without a provisioning profile; from a terminal it works (the terminal is the responsible process). Sandbox file exceptions do not allow the extension to reach the Application Support socket (tested), so profiles are required.
+- Extension (0133e7c): `dist/safari` (no `downloads`, no Chrome keys, `strict_min_version` 18.4, converter shows no warnings); runtime detection hides capture settings and explains the context menus; a refused link opens in a tab so Safari downloads it.
+- `apps/safari` (d226464): Xcode 27 `project.xcproj` (text format; CI needs Xcode 27), extension target only, `app.rafaga.desktop.safari`, warnings as errors; `Bridge.swift` forwards JSON lines to the group socket and launches the app (`NSWorkspace`) like `rafaga-host`. `release-mac.sh` builds it unsigned, checks the resource list against `dist/safari`, embeds it in `Contents/PlugIns`, adds `APP_PROFILE`/`SAFARI_PROFILE` when given, signs inside-out. Signed build verified (`codesign --verify --deep --strict`).
+- Core (4002aac): probe records `Content-Type`; `add` refuses HTML where the name says a file (`Error::WebPageInsteadOfFile`), so the browser keeps logged-in downloads Ráfaga cannot do (Safari HttpOnly cookies). Unit + integration test.
+- Onboarding (67f609b): one-time sheet + Settings "Set up…" when the appex is embedded; button calls `SFSafariApplication.showPreferencesForExtension` (`objc2-safari-services`, second `unsafe` block, documented). `docs/TEST_PLAN_MAC.md` §4b.
 - **Deviation (plan adjusted):** no automatic interception in Safari, and logged-in downloads only work when the session cookies are not HttpOnly; otherwise a clear "download it in Safari" error. Sprint 11 AC rewritten accordingly in plan.md.
 
 ### Sprint 10 — Mac release (implemented 2026-12-18; AC waits for the user, see "Waiting on the user")

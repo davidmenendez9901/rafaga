@@ -58,6 +58,23 @@ server that supports ranges, plus one small file (≤ 5 MB).
 - [ ] Options: minimum size, file types, allowed and blocked sites are respected.
 - [ ] Quit Ráfaga, download again: Chrome keeps the download; popup says Ráfaga is not running.
 
+## 4b. Safari extension (Sprint 11, Safari 18.4+)
+
+- [ ] On first launch a sheet "Use Ráfaga in Safari" appears; "Open Safari
+      settings" opens Safari › Settings › Extensions on Ráfaga. It does not
+      appear again (Settings → Safari extension → "Set up…" reopens it).
+- [ ] Turn the extension on and choose "Always allow on every website".
+- [ ] The toolbar popup says "Connected to Ráfaga <version>" and explains
+      that Safari only offers the context menus.
+- [ ] Right-click a link → "Download with Ráfaga": it completes in Ráfaga.
+- [ ] Right-click a page → "Download all links with Ráfaga": filter, select, send.
+- [ ] Quit Ráfaga, then "Download with Ráfaga": Ráfaga starts by itself and
+      takes the download.
+- [ ] A file behind a login whose session cookie is HttpOnly (most sites):
+      Ráfaga refuses it ("the server sent a web page…") and Safari opens the
+      link and downloads it itself. Note which sites work fully.
+- [ ] Console.app, process "Rafaga Safari": no errors about the App Group.
+
 ## 5. Queue (Sprint 8)
 
 - [ ] Settings → max downloads at once = 2; add 6 small/medium links: only 2
