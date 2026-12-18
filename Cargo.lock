@@ -4393,6 +4393,7 @@ name = "rafaga-telegram"
 version = "0.1.0"
 dependencies = [
  "rafaga-core",
+ "tokio",
 ]
 
 [[package]]

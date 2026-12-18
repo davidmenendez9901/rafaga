@@ -9,7 +9,16 @@
 - **Status:** Sprint 13 implemented (de3e3fb, e6388ae, 83711b4). Sprint 14 offline spike: 3e31979; 29a10ef verified it (libsql, `cargo deny`, one connection per DC), fixed the Sprint 13 review leftovers, and made the flaky dynamic-split test deterministic with the testkit `slow_from` option.
 - **Next step:**
   - Plan gate: grammers has no MTProxy, so the user must choose between SOCKS5-only with grammers and evaluating TDLib (see "Waiting on the user"). Until then, build nothing on grammers APIs.
-  - Library-independent work goes ahead in `rafaga-telegram` and core: `t.me` link parsing, the protected-content rule on plain data, the per-account FLOOD_WAIT pause, the 512 KiB block plan over segments, and a `TelegramRunner`-style seam in core.
+  - Done, library-independent, in `rafaga-telegram`:
+    - `link`: `t.me`, `telegram.me`/`.dog` and `tg://` message links, public and `/c/` private, including topics.
+    - `protect`: hard rule 1 on plain flags; a chat whose flags can't be read counts as protected.
+    - `flood`: per-account `FloodGate` (hard rule 2; reports waits over 60 s) and `Pacer`.
+    - `parts`: 512 KiB `upload.getFile` plan that meets Telegram's offset/limit rules for unaligned segments, plus `align` for split points.
+    - 11 unit tests.
+  - Next: the core seam, in the style of `TorrentRunner`:
+    - `Kind::Telegram` and a `telegram` table holding the link, chat/message ids and the account;
+    - a runner trait with no library types;
+    - segment splits aligned to `parts::PART`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
