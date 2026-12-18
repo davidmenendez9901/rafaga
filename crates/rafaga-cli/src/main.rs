@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use rafaga_core::db::{Checksum, ChecksumAlgo, Db, Download};
+use rafaga_core::db::{Checksum, ChecksumAlgo, Db, Download, RequestOptions};
+use rafaga_core::retry::RetryPolicy;
 use rafaga_core::storage::FsBackend;
 use rafaga_core::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
 use tokio_util::sync::CancellationToken;
@@ -22,6 +23,12 @@ struct Cli {
     #[arg(short = 'n', long, global = true, default_value_t = 8,
           value_parser = clap::value_parser!(u8).range(1..=MAX_CONNECTIONS as i64))]
     connections: u8,
+    /// Slow-connection mode: 256 KB blocks, quick reconnects, retry forever.
+    #[arg(long, global = true)]
+    slow: bool,
+    /// Never give up on network errors (wait for the network to come back).
+    #[arg(long, global = true)]
+    infinite_retries: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -46,7 +53,21 @@ enum Command {
         /// Expected MD5 (hex), verified after download.
         #[arg(long)]
         md5: Option<String>,
+        /// Referer header to send.
+        #[arg(long)]
+        referer: Option<String>,
+        /// User-Agent header to send.
+        #[arg(long)]
+        user_agent: Option<String>,
+        /// Cookie header value (`a=1; b=2`). Prefer --cookie-file: shell history keeps this.
+        #[arg(long, conflicts_with = "cookie_file")]
+        cookie: Option<String>,
+        /// File containing the Cookie header value.
+        #[arg(long)]
+        cookie_file: Option<PathBuf>,
     },
+    /// Continue a download from a new link (same file, e.g. an expired link).
+    Refresh { id: i64, url: String },
     /// Resume (or start) a download in the foreground.
     Resume { id: i64 },
     /// Pause a download running in another process.
@@ -83,10 +104,20 @@ async fn run() -> Result<ExitCode> {
     };
     let _log_guard = rafaga_core::logging::init(&data_dir.join("logs"), "warn")?;
     let db = Arc::new(Db::open(&data_dir.join("state.db")).context("cannot open state database")?);
-    let config = EngineConfig {
-        connections: cli.connections.into(),
-        ..EngineConfig::default()
+    let mut config = if cli.slow {
+        EngineConfig::slow()
+    } else {
+        EngineConfig::default()
     };
+    if !cli.slow || cli.connections != 8 {
+        config.connections = cli.connections.into();
+    }
+    if cli.infinite_retries {
+        config.retry = RetryPolicy {
+            max_retries: None,
+            ..config.retry
+        };
+    }
     let engine = Engine::with_config(db, Arc::new(FsBackend), config)?;
 
     match cli.command {
@@ -97,7 +128,26 @@ async fn run() -> Result<ExitCode> {
             no_start,
             sha256,
             md5,
+            referer,
+            user_agent,
+            cookie,
+            cookie_file,
         } => {
+            let cookies = match (cookie, cookie_file) {
+                (Some(c), _) => Some(c),
+                (_, Some(path)) => Some(
+                    std::fs::read_to_string(&path)
+                        .with_context(|| format!("cannot read {}", path.display()))?
+                        .trim()
+                        .to_string(),
+                ),
+                _ => None,
+            };
+            let request = RequestOptions {
+                referer,
+                user_agent,
+                cookies,
+            };
             let checksum = match (sha256, md5) {
                 (Some(hex), _) => Some(Checksum {
                     algo: ChecksumAlgo::Sha256,
@@ -122,6 +172,7 @@ async fn run() -> Result<ExitCode> {
                         dir,
                         file_name: name,
                         checksum,
+                        request,
                     },
                 )
                 .await?;
@@ -133,6 +184,11 @@ async fn run() -> Result<ExitCode> {
             start(&engine, id).await
         }
         Command::Resume { id } => start(&engine, id).await,
+        Command::Refresh { id, url } => {
+            engine.refresh_url(id, &url).await?;
+            println!("link updated for {id}; run `rafaga resume {id}`");
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Pause { id } => {
             engine.pause(id)?;
             println!("pause requested for {id}");
