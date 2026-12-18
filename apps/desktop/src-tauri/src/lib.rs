@@ -284,7 +284,9 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
         // once the pipe exists (see rafaga_ipc::PIPE_FILE). Created inside
         // the runtime: Tokio pipes register with its reactor.
         tauri::async_runtime::spawn(async move {
-            let name = rafaga_ipc::new_pipe_name();
+            let endpoint = rafaga_ipc::new_pipe_endpoint();
+            let name = endpoint.path.to_string_lossy().into_owned();
+            let Some(key) = endpoint.key else { return };
             let first = match ipc::bind_pipe(&name) {
                 Ok(p) => p,
                 Err(e) => {
@@ -292,12 +294,12 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
                     return;
                 }
             };
-            if let Err(e) = rafaga_ipc::write_pipe_file(&file, &name) {
+            if let Err(e) = rafaga_ipc::write_pipe_file(&file, &endpoint) {
                 tracing::warn!(error = %e, "could not publish the IPC pipe; endpoint disabled");
                 return;
             }
             tracing::info!("IPC endpoint listening");
-            if let Err(e) = ipc::serve_pipe(&name, first, move |cmd| {
+            if let Err(e) = ipc::serve_pipe(&name, key, first, move |cmd| {
                 handle_ipc(app.clone(), manager.clone(), cmd)
             })
             .await

@@ -14,7 +14,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let app = SocketApp {
-        endpoint: rafaga_ipc::default_socket_path,
+        endpoint: rafaga_ipc::default_endpoint,
         timeout: Duration::from_secs(30),
     };
     match run(

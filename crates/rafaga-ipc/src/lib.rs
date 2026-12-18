@@ -8,6 +8,7 @@
 //! sandboxed and can only reach a shared App Group container; the path moves
 //! there once the Apple Team ID is known (plan.md §2, Sprint 11 spike).
 
+pub mod auth;
 pub mod host_manifest;
 #[cfg(feature = "server")]
 pub mod server;
@@ -40,12 +41,24 @@ pub const ALLOWED_EXTENSION_ORIGINS: &[&str] =
 /// extension's `browser_specific_settings.gecko.id`).
 pub const ALLOWED_FIREFOX_IDS: &[&str] = &["rafaga@davidmenendez.dev"];
 
-/// Where the desktop app listens: a socket file (Unix) or the named pipe
-/// the running app recorded in [`pipe_file`] (Windows; `None` when the app
-/// is not running). `RAFAGA_IPC_SOCKET` overrides it (tests).
-pub fn default_socket_path() -> Option<PathBuf> {
+/// Where the app listens, and the key it must prove it knows (Windows
+/// pipes, see [`auth`]; `None` for the Unix socket, whose file permissions
+/// already keep other users out).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Endpoint {
+    pub path: PathBuf,
+    pub key: Option<auth::Key>,
+}
+
+/// The running app's endpoint: the socket file (Unix) or the pipe and key
+/// recorded in [`pipe_file`] (Windows; `None` when the app is not running).
+/// `RAFAGA_IPC_SOCKET` overrides it (tests; no key).
+pub fn default_endpoint() -> Option<Endpoint> {
     if let Some(p) = std::env::var_os("RAFAGA_IPC_SOCKET") {
-        return Some(PathBuf::from(p));
+        return Some(Endpoint {
+            path: PathBuf::from(p),
+            key: None,
+        });
     }
     #[cfg(windows)]
     {
@@ -53,18 +66,27 @@ pub fn default_socket_path() -> Option<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        Some(dirs::data_dir()?.join(APP_ID).join(SOCKET_NAME))
+        Some(Endpoint {
+            path: dirs::data_dir()?.join(APP_ID).join(SOCKET_NAME),
+            key: None,
+        })
     }
 }
 
+/// The path part of [`default_endpoint`].
+pub fn default_socket_path() -> Option<PathBuf> {
+    default_endpoint().map(|e| e.path)
+}
+
 /// Windows: the file in the app's data folder (inside the user's profile,
-/// which other users cannot read or write) naming the running app's pipe.
+/// which other users cannot read or write) naming the running app's pipe
+/// and its key.
 ///
 /// Pipe names are visible to every user of the machine and anyone may
-/// create one, so a fixed name could be taken first by another user who
-/// would then receive our links and cookies. A random name per launch,
-/// published only in the profile, means `rafaga-host` only ever talks to
-/// the pipe the app made.
+/// create one. A random name per launch, published only in the profile,
+/// stops another user from sitting in front of a running app; the key
+/// (see [`auth`]) also stops them after a crash, when the file still names
+/// a pipe that no longer exists.
 pub const PIPE_FILE: &str = "ipc-pipe.txt";
 
 pub fn pipe_file() -> Option<PathBuf> {
@@ -73,23 +95,12 @@ pub fn pipe_file() -> Option<PathBuf> {
 
 const PIPE_PREFIX: &str = r"\\.\pipe\app.rafaga.desktop.ipc.";
 
-/// A fresh, unguessable pipe name (128 bits from the OS-seeded hasher keys).
-pub fn new_pipe_name() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut words = [0u64; 2];
-    for (i, w) in words.iter_mut().enumerate() {
-        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_usize(i);
-        h.write_u32(std::process::id());
-        h.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or_default(),
-        );
-        *w = h.finish();
+/// A fresh, unguessable pipe name (128 random bits) and its key.
+pub fn new_pipe_endpoint() -> Endpoint {
+    Endpoint {
+        path: PathBuf::from(format!("{PIPE_PREFIX}{}", auth::hex(&auth::random::<16>()))),
+        key: Some(auth::random()),
     }
-    format!("{PIPE_PREFIX}{:016x}{:016x}", words[0], words[1])
 }
 
 /// Whether `name` is one of ours: the prefix and 32 lowercase hex digits.
@@ -100,20 +111,33 @@ pub fn valid_pipe_name(name: &str) -> bool {
     })
 }
 
-/// The pipe named in `file`, if it holds a valid one.
-pub fn read_pipe_file(file: &std::path::Path) -> Option<PathBuf> {
+/// The pipe and key recorded in `file` (first line the name, second the key
+/// in hex), if both are valid.
+pub fn read_pipe_file(file: &std::path::Path) -> Option<Endpoint> {
     let text = std::fs::read_to_string(file).ok()?;
-    let name = text.trim();
-    valid_pipe_name(name).then(|| PathBuf::from(name))
+    let mut lines = text.lines().map(str::trim);
+    let name = lines.next()?;
+    let key = auth::unhex::<{ auth::KEY_LEN }>(lines.next()?)?;
+    valid_pipe_name(name).then(|| Endpoint {
+        path: PathBuf::from(name),
+        key: Some(key),
+    })
 }
 
-/// Records `name` in `file` atomically (temporary file, then rename).
-pub fn write_pipe_file(file: &std::path::Path, name: &str) -> std::io::Result<()> {
+/// Records a pipe endpoint in `file` atomically (temporary file, then
+/// rename).
+pub fn write_pipe_file(file: &std::path::Path, endpoint: &Endpoint) -> std::io::Result<()> {
+    let key = endpoint
+        .key
+        .ok_or_else(|| std::io::Error::other("a pipe endpoint needs a key"))?;
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let tmp = file.with_extension("tmp");
-    std::fs::write(&tmp, name)?;
+    std::fs::write(
+        &tmp,
+        format!("{}\n{}\n", endpoint.path.display(), auth::hex(&key)),
+    )?;
     std::fs::rename(&tmp, file)
 }
 
@@ -238,7 +262,7 @@ pub mod client {
     use std::path::Path;
     use std::time::Duration;
 
-    use super::{Command, Request, Response};
+    use super::{Command, Endpoint, Request, Response, auth};
 
     /// Sends one request and reads the one-line reply.
     pub fn exchange<S>(mut stream: S, cmd: Command) -> std::io::Result<Response>
@@ -254,18 +278,47 @@ pub mod client {
         serde_json::from_str(&reply).map_err(std::io::Error::other)
     }
 
-    #[cfg(unix)]
+    /// Sends to a socket or pipe without a key (see [`send_to`]).
     pub fn send(socket: &Path, cmd: Command, timeout: Duration) -> std::io::Result<Response> {
+        send_to(
+            &Endpoint {
+                path: socket.to_path_buf(),
+                key: None,
+            },
+            cmd,
+            timeout,
+        )
+    }
+
+    /// Connects, makes the app prove it holds the endpoint's key (if any),
+    /// then sends one request.
+    pub fn send_to(
+        endpoint: &Endpoint,
+        cmd: Command,
+        timeout: Duration,
+    ) -> std::io::Result<Response> {
+        let mut stream = connect(&endpoint.path, timeout)?;
+        if let Some(key) = &endpoint.key {
+            auth::challenge(&mut stream, key)?;
+        }
+        exchange(stream, cmd)
+    }
+
+    #[cfg(unix)]
+    fn connect(
+        socket: &Path,
+        timeout: Duration,
+    ) -> std::io::Result<std::os::unix::net::UnixStream> {
         let stream = std::os::unix::net::UnixStream::connect(socket)?;
         stream.set_read_timeout(Some(timeout))?;
         stream.set_write_timeout(Some(timeout))?;
-        exchange(stream, cmd)
+        Ok(stream)
     }
 
     /// Windows: `socket` is the pipe path. A pipe has no read timeout; the
     /// app answers or closes within its own 10 s limit.
     #[cfg(windows)]
-    pub fn send(socket: &Path, cmd: Command, timeout: Duration) -> std::io::Result<Response> {
+    fn connect(socket: &Path, timeout: Duration) -> std::io::Result<std::fs::File> {
         use std::os::windows::fs::OpenOptionsExt;
         /// All pipe instances are taken: wait for one to free up.
         const ERROR_PIPE_BUSY: i32 = 231;
@@ -290,7 +343,7 @@ pub mod client {
                 Err(e) => return Err(e),
             }
         };
-        exchange(pipe, cmd)
+        Ok(pipe)
     }
 }
 
@@ -298,16 +351,18 @@ pub mod client {
 mod tests {
 
     #[test]
-    fn pipe_names_are_random_and_validated() {
-        let a = new_pipe_name();
-        let b = new_pipe_name();
-        assert_ne!(a, b);
-        assert!(valid_pipe_name(&a) && valid_pipe_name(&b), "{a}");
-        assert!(a.starts_with(r"\\.\pipe\app.rafaga.desktop.ipc."));
+    fn pipe_endpoints_are_random_and_validated() {
+        let a = new_pipe_endpoint();
+        let b = new_pipe_endpoint();
+        assert_ne!(a.path, b.path);
+        assert_ne!(a.key, b.key);
+        let name = a.path.to_str().unwrap();
+        assert!(valid_pipe_name(name), "{name}");
+        assert!(name.starts_with(r"\\.\pipe\app.rafaga.desktop.ipc."));
         assert!(!valid_pipe_name(r"\\.\pipe\app.rafaga.desktop.ipc.Ana"));
         assert!(!valid_pipe_name(r"C:\Users\x\evil"));
-        assert!(!valid_pipe_name(&format!("{a}0")));
-        assert!(!valid_pipe_name(&a.to_uppercase()));
+        assert!(!valid_pipe_name(&format!("{name}0")));
+        assert!(!valid_pipe_name(&name.to_uppercase()));
     }
 
     #[test]
@@ -315,11 +370,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("sub").join(PIPE_FILE);
         assert_eq!(read_pipe_file(&file), None);
-        let name = new_pipe_name();
-        write_pipe_file(&file, &name).unwrap();
-        assert_eq!(read_pipe_file(&file), Some(PathBuf::from(&name)));
-        std::fs::write(&file, "not a pipe\n").unwrap();
+        let endpoint = new_pipe_endpoint();
+        write_pipe_file(&file, &endpoint).unwrap();
+        assert_eq!(read_pipe_file(&file), Some(endpoint.clone()));
+        // A name without its key, an old one-line file or junk: ignored.
+        std::fs::write(&file, format!("{}\n", endpoint.path.display())).unwrap();
         assert_eq!(read_pipe_file(&file), None);
+        std::fs::write(&file, "not a pipe\nabcd\n").unwrap();
+        assert_eq!(read_pipe_file(&file), None);
+        assert!(
+            write_pipe_file(
+                &file,
+                &Endpoint {
+                    path: endpoint.path,
+                    key: None
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

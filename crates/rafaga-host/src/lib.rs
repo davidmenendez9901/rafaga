@@ -58,9 +58,9 @@ pub trait App {
 /// The real app behind the IPC socket or pipe.
 pub struct SocketApp {
     /// Where the app listens, looked up on every send: on Windows the pipe
-    /// name changes each time the app starts (see `rafaga_ipc::PIPE_FILE`),
-    /// and `None` means it is not running.
-    pub endpoint: fn() -> Option<PathBuf>,
+    /// name and key change each time the app starts (see
+    /// `rafaga_ipc::PIPE_FILE`), and `None` means it is not running.
+    pub endpoint: fn() -> Option<rafaga_ipc::Endpoint>,
     pub timeout: Duration,
 }
 
@@ -71,7 +71,7 @@ impl App for SocketApp {
         };
         #[cfg(any(unix, windows))]
         {
-            rafaga_ipc::client::send(&endpoint, cmd, self.timeout)
+            rafaga_ipc::client::send_to(&endpoint, cmd, self.timeout)
         }
         #[cfg(not(any(unix, windows)))]
         {

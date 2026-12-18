@@ -7,18 +7,36 @@ use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 
+use crate::auth::{Key, NONCE_LEN, proof, unhex};
 use crate::{Command, MAX_LINE, Response, parse_request};
 
-/// Answers the one request a connection carries.
-async fn answer<S, F, Fut>(stream: S, handle: F)
+/// Answers the one request a connection carries. With a `key` (Windows
+/// pipes), the client first sends a nonce and we prove we hold the key
+/// (see [`crate::auth`]); a client that sends anything else is dropped.
+async fn answer<S, F, Fut>(stream: S, key: Option<Key>, handle: F)
 where
     S: AsyncRead + AsyncWrite,
     F: Fn(Command) -> Fut,
     Fut: Future<Output = Response>,
 {
     let (read, mut write) = tokio::io::split(stream);
-    // Bound the read so a client cannot make us buffer forever.
-    let mut reader = BufReader::new(read.take(MAX_LINE as u64 + 2));
+    // Bound the reads so a client cannot make us buffer forever.
+    let limit = MAX_LINE as u64 + 2 + 2 * NONCE_LEN as u64 + 2;
+    let mut reader = BufReader::new(read.take(limit));
+    if let Some(key) = key {
+        let mut nonce = String::new();
+        let got = tokio::time::timeout(Duration::from_secs(10), reader.read_line(&mut nonce)).await;
+        let Some(nonce) = matches!(got, Ok(Ok(n)) if n > 0)
+            .then(|| unhex::<NONCE_LEN>(nonce.trim_end()))
+            .flatten()
+        else {
+            return;
+        };
+        let answer = format!("{}\n", proof(&key, &nonce));
+        if write.write_all(answer.as_bytes()).await.is_err() || write.flush().await.is_err() {
+            return;
+        }
+    }
     let mut line = String::new();
     let reply =
         match tokio::time::timeout(Duration::from_secs(10), reader.read_line(&mut line)).await {
@@ -71,7 +89,7 @@ mod unix {
         loop {
             match listener.accept().await {
                 Ok((stream, _)) => {
-                    tokio::spawn(answer(stream, handle.clone()));
+                    tokio::spawn(answer(stream, None, handle.clone()));
                 }
                 Err(e) => tracing::warn!(error = %e, "IPC accept failed"),
             }
@@ -101,7 +119,7 @@ mod windows {
             .create(name)
     }
 
-    /// Creates the first instance of `name` (see [`crate::new_pipe_name`]).
+    /// Creates the first instance of `name` (see [`crate::new_pipe_endpoint`]).
     /// Publish the name in [`crate::pipe_file`] only after this succeeds.
     /// Must run inside a Tokio runtime (the pipe registers with its
     /// reactor); outside one it fails.
@@ -109,9 +127,15 @@ mod windows {
         create(name, true)
     }
 
-    /// Answers requests on `first` and further instances of `name`.
-    /// Returns only if a new instance cannot be created.
-    pub async fn serve_pipe<F, Fut>(name: &str, first: NamedPipeServer, handle: F) -> io::Result<()>
+    /// Answers requests on `first` and further instances of `name`, proving
+    /// to each client that we hold `key` (see [`crate::auth`]). Returns only
+    /// if a new instance cannot be created.
+    pub async fn serve_pipe<F, Fut>(
+        name: &str,
+        key: Key,
+        first: NamedPipeServer,
+        handle: F,
+    ) -> io::Result<()>
     where
         F: Fn(Command) -> Fut + Clone + Send + 'static,
         Fut: Future<Output = Response> + Send + 'static,
@@ -126,7 +150,68 @@ mod windows {
             // Open the next instance before serving this one, so a client
             // never finds the name missing.
             let connected = std::mem::replace(&mut server, create(name, false)?);
-            tokio::spawn(answer(connected, handle.clone()));
+            tokio::spawn(answer(connected, Some(key), handle.clone()));
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::auth::{self, KEY_LEN};
+    use crate::{Endpoint, client};
+
+    /// Serves keyed answers on a Unix socket, standing in for the pipe.
+    async fn keyed_server(path: std::path::PathBuf, key: Key) {
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            tokio::spawn(answer(stream, Some(key), |_cmd| async {
+                Response {
+                    version: Some("real".into()),
+                    ..Response::ok()
+                }
+            }));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_client_only_talks_to_the_holder_of_the_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("p.sock");
+        let key = auth::random::<KEY_LEN>();
+        tokio::spawn(keyed_server(path.clone(), key));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let t = Duration::from_secs(5);
+
+        let good = Endpoint {
+            path: path.clone(),
+            key: Some(key),
+        };
+        let reply = tokio::task::spawn_blocking(move || client::send_to(&good, Command::Ping, t))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(reply.version.as_deref(), Some("real"));
+
+        // Someone holding the pipe without the key fails the check, and
+        // the request (which may carry cookies) is never sent.
+        let wrong = Endpoint {
+            path: path.clone(),
+            key: Some(auth::random()),
+        };
+        let err = tokio::task::spawn_blocking(move || client::send_to(&wrong, Command::Ping, t))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+
+        // A keyed server drops a client that skips the challenge.
+        let skip = tokio::task::spawn_blocking(move || client::send(&path, Command::Ping, t))
+            .await
+            .unwrap();
+        assert!(skip.is_err());
     }
 }
