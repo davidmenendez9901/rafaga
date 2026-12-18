@@ -212,7 +212,9 @@ mod tests {
 
     #[test]
     fn icons_decode() {
-        assert_eq!(icon(false).width(), 64);
-        assert_eq!(icon(true).height(), 64);
+        // macOS: the @2x template glyphs; elsewhere the colour app icon.
+        let size = if cfg!(target_os = "macos") { 64 } else { 32 };
+        assert_eq!(icon(false).width(), size);
+        assert_eq!(icon(true).height(), size);
     }
 }
