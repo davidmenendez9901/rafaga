@@ -1,0 +1,28 @@
+[package]
+name = "rafaga-cli"
+description = "Command-line interface to exercise the Ráfaga engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "rafaga"
+path = "src/main.rs"
+
+[features]
+default = []
+torrent = ["dep:rafaga-torrent"]
+telegram = ["dep:rafaga-telegram"]
+self-update = ["rafaga-core/self-update"]
+youtube = ["rafaga-core/youtube"]
+
+[dependencies]
+rafaga-core.workspace = true
+rafaga-torrent = { workspace = true, optional = true }
+rafaga-telegram = { workspace = true, optional = true }
+
+[lints]
+workspace = true
