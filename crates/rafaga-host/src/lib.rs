@@ -1,0 +1,266 @@
+//! Native Messaging host: Chrome starts it, writes framed JSON messages to
+//! stdin and reads framed replies from stdout. Each message is a
+//! `rafaga_ipc::Request`; it is forwarded to the running app over the local
+//! IPC socket, and the app's `Response` goes back to the browser.
+
+use std::io::{self, Read, Write};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use rafaga_ipc::{Command, Response};
+
+/// Chrome limits messages to the host at 64 MiB; ours are tiny, so refuse
+/// anything above this to avoid buffering junk.
+pub const MAX_IN: u32 = 1024 * 1024;
+
+/// Replies to the browser are capped at 1 MiB by Chrome.
+pub const MAX_OUT: usize = 1024 * 1024;
+
+/// Reads one framed message; `None` at a clean EOF (browser closed the port).
+pub fn read_message(r: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
+    let mut len = [0u8; 4];
+    match r.read_exact(&mut len) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let len = u32::from_ne_bytes(len);
+    if len > MAX_IN {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "message too large",
+        ));
+    }
+    let mut buf = vec![0u8; len as usize];
+    r.read_exact(&mut buf)?;
+    Ok(Some(buf))
+}
+
+pub fn write_message(w: &mut impl Write, json: &[u8]) -> io::Result<()> {
+    if json.len() > MAX_OUT {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "reply too large",
+        ));
+    }
+    w.write_all(&(json.len() as u32).to_ne_bytes())?;
+    w.write_all(json)?;
+    w.flush()
+}
+
+/// How the host reaches the app; swapped out in tests.
+pub trait App {
+    fn send(&self, cmd: Command) -> io::Result<Response>;
+    /// Starts the app in the background; returns false if it cannot.
+    fn launch(&self) -> bool;
+}
+
+/// The real app behind the IPC socket.
+pub struct SocketApp<'a> {
+    pub socket: &'a Path,
+    pub timeout: Duration,
+}
+
+impl App for SocketApp<'_> {
+    fn send(&self, cmd: Command) -> io::Result<Response> {
+        #[cfg(unix)]
+        {
+            rafaga_ipc::client::send(self.socket, cmd, self.timeout)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = cmd;
+            Err(io::Error::other("not supported on this platform yet"))
+        }
+    }
+
+    fn launch(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            // -g: do not bring it to the front; the download just starts.
+            std::process::Command::new("/usr/bin/open")
+                .args(["-g", "-b", rafaga_ipc::APP_ID])
+                .status()
+                .is_ok_and(|s| s.success())
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+}
+
+/// Handles one message from the browser.
+pub fn handle(app: &impl App, raw: &[u8], launch_wait: Duration) -> Response {
+    let text = match std::str::from_utf8(raw) {
+        Ok(t) => t,
+        Err(_) => return Response::error("message is not UTF-8"),
+    };
+    let req = match rafaga_ipc::parse_request(text) {
+        Ok(r) => r,
+        Err(e) => return Response::error(e),
+    };
+    // A status check must not start the app; actions may.
+    let may_launch = !matches!(req.cmd, Command::Ping);
+    match app.send(req.cmd.clone()) {
+        Ok(r) => r,
+        Err(_) if may_launch && app.launch() => {
+            let deadline = Instant::now() + launch_wait;
+            loop {
+                std::thread::sleep(Duration::from_millis(200));
+                match app.send(req.cmd.clone()) {
+                    Ok(r) => return r,
+                    Err(_) if Instant::now() < deadline => continue,
+                    Err(e) => return not_running(&e),
+                }
+            }
+        }
+        Err(e) => not_running(&e),
+    }
+}
+
+fn not_running(e: &io::Error) -> Response {
+    Response {
+        error: Some(format!("appNotRunning: {e}")),
+        ..Response::error("")
+    }
+}
+
+/// Serves messages until the browser closes stdin.
+pub fn run(app: &impl App, input: &mut impl Read, output: &mut impl Write) -> io::Result<()> {
+    while let Some(msg) = read_message(input)? {
+        let reply = handle(app, &msg, Duration::from_secs(10));
+        let json = serde_json::to_vec(&reply).map_err(io::Error::other)?;
+        write_message(output, &json)?;
+    }
+    Ok(())
+}
+
+/// Chrome passes the caller's origin as the first argument.
+pub fn origin_allowed(origin: &str) -> bool {
+    rafaga_ipc::ALLOWED_EXTENSION_ORIGINS.contains(&origin)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::io::Cursor;
+
+    use super::*;
+
+    fn frame(json: &str) -> Vec<u8> {
+        let mut v = (json.len() as u32).to_ne_bytes().to_vec();
+        v.extend_from_slice(json.as_bytes());
+        v
+    }
+
+    struct Fake {
+        running: Cell<bool>,
+        launches: Cell<u32>,
+        can_launch: bool,
+    }
+
+    impl App for Fake {
+        fn send(&self, cmd: Command) -> io::Result<Response> {
+            if !self.running.get() {
+                return Err(io::Error::new(io::ErrorKind::ConnectionRefused, "refused"));
+            }
+            Ok(match cmd {
+                Command::Ping => Response {
+                    version: Some("1".into()),
+                    ..Response::ok()
+                },
+                Command::Add { .. } => Response {
+                    id: Some(3),
+                    ..Response::ok()
+                },
+                Command::Show => Response::ok(),
+            })
+        }
+        fn launch(&self) -> bool {
+            self.launches.set(self.launches.get() + 1);
+            if self.can_launch {
+                self.running.set(true);
+            }
+            self.can_launch
+        }
+    }
+
+    fn fake(running: bool, can_launch: bool) -> Fake {
+        Fake {
+            running: Cell::new(running),
+            launches: Cell::new(0),
+            can_launch,
+        }
+    }
+
+    #[test]
+    fn framing_round_trip_and_eof() {
+        let mut input = Cursor::new(
+            [
+                frame(r#"{"v":1,"cmd":"ping"}"#),
+                frame(r#"{"v":1,"cmd":"show"}"#),
+            ]
+            .concat(),
+        );
+        let mut out = Vec::new();
+        run(&fake(true, false), &mut input, &mut out).unwrap();
+        let mut r = Cursor::new(out);
+        let a: Response = serde_json::from_slice(&read_message(&mut r).unwrap().unwrap()).unwrap();
+        let b: Response = serde_json::from_slice(&read_message(&mut r).unwrap().unwrap()).unwrap();
+        assert_eq!(a.version.as_deref(), Some("1"));
+        assert!(b.ok);
+        assert!(read_message(&mut r).unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_oversized_frames() {
+        let mut input = Cursor::new((MAX_IN + 1).to_ne_bytes().to_vec());
+        assert!(read_message(&mut input).is_err());
+    }
+
+    #[test]
+    fn launches_app_for_actions_not_for_ping() {
+        let app = fake(false, true);
+        let ping = handle(&app, br#"{"v":1,"cmd":"ping"}"#, Duration::from_secs(1));
+        assert!(!ping.ok);
+        assert!(ping.error.unwrap().starts_with("appNotRunning"));
+        assert_eq!(app.launches.get(), 0);
+
+        let add = handle(
+            &app,
+            br#"{"v":1,"cmd":"add","url":"https://a.com/x"}"#,
+            Duration::from_secs(1),
+        );
+        assert_eq!(add.id, Some(3));
+        assert_eq!(app.launches.get(), 1);
+    }
+
+    #[test]
+    fn reports_not_running_when_launch_fails() {
+        let app = fake(false, false);
+        let add = handle(
+            &app,
+            br#"{"v":1,"cmd":"add","url":"https://a.com/x"}"#,
+            Duration::from_millis(300),
+        );
+        assert!(add.error.unwrap().starts_with("appNotRunning"));
+    }
+
+    #[test]
+    fn bad_messages_get_errors() {
+        let app = fake(true, false);
+        assert!(!handle(&app, b"\xff", Duration::ZERO).ok);
+        assert!(!handle(&app, br#"{"v":7,"cmd":"ping"}"#, Duration::ZERO).ok);
+        assert!(!handle(&app, br#"{"cmd":"ping"}"#, Duration::ZERO).ok);
+    }
+
+    #[test]
+    fn origins() {
+        assert!(origin_allowed(
+            "chrome-extension://ainagiklncgpdkflibpglikofiggiean/"
+        ));
+        assert!(!origin_allowed("chrome-extension://evil/"));
+        assert!(!origin_allowed(""));
+    }
+}

@@ -9,6 +9,12 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+rafaga-ipc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

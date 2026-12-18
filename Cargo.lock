@@ -3315,6 +3315,12 @@ dependencies = [
 [[package]]
 name = "rafaga-host"
 version = "0.1.0"
+dependencies = [
+ "rafaga-ipc",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "rafaga-ipc"

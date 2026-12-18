@@ -23,6 +23,15 @@ pub const APP_ID: &str = "app.rafaga.desktop";
 
 pub const SOCKET_NAME: &str = "rafaga.sock";
 
+/// Name of the Native Messaging host (manifest file name and `name` field).
+pub const NATIVE_HOST_NAME: &str = "app.rafaga.host";
+
+/// Extensions allowed to talk to `rafaga-host`. The development ID comes
+/// from the public `key` in `extension/manifest.json`; store IDs are added
+/// when the listings exist (Sprint 10).
+pub const ALLOWED_EXTENSION_ORIGINS: &[&str] =
+    &["chrome-extension://ainagiklncgpdkflibpglikofiggiean/"];
+
 /// Where the desktop app listens. `RAFAGA_IPC_SOCKET` overrides it (tests).
 pub fn default_socket_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("RAFAGA_IPC_SOCKET") {
