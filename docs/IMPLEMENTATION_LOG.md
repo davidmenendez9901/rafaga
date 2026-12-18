@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 10 — Mac release (starting; Sprint 9 done; Sprint 8 AC waits only for the manual "sleep on finish" check, Sprint 7 for the manual Chrome test, Sprint 6 for the Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** Sprint 9 done (AC automated in `crates/rafaga-core/tests/limits.rs`; desktop data saver 544c650).
-- **Next step:** Sprint 10 parts that do not need the user: `tauri-plugin-updater` behind a desktop cargo feature `self-update` (default on) — check at launch + every 24 h, §6b "App update available" notification + in-app banner "Install and restart"; endpoint and public key in `tauri.conf.json` (key/endpoint values wait for the user, see "Waiting on the user"); release workflow builds updater artifacts (`.app.tar.gz` + `.sig`) and `latest.json` and attaches them with checksums to the GitHub Release; `docs/PRIVACY.md` (en/es); static project site in `site/`; `docs/TEST_PLAN_MAC.md` (full manual pass of Stage A features).
+- **Sprint:** 11 — Safari extension (1.1), starting. Sprint 10 is implemented; its AC waits only on the user (updater key, GitHub repo, Developer ID certificate, Chrome Web Store, DNS, clean-Mac test). Earlier ACs waiting on the user: Sprint 8 manual "sleep on finish", Sprint 7 manual Chrome test, Sprint 6 Developer ID certificate, Sprint 5 manual UI check.
+- **Status:** Sprint 10 implemented: updater (b1d3bdc), data-cap fix (e074284), privacy policy + log redaction (a401c09), site (70d4c58), manual test plan `docs/TEST_PLAN_MAC.md`.
+- **Next step:** Sprint 11 spike (max 3 days, plan §7): Safari Web Extension on macOS — check `downloads` API support, native messaging to the app (`browser.runtime.sendNativeMessage` goes to the containing app's extension handler, not `rafaga-host`), cookies access, packaging inside Ráfaga.app (Xcode `safari-web-extension-converter` on `extension/`). Write results to `docs/safari.md`, then adjust Sprint 11 tasks/AC. Local builds can use the Apple Development identity; distribution needs the Team ID (waiting on the user).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -22,6 +22,13 @@
   4. **AC:** on a site where you are logged in, download a file bigger than 1 MB that needs the session (e.g. a private file from Google Drive/Dropbox, or an invoice PDF from an account). Chrome's copy should disappear, the download appears in Ráfaga with an in-app "Browser extension sent a download" notice, and it completes with the right content (not a login page).
   5. Also try: right-click a link → "Download with Ráfaga"; right-click a page → "Download all links with Ráfaga" (filter, select, send); quit Ráfaga and download again → Chrome keeps the download itself (popup says "not running"). Optional: Edge with `extension/dist/edge`.
 - **Sprint 8 manual check (≈3 min, the rest of the AC is automated).** In Settings choose "When the queue finishes → Sleep the Mac", start one small download, and when it ends a 60 s countdown appears (Cancel works); let it run and the Mac sleeps. Optional: try "Shut down the Mac" once — macOS asks to let Ráfaga control "System Events"; if you deny it, Ráfaga shows how to allow it (that is the expected "explains why it can't"). Signed builds carry the `apple-events` entitlement (checked).
+- **Sprint 10 — before the 1.0 release (blocks the Sprint 10 AC).** None of this can be done by me; do it in this order:
+  1. **GitHub repository.** Create it (public), then tell me the owner name: I replace `OWNER` in `apps/desktop/src-tauri/tauri.conf.json` (updater endpoint), `site/*.html` and set `repository` in `Cargo.toml`. Then protect `main` (Settings → Branches: require PR + status checks once CI runs in January). I still never push without your OK.
+  2. **Updater signing key** (≈2 min, only on your Mac): `cd apps/desktop && pnpm tauri signer generate -w ~/.tauri/rafaga.key` with a strong password. Back up `~/.tauri/rafaga.key` and the password in your password manager: if they are lost, installed copies can never be updated again. Send me only the **public** key (the `.pub` file content); I put it in `tauri.conf.json` → `plugins.updater.pubkey`. Never commit or paste the private key.
+  3. **Release secrets (January, when Actions works):** `TAURI_SIGNING_PRIVATE_KEY` (file content), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, plus the Sprint 6 Mac certificate/notary secrets. Until then releases are built locally with `./scripts/release-mac.sh` (export `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and `RELEASE_BASE_URL=https://github.com/<owner>/rafaga/releases/download/v<version>` in your shell only).
+  4. **Chrome Web Store:** developer account (one-time US$5), then upload `pnpm --dir extension build` with `STORE=1` (zip of `extension/dist/chrome`), using the texts and permission justifications in `docs/store/chrome-web-store.md` and the privacy URL `https://<site>/privacy/`. Send me the store's extension ID: I add it to the native host's `allowed_origins`.
+  5. **Site DNS:** pick the subdomain (suggestion: `rafaga.davidmenendez.dev`). With GitHub Pages: repo Settings → Pages → source "GitHub Actions" (workflow `site.yml`), custom domain = the subdomain, and a DNS `CNAME` record `rafaga` → `<owner>.github.io`. Any other static host works too: publish the `site/` folder as is.
+  6. **Full manual pass:** `docs/TEST_PLAN_MAC.md` on a clean Mac or a new macOS user (it includes the AC: install 1.0 with no warnings, then receive 1.0.1 through the updater).
 - **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
 - **Sprint 6 signing (blocks the Sprint 6 AC).** Your keychain only has an "Apple Development" certificate; distribution outside the App Store needs **Developer ID Application**. Steps (≈10 min):
   1. Xcode → Settings → Accounts → your team → Manage Certificates → **+** → "Developer ID Application" (or developer.apple.com → Certificates). It lands in your login keychain.
@@ -41,6 +48,8 @@
 
 (ACs verified locally that still need a real GitHub Actions run.)
 
+- Sprint 10: `release.yml` (signed + notarized `.dmg`, updater `.app.tar.gz` + `.sig`, `latest.json`, `SHA256SUMS`, draft release) and `site.yml` (Pages) have never run.
+
 - Sprint 5 AC: "Windows compiles in CI" (desktop crate now in the workspace; Linux CI also needs the new apt step).
 - Sprint 4 AC: CI job `netfault` (Toxiproxy + `tc netem`) has never run; verify in January.
 - Sprint 3 1 GB AC test is `#[ignore]` (writes 1 GB). Decide in January whether CI runs it (e.g. nightly on macOS) or keeps it manual.
@@ -50,6 +59,17 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 10 — Mac release (implemented 2026-12-18; AC waits for the user, see "Waiting on the user")
+
+- Updater (b1d3bdc): `tauri-plugin-updater` behind desktop feature `self-update` (default on, also enables `rafaga-core/self-update`); check 20 s after launch then every 24 h when "Check for updates automatically" is on; §6b notification + banner "Install and restart" (pauses downloads via `manager.shutdown`, installs, restarts); Settings → Check now. Refuses to check while `plugins.updater.pubkey` is empty. `release-mac.sh` builds `Rafaga_<v>_aarch64.app.tar.gz` + `.sig` + `latest.json` when `TAURI_SIGNING_PRIVATE_KEY` is set (tested with a throwaway key, deleted), then `SHA256SUMS`; `release.yml` uploads them to a draft release with `CHANGELOG.md` notes.
+- Data-cap fix (e074284): the run's stop token is now a child of the cap token (cancelled synchronously inside `Usage::add`) and read loops `select!` with `biased;`, so stopped readers take no further chunk. The flaky `queue_stops_at_the_data_cap` (3.1 MB overshoot under full-suite load) passed 16 parallel + 3 full-suite runs.
+- **Process slip:** b1d3bdc was committed although `check.sh` had failed (the `&&` chain was after `tail`). Fixed by e074284; from now on the commit is chained directly on `./scripts/check.sh > log &&`.
+- Privacy (a401c09): `docs/PRIVACY.md` (en/es), verified against the code (cookies erased on completion, data dir, 7 days of logs, update check is the only other connection, extension prefs in `chrome.storage.sync`). Logs now record only scheme/host/path of download URLs (query strings and user:password dropped; tested).
+- Site (70d4c58): `site/` plain HTML/CSS (en, `es/`), strict CSP, no third-party requests; `site/privacy/` generated from `docs/PRIVACY.md` by `scripts/build-privacy.mjs` (`check.sh` fails when stale); `.github/workflows/site.yml` deploys to GitHub Pages. Links contain `OWNER` placeholders until the repo exists.
+- `docs/TEST_PLAN_MAC.md`: full manual pass of Stage A (install, downloads, desktop integration, extension, queue, schedules/limits/data saver, updates, privacy, site).
+- **Deviation:** "Protected main branch" and "publish on the Chrome Web Store" are user actions (no repo, no store account yet); listed under "Waiting on the user".
+- Pending CI: release workflow with updater assets, `site.yml`.
 
 ### Sprint 9 — Schedules, speed limits and data saver (done 2026-12-18)
 
