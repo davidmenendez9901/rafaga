@@ -500,6 +500,8 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
 
     loop {
         let next = tokio::select! {
+            // Cancellation first: a stopped reader takes no further chunk.
+            biased;
             _ = cancel.cancelled() => None,
             next = tokio::time::timeout(ctx.stall_timeout, stream.next()) => Some(match next {
                 Ok(n) => n.map(|r| r.map_err(Error::from)),

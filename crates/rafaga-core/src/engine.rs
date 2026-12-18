@@ -362,15 +362,18 @@ impl Engine {
             self.set_status(id, Status::Queued, Some(DATA_CAP_MESSAGE))?;
             return Ok(RunOutcome::Paused);
         }
-        // Stops on the user's pause or when a data cap is reached.
+        // Stops on the user's pause or when a data cap is reached. A child of
+        // the cap token: crossing the cap cancels every reader synchronously
+        // (in `Usage::add`), even if this runtime is busy. The user's pause is
+        // forwarded by a small task.
         let cap = self.usage.stop_token();
-        let stop = cancel.child_token();
+        let stop = cap.child_token();
         let watcher = {
             let stop = stop.clone();
-            let cap = cap.clone();
+            let cancel = cancel.clone();
             tokio::spawn(async move {
                 tokio::select! {
-                    _ = cap.cancelled() => stop.cancel(),
+                    _ = cancel.cancelled() => stop.cancel(),
                     _ = stop.cancelled() => {}
                 }
             })

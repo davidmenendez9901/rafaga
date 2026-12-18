@@ -69,6 +69,8 @@ pub(crate) async fn run(
     let mut stream = resp.bytes_stream().map(|r| r.map_err(Error::from));
     loop {
         let next = tokio::select! {
+            // Cancellation first: a stopped reader takes no further chunk.
+            biased;
             _ = cancel.cancelled() => {
                 w.persist(emit).await?;
                 return Ok(RunOutcome::Paused);
