@@ -38,6 +38,8 @@ export function noticeKey(e: CoreEvent): string | null {
       return "waiting";
     case "networkRestored":
       return "restored";
+    case "seeding":
+      return e.active ? null : "seedingStopped";
     default:
       return null;
   }

@@ -77,7 +77,7 @@ const en = {
     completed: "Download completed", failed: "Download failed",
     linkExpired: "Link expired, needs a new link", fileChanged: "File changed on the server (resume blocked)",
     checksumMismatch: "Checksum mismatch", lowDiskSpace: "Low disk space (download paused)",
-    waiting: "Waiting for network…", restored: "Network restored, download resumed",
+    waiting: "Waiting for network…", restored: "Network restored, download resumed", seedingStopped: "Stopped sharing",
     dataCap: "Data cap reached: downloads wait until tomorrow or next month", queueFinished: "Queue finished", queueSummary: "{{completed}} completed, {{failed}} failed",
     captured: "Browser extension sent a download"
   },
@@ -159,7 +159,7 @@ const es: typeof en = {
     completed: "Descarga completada", failed: "La descarga falló",
     linkExpired: "El enlace caducó, hace falta uno nuevo", fileChanged: "El archivo cambió en el servidor (no se puede reanudar)",
     checksumMismatch: "La suma de verificación no coincide", lowDiskSpace: "Poco espacio en disco (descarga en pausa)",
-    waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa",
+    waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa", seedingStopped: "Se dejó de compartir",
     dataCap: "Tope de datos alcanzado: las descargas esperan hasta mañana o el mes próximo", queueFinished: "Cola terminada", queueSummary: "{{completed}} completadas, {{failed}} con error",
     captured: "La extensión del navegador envió una descarga"
   },
