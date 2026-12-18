@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<!-- Generated from docs/PRIVACY.md by scripts/build-privacy.mjs. Do not edit. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — Ráfaga</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'">
+  <link rel="icon" href="../icon.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="../"><img src="../icon.png" alt="">Ráfaga</a>
+      <nav><a href="../">Home</a><a href="../es/" hreflang="es" lang="es">Español</a></nav>
+    </header>
+    <main><article>
+<h1 id="privacy-policy--ráfaga">Privacy policy — Ráfaga</h1>
+<p><em>Last updated: 2026-12-18. <a href="#política-de-privacidad--ráfaga">Español más abajo</a>.</em></p>
+<p>Ráfaga is a download manager that runs on your computer. It has no account, no server of its own, no analytics and no telemetry. What it knows stays on your device.</p>
+<h2 id="what-ráfaga-stores-and-where">What Ráfaga stores, and where</h2>
+<p>Everything is kept in your user folder on macOS, <code>~/Library/Application Support/app.rafaga.desktop/</code>, and in your download folders:</p>
+<table>
+<thead><tr><th>Data</th><th>Why</th><th>How long</th></tr></thead>
+<tbody>
+<tr><td>Each download's link, file name and folder, size, progress, status and last error</td><td>To show the list, resume and retry</td><td>Until you remove the download</td></tr>
+<tr><td>Referer, user agent and cookies sent with a download</td><td>Some sites only serve a file to a logged-in browser</td><td><strong>Cookies are erased as soon as the download completes</strong>, or when you remove it. Paused or failed downloads keep them so they can resume.</td></tr>
+<tr><td>Bytes downloaded per day</td><td>Data saver caps (daily and monthly)</td><td>Kept as one number per day</td></tr>
+<tr><td>Settings (folders, limits, schedules, theme, language, notifications)</td><td>Your preferences</td><td>Until you change them</td></tr>
+<tr><td>Log files (<code>logs/</code>)</td><td>Troubleshooting</td><td>The last 7 days. Logs record the site and path of each download but <strong>not</strong> query strings or passwords in links, and never cookies</td></tr>
+</tbody></table>
+<p>The files you download are written only where you choose.</p>
+<h2 id="what-goes-over-the-network">What goes over the network</h2>
+<ul>
+<li><strong>The servers you download from.</strong> Ráfaga connects to the link you add (or the browser extension hands over), with the cookies and headers that came with it, and to nothing else for that download.</li>
+<li><strong>Update checks</strong> (turn off &quot;Check for updates automatically&quot; in Settings). Once a day, Ráfaga fetches a small file describing the latest release from GitHub Releases, and downloads the update if you accept it. Updates are signed; Ráfaga refuses an update whose signature does not match. GitHub sees the request like any web visit (your IP address); Ráfaga sends no identifier.</li>
+</ul>
+<p>Nothing else leaves your device. There is no telemetry. If usage statistics are ever added, they will be off by default and only sent if you turn them on.</p>
+<h2 id="the-browser-extension">The browser extension</h2>
+<p>The Chrome/Edge extension talks only to the Ráfaga app on the same computer (Chrome's native messaging). It:</p>
+<ul>
+<li>watches downloads the browser starts, and hands the ones that match your rules (size, file types, sites) to Ráfaga;</li>
+<li>reads the cookies <strong>for that download's address only</strong>, so the download works when the site needs your login;</li>
+<li>reads the links on a page <strong>only when you ask</strong> (&quot;Download all links with Ráfaga&quot;); the list is kept in the browser's session storage and is gone when the browser closes.</li>
+</ul>
+<p>Its settings (on/off, minimum size, file types, allowed and blocked sites) are stored with <code>chrome.storage.sync</code>, so Chrome copies them to your other computers if you use Chrome Sync. The extension sends nothing to any server.</p>
+<h2 id="your-control">Your control</h2>
+<ul>
+<li>Remove a download to delete what Ráfaga stored about it (and, if you choose, the file).</li>
+<li>Delete the folder above to erase everything Ráfaga stored.</li>
+<li>Turn off &quot;Check for updates automatically&quot; in Settings.</li>
+</ul>
+<h2 id="contact">Contact</h2>
+<p>Ráfaga is open source (GPL-3.0-or-later). Questions or concerns: open an issue in the project's GitHub repository.</p>
+<hr>
+<h1 id="política-de-privacidad--ráfaga">Política de privacidad — Ráfaga</h1>
+<p><em>Última actualización: 2026-12-18.</em></p>
+<p>Ráfaga es un gestor de descargas que funciona en tu ordenador. No tiene cuentas ni servidor propio, ni analíticas ni telemetría. Lo que sabe se queda en tu equipo.</p>
+<h2 id="qué-guarda-ráfaga-y-dónde">Qué guarda Ráfaga y dónde</h2>
+<p>Todo se guarda en tu carpeta de usuario de macOS, <code>~/Library/Application Support/app.rafaga.desktop/</code>, y en tus carpetas de descarga:</p>
+<table>
+<thead><tr><th>Dato</th><th>Para qué</th><th>Cuánto tiempo</th></tr></thead>
+<tbody>
+<tr><td>Enlace, nombre y carpeta del archivo, tamaño, progreso, estado y último error de cada descarga</td><td>Mostrar la lista, reanudar y reintentar</td><td>Hasta que quites la descarga</td></tr>
+<tr><td>Referer, user agent y cookies enviados con una descarga</td><td>Algunos sitios solo entregan el archivo a un navegador con sesión iniciada</td><td><strong>Las cookies se borran en cuanto termina la descarga</strong>, o al quitarla. Las descargas en pausa o con error las conservan para poder reanudar.</td></tr>
+<tr><td>Bytes descargados por día</td><td>Límites del ahorro de datos (diario y mensual)</td><td>Un número por día</td></tr>
+<tr><td>Ajustes (carpetas, límites, horarios, tema, idioma, notificaciones)</td><td>Tus preferencias</td><td>Hasta que los cambies</td></tr>
+<tr><td>Archivos de registro (<code>logs/</code>)</td><td>Diagnosticar problemas</td><td>Los últimos 7 días. Registran el sitio y la ruta de cada descarga, <strong>no</strong> los parámetros ni contraseñas de los enlaces, y nunca las cookies</td></tr>
+</tbody></table>
+<p>Los archivos que descargas se escriben solo donde tú eliges.</p>
+<h2 id="qué-sale-por-la-red">Qué sale por la red</h2>
+<ul>
+<li><strong>Los servidores de los que descargas.</strong> Ráfaga se conecta al enlace que añades (o que le pasa la extensión del navegador), con las cookies y cabeceras que lo acompañan, y a nada más para esa descarga.</li>
+<li><strong>Búsqueda de actualizaciones</strong> (desactiva &quot;Buscar actualizaciones automáticamente&quot; en Ajustes). Una vez al día, Ráfaga consulta en GitHub Releases un pequeño archivo con la última versión y descarga la actualización si la aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no coincida. GitHub ve la petición como cualquier visita web (tu dirección IP); Ráfaga no envía ningún identificador.</li>
+</ul>
+<p>Nada más sale de tu equipo. No hay telemetría. Si algún día se añaden estadísticas de uso, vendrán desactivadas y solo se enviarán si las activas.</p>
+<h2 id="la-extensión-del-navegador">La extensión del navegador</h2>
+<p>La extensión de Chrome/Edge solo habla con la app Ráfaga del mismo ordenador (native messaging de Chrome). La extensión:</p>
+<ul>
+<li>observa las descargas que inicia el navegador y pasa a Ráfaga las que cumplen tus reglas (tamaño, tipos de archivo, sitios);</li>
+<li>lee las cookies <strong>solo de la dirección de esa descarga</strong>, para que funcione cuando el sitio necesita tu sesión;</li>
+<li>lee los enlaces de una página <strong>solo cuando lo pides</strong> (&quot;Descargar todos los enlaces con Ráfaga&quot;); la lista se guarda en el almacenamiento de sesión del navegador y desaparece al cerrarlo.</li>
+</ul>
+<p>Sus ajustes (activada o no, tamaño mínimo, tipos de archivo, sitios permitidos y bloqueados) se guardan con <code>chrome.storage.sync</code>, así que Chrome los copia a tus otros ordenadores si usas la sincronización de Chrome. La extensión no envía nada a ningún servidor.</p>
+<h2 id="tú-decides">Tú decides</h2>
+<ul>
+<li>Quita una descarga para borrar lo que Ráfaga guardó de ella (y, si quieres, el archivo).</li>
+<li>Borra la carpeta indicada arriba para eliminar todo lo que Ráfaga guardó.</li>
+<li>Desactiva &quot;Buscar actualizaciones automáticamente&quot; en Ajustes.</li>
+</ul>
+<h2 id="contacto">Contacto</h2>
+<p>Ráfaga es software libre (GPL-3.0-or-later). Dudas o problemas: abre una incidencia en el repositorio de GitHub del proyecto.</p>
+    </article></main>
+  </div>
+</body>
+</html>

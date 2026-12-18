@@ -24,6 +24,9 @@ Send the user's downloads to the Ráfaga desktop download manager installed on t
 
 No data leaves the computer. No analytics, no remote code, no account.
 
+Privacy policy URL for the listing: `https://<site subdomain>/privacy/` (generated
+from `docs/PRIVACY.md` into `site/privacy/`).
+
 ## Store text (en / es)
 
 - Short: "Send downloads to the Ráfaga download manager." / "Envía las descargas al gestor de descargas Ráfaga."

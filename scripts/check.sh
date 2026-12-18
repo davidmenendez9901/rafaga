@@ -13,5 +13,6 @@ echo "==> test (all)";    cargo test --workspace --all-features
 echo "==> cargo-deny";    cargo deny check
 echo "==> gitleaks";      gitleaks git --redact --no-banner --config .gitleaks.toml
 if command -v actionlint >/dev/null 2>&1; then echo "==> actionlint"; actionlint; fi
+echo "==> site";          node scripts/build-privacy.mjs --check
 echo "==> pnpm";          pnpm install --frozen-lockfile >/dev/null && pnpm -r run build >/dev/null && pnpm -r run test >/dev/null
 echo "All checks passed."
