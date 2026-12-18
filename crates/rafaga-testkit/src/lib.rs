@@ -4,7 +4,7 @@
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -98,6 +98,12 @@ pub struct ServerConfig {
     pub hide_length: bool,
     /// Answer `429 Too Many Requests` when more connections than this are open.
     pub max_connections: Option<u64>,
+    /// Link speed shared by all connections, in bytes per second.
+    pub global_rate: Option<u64>,
+    /// Abruptly close every open connection at this interval (network drop).
+    pub drop_every: Option<Duration>,
+    /// Stop sending (hang) after this many body bytes in each response.
+    pub stall_after: Option<u64>,
 }
 
 impl Default for ServerConfig {
@@ -110,6 +116,9 @@ impl Default for ServerConfig {
             content_disposition: None,
             hide_length: false,
             max_connections: None,
+            global_rate: None,
+            drop_every: None,
+            stall_after: None,
         }
     }
 }
@@ -122,6 +131,14 @@ struct Shared {
     active: AtomicU64,
     peak: AtomicU64,
     stop: AtomicBool,
+    /// Bumped on every forced drop; responses abort when it changes.
+    generation: AtomicU64,
+    drops: AtomicU64,
+    /// Next `fail_next` requests answer `fail_status`.
+    fail_left: AtomicU64,
+    fail_status: AtomicU64,
+    /// Global token bucket: next instant the link is free.
+    link_free_at: Mutex<Instant>,
 }
 
 /// A running test server. Dropping it stops accepting new connections.
@@ -143,6 +160,27 @@ impl TestServer {
             active: AtomicU64::new(0),
             peak: AtomicU64::new(0),
             stop: AtomicBool::new(false),
+            generation: AtomicU64::new(0),
+            drops: AtomicU64::new(0),
+            fail_left: AtomicU64::new(0),
+            fail_status: AtomicU64::new(503),
+            link_free_at: Mutex::new(Instant::now()),
+        });
+        // Forced network drops.
+        let s = shared.clone();
+        tokio::spawn(async move {
+            let mut last = Instant::now();
+            while !s.stop.load(Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                let every = s.config.lock().unwrap().drop_every;
+                if let Some(every) = every
+                    && last.elapsed() >= every
+                {
+                    s.generation.fetch_add(1, Ordering::Relaxed);
+                    s.drops.fetch_add(1, Ordering::Relaxed);
+                    last = Instant::now();
+                }
+            }
         });
         let s = shared.clone();
         tokio::spawn(async move {
@@ -188,6 +226,19 @@ impl TestServer {
         self.shared.connections.load(Ordering::Relaxed)
     }
 
+    /// Makes the next `n` requests fail with `status` (and `Retry-After: 1`).
+    pub fn fail_next(&self, n: u64, status: u16) {
+        self.shared
+            .fail_status
+            .store(u64::from(status), Ordering::Relaxed);
+        self.shared.fail_left.store(n, Ordering::Relaxed);
+    }
+
+    /// Number of forced drops so far.
+    pub fn drops(&self) -> u64 {
+        self.shared.drops.load(Ordering::Relaxed)
+    }
+
     /// Highest number of simultaneously open TCP connections.
     pub fn peak_connections(&self) -> u64 {
         self.shared.peak.load(Ordering::Relaxed)
@@ -214,6 +265,13 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         shared.requests.fetch_add(1, Ordering::Relaxed);
         let content = shared.content.lock().unwrap().clone();
         let config = shared.config.lock().unwrap().clone();
+        if take_one(&shared.fail_left) {
+            let status = shared.fail_status.load(Ordering::Relaxed);
+            let resp =
+                format!("HTTP/1.1 {status} Failure\r\nRetry-After: 1\r\nContent-Length: 0\r\n\r\n");
+            stream.write_all(resp.as_bytes()).await?;
+            continue;
+        }
         if let Some(limit) = config.max_connections
             && shared.active.load(Ordering::Relaxed) > limit
         {
@@ -257,7 +315,7 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         resp.push_str("\r\n");
         stream.write_all(resp.as_bytes()).await?;
         if !is_head {
-            send_body(&mut stream, &content, start, body_len, config.rate).await?;
+            send_body(&mut stream, &shared, &content, start, body_len, &config).await?;
         }
         stream.flush().await?;
         if close {
@@ -268,21 +326,57 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
 
 async fn send_body(
     stream: &mut TcpStream,
+    shared: &Shared,
     content: &Content,
     start: u64,
     len: u64,
-    rate: Option<u64>,
+    config: &ServerConfig,
 ) -> std::io::Result<()> {
-    // Unthrottled: 256 KiB pieces. Throttled: 10 pieces per second.
-    let piece = rate.map(|r| (r / 10).max(1)).unwrap_or(256 * 1024);
+    let generation = shared.generation.load(Ordering::Relaxed);
+    let dropped = || shared.generation.load(Ordering::Relaxed) != generation;
+    let reset = || std::io::Error::new(std::io::ErrorKind::ConnectionReset, "forced drop");
+    // Per-connection rate: 10 pieces per second. Global rate: 20 pieces per second.
+    let piece = match (config.rate, config.global_rate) {
+        (Some(r), _) => (r / 10).max(1),
+        (None, Some(g)) => (g / 20).max(1),
+        (None, None) => 256 * 1024,
+    };
     let mut sent = 0;
     while sent < len {
-        let n = piece.min(len - sent);
+        if dropped() {
+            return Err(reset());
+        }
+        if let Some(limit) = config.stall_after
+            && sent >= limit
+        {
+            // Hang until the client gives up (or a forced drop).
+            while !dropped() && !shared.stop.load(Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            return Err(reset());
+        }
+        let mut n = piece.min(len - sent);
+        if let Some(limit) = config.stall_after {
+            n = n.min(limit - sent);
+        }
+        if let Some(g) = config.global_rate {
+            let wait_until = {
+                let mut free = shared.link_free_at.lock().unwrap();
+                let now = Instant::now();
+                let begin = (*free).max(now);
+                *free = begin + Duration::from_secs_f64(n as f64 / g as f64);
+                *free
+            };
+            tokio::time::sleep_until(wait_until.into()).await;
+            if dropped() {
+                return Err(reset());
+            }
+        }
         stream
             .write_all(&content.slice(start + sent, n as usize))
             .await?;
         sent += n;
-        if rate.is_some() {
+        if config.rate.is_some() {
             stream.flush().await?;
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -305,6 +399,18 @@ async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<String>> {
             return Ok(None);
         }
     }
+}
+
+/// Decrements `counter` if it is positive (MSRV-friendly `try_update`).
+fn take_one(counter: &AtomicU64) -> bool {
+    let mut cur = counter.load(Ordering::Relaxed);
+    while cur > 0 {
+        match counter.compare_exchange(cur, cur - 1, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(actual) => cur = actual,
+        }
+    }
+    false
 }
 
 fn header(head: &str, name: &str) -> Option<String> {
