@@ -6,6 +6,12 @@ all-features = true
 
 [advisories]
 yanked = "deny"
+ignore = [
+    # ringbuf 0.4 double free when an element's Drop panics. Pulled only by
+    # librqbit-utp 0.7 (torrent feature), which pins 0.4 and stores u8, whose
+    # Drop cannot panic: unreachable. Drop this once it uses ringbuf >= 0.5.2.
+    { id = "RUSTSEC-2026-0293", reason = "unreachable: librqbit-utp stores u8 (docs/torrent.md)" },
+]
 
 [licenses]
 confidence-threshold = 0.9

@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 rafaga-core = { path = "crates/rafaga-core" }
 rafaga-torrent = { path = "crates/rafaga-torrent" }
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
 rafaga-telegram = { path = "crates/rafaga-telegram" }
 rafaga-testkit = { path = "crates/rafaga-testkit" }
 rafaga-ipc = { path = "crates/rafaga-ipc" }
