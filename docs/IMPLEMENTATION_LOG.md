@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 12 — Torrents (1.2), starting. Sprint 11 (Safari) is implemented; its AC waits on the user (provisioning profiles, bundle ID confirmation, manual Safari test). Sprint 10 AC waits on the user (repo, updater key, Developer ID, Chrome Web Store, DNS, clean-Mac test). Earlier: Sprint 8 "sleep on finish", Sprint 7 Chrome test, Sprint 6 Developer ID, Sprint 5 UI check.
-- **Status:** Sprint 11 implemented 2026-12-18 (e37659e spike, bd77357 group socket, 0133e7c Safari build of the extension, d226464 `apps/safari` appex + release embedding, 4002aac web-page-instead-of-file + CI profiles, 67f609b onboarding).
-- **Next step:** Sprint 12 spike (max 2 days, plan §7): librqbit (check latest version, license Apache-2.0, MSRV vs 1.94, compile time, `cargo deny`), whether Ráfaga can enforce its shared `RateLimiter`/queue/data saver (librqbit session ratelimits? a custom storage/stream hook to call `Limits::acquire`?), magnet + `.torrent`, file selection, DHT, persistence. Write `docs/torrent.md`, then the `rafaga-torrent` crate behind the `torrent` feature (stub exists).
+- **Status:** Sprint 11 implemented 2026-12-18 (e37659e spike, bd77357 group socket, 0133e7c Safari build of the extension, d226464 `apps/safari` appex + release embedding, 4002aac web-page-instead-of-file + CI profiles, 67f609b onboarding). Sprint 12 spike done (2633d09, `docs/torrent.md`).
+- **Next step:** Sprint 12 implementation per `docs/torrent.md` "Design": (1) core: migration 7 `downloads.kind` (http|torrent) + `torrents` table (info_hash, torrent bytes or magnet, only_files); `TorrentRunner` trait in core and `Manager` dispatch by kind (torrents take a queue slot until finished, not while seeding); (2) `rafaga-torrent`: lazily created librqbit `Session` (DHT on, UPnP off, LSD off), add magnet/.torrent with `list_only` for file selection, start/pause/resume, progress events; (3) coordinator: charge torrent bytes to the global `RateLimiter`, split `download_bps`, add down+up bytes to `datasaver::Usage`, pause on cap; (4) desktop: `torrent` feature on, `magnet:` URL scheme, `.torrent` drop/open, Torrents sidebar entry, file picker; (5) PRIVACY.md torrent section. Manual AC: Ubuntu magnet in Chrome and Safari.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -62,6 +62,11 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 12 — Torrents (in progress; spike done 2026-12-18)
+
+- Spike (2633d09): librqbit 9.1 with `default-features = false, features = ["rust-tls"]`; offline test `crates/rafaga-torrent/tests/spike.rs` (seed + download 2 of 3 files at 1 MiB/s over localhost, compares bytes). Findings: file listing via `list_only`; shared-piece data of unselected files lands in full-size sparse files; librqbit limits are live-changeable token buckets with ~1 s burst; no per-read hook (sync storage), so the shared limit is a coordinator (charge debt + split budget). RUSTSEC-2026-0293 ignored in `deny.toml` (unreachable, reason recorded).
+- **Deviation:** shared rate limiting is approximate (global limit + librqbit's 1 s burst) instead of per-read enforcement; data saver also counts torrent uploads.
 
 ### Sprint 11 — Safari extension (implemented 2026-12-18; AC waits for provisioning profiles and the manual Safari test)
 
