@@ -1,0 +1,11 @@
+{
+  "name": "@rafaga/extension",
+  "private": true,
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "description": "Ráfaga browser extension (MV3). Implemented in Sprint 7.",
+  "scripts": {
+    "build": "echo \"extension: implemented in Sprint 7\"",
+    "test": "echo \"extension: no tests yet\""
+  }
+}
