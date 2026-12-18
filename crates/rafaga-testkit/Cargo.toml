@@ -9,7 +9,8 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-tokio = { workspace = true, features = ["net", "io-util", "rt", "time", "sync", "macros"] }
+tokio = { workspace = true, features = ["net", "io-util", "rt", "rt-multi-thread", "time", "sync", "macros"] }
+sha2.workspace = true
 
 [lints]
 workspace = true

@@ -155,7 +155,12 @@ pub struct TestServer {
 impl TestServer {
     /// Starts a server on 127.0.0.1 with a random port, serving `content` at any path.
     pub async fn start(content: impl Into<Content>, config: ServerConfig) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        Self::start_on(0, content, config).await
+    }
+
+    /// Like [`TestServer::start`] on a fixed port (0 = random).
+    pub async fn start_on(port: u16, content: impl Into<Content>, config: ServerConfig) -> Self {
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.expect("bind");
         let addr = listener.local_addr().expect("addr");
         let shared = Arc::new(Shared {
             content: Mutex::new(content.into()),
@@ -205,6 +210,11 @@ impl TestServer {
             }
         });
         Self { addr, shared }
+    }
+
+    /// Listening port.
+    pub fn port(&self) -> u16 {
+        self.addr.port()
     }
 
     /// URL of a file on this server, e.g. `url("file.bin")`.
