@@ -13,4 +13,10 @@ describe("i18n", () => {
       expect(t("notif.waiting")).not.toBe("notif.waiting");
     }
   });
+
+  it("has the Safari onboarding in both languages with the same keys", () => {
+    const keys = (lng: string) => Object.keys(i18n.getResourceBundle(lng, "translation").safari).sort();
+    expect(keys("es")).toEqual(keys("en"));
+    expect(keys("en")).toContain("open");
+  });
 });

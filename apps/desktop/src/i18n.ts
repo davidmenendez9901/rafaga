@@ -17,6 +17,12 @@ const en = {
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
     openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
     sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  safari: {
+    title: "Use Ráfaga in Safari", intro: "Ráfaga includes a Safari extension. Safari keeps new extensions off until you turn them on:",
+    step1: "Click “Open Safari settings” below (Safari › Settings › Extensions).", step2: "Turn on Ráfaga.", step3: "Choose “Always allow on every website”, so the extension can read links and send the site's cookies.",
+    limits: "In Safari, right-click a link and choose “Download with Ráfaga”. Safari does not let extensions take over downloads by themselves, and some sites that need you to be logged in only work in Safari.",
+    open: "Open Safari settings", later: "Not now", settingsLabel: "Safari extension", setUp: "Set up…",
+  },
   update: {
     available: "Ráfaga {{version}} is available.", install: "Install and restart", installing: "Installing…", later: "Later",
     auto: "Check for updates automatically", checkNow: "Check now", checking: "Checking…", upToDate: "Ráfaga is up to date.",
@@ -70,6 +76,12 @@ const es: typeof en = {
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
     openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
     sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  safari: {
+    title: "Usar Ráfaga en Safari", intro: "Ráfaga incluye una extensión para Safari. Safari deja las extensiones nuevas desactivadas hasta que las actives:",
+    step1: "Pulsa «Abrir ajustes de Safari» abajo (Safari › Ajustes › Extensiones).", step2: "Activa Ráfaga.", step3: "Elige «Permitir siempre en todos los sitios web», para que la extensión pueda leer los enlaces y enviar las cookies del sitio.",
+    limits: "En Safari, haz clic derecho en un enlace y elige «Descargar con Ráfaga». Safari no deja que las extensiones tomen las descargas por sí solas, y algunos sitios que necesitan tu sesión solo funcionan en Safari.",
+    open: "Abrir ajustes de Safari", later: "Ahora no", settingsLabel: "Extensión de Safari", setUp: "Configurar…",
+  },
   update: {
     available: "Ráfaga {{version}} está disponible.", install: "Instalar y reiniciar", installing: "Instalando…", later: "Más tarde",
     auto: "Buscar actualizaciones automáticamente", checkNow: "Buscar ahora", checking: "Buscando…", upToDate: "Ráfaga está al día.",

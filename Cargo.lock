@@ -2817,6 +2817,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-safari-services"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "55a88c40f1d2e4cfb8a2dd5e9cdcabb2db9d26fe70af7718e022fa397e52ff6f"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-security"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3358,6 +3369,7 @@ dependencies = [
  "jiff",
  "keepawake",
  "objc2-foundation",
+ "objc2-safari-services",
  "objc2-service-management",
  "plist",
  "rafaga-core",

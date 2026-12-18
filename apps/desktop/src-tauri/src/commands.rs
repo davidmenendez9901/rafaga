@@ -239,6 +239,30 @@ pub fn set_login_item(enabled: bool) -> CmdResult<crate::login_item::LoginItem> 
 }
 
 #[tauri::command]
+pub fn safari_info(state: State<'_, AppState>) -> crate::safari::SafariInfo {
+    crate::safari::SafariInfo {
+        available: crate::safari::embedded(),
+        onboarded: Settings::load(state.manager.engine().db()).safari_onboarded,
+    }
+}
+
+/// Opens Ráfaga's page in Safari › Settings › Extensions and remembers that
+/// the user saw the onboarding.
+#[tauri::command]
+pub fn open_safari_settings(state: State<'_, AppState>) -> CmdResult<()> {
+    crate::safari::open_settings();
+    set_safari_onboarded(state)
+}
+
+#[tauri::command]
+pub fn set_safari_onboarded(state: State<'_, AppState>) -> CmdResult<()> {
+    let db = state.manager.engine().db();
+    let mut s = Settings::load(db);
+    s.safari_onboarded = true;
+    s.save(db).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn open_login_items_settings() {
     crate::login_item::open_settings();
 }

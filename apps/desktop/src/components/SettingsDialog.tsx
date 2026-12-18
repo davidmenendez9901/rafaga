@@ -35,13 +35,15 @@ function UpdateFields(props: { auto: boolean; onAuto: (v: boolean) => void }) {
   );
 }
 
-export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
+export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void>; onSafari: () => void }) {
   const { t } = useTranslation();
   const [s, setS] = useState(props.settings);
   const [error, setError] = useState<string | null>(null);
   const [login, setLogin] = useState<LoginItem | null>(null);
+  const [safari, setSafari] = useState(false);
   useEffect(() => {
     void api.getLoginItem().then(setLogin);
+    void api.safariInfo().then((i) => setSafari(i.available));
   }, []);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   const catDir = (c: Category) => s.categoryDirs[c] || `${s.downloadDir.replace(/\/+$/, "")}/${CATEGORY_FOLDER[c]}`;
@@ -133,6 +135,14 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
               </button>
             )}
           </label>
+        )}
+        {safari && (
+          <div className="check">
+            {t("safari.settingsLabel")}
+            <button type="button" className="btn small" onClick={props.onSafari}>
+              {t("safari.setUp")}
+            </button>
+          </div>
         )}
         <label>
           {t("settings.speedLimit")}

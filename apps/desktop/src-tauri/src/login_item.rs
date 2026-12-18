@@ -18,7 +18,7 @@ mod imp {
     // The objc2 bindings mark every ServiceManagement call `unsafe` because
     // they are generated; these four calls take no pointers and have no
     // preconditions beyond running on macOS 13+ (our minimum), so they are
-    // sound. This is the only `unsafe` in the workspace.
+    // sound. The other `unsafe` is in safari.rs (same kind of call).
     #![allow(unsafe_code)]
 
     use objc2_service_management::{SMAppService, SMAppServiceStatus};

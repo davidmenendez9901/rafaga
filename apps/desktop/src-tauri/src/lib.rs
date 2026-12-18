@@ -9,6 +9,7 @@ mod native_host;
 mod notify;
 mod platform;
 mod power;
+mod safari;
 mod scheduler;
 mod settings;
 mod tray;
@@ -140,6 +141,9 @@ pub fn run() {
             commands::parse_links,
             commands::set_login_item,
             commands::open_login_items_settings,
+            commands::safari_info,
+            commands::open_safari_settings,
+            commands::set_safari_onboarded,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");

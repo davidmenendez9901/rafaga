@@ -13,8 +13,9 @@ import { RefreshDialog } from "./components/RefreshDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { NotificationCenter } from "./components/NotificationCenter";
 import { PowerCountdown } from "./components/PowerCountdown";
+import { SafariOnboarding } from "./components/SafariOnboarding";
 
-type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "refresh"; download: DownloadView } | null;
+type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "safari" } | { kind: "refresh"; download: DownloadView } | null;
 
 export function matches(d: DownloadView, f: Filter): boolean {
   switch (f) {
@@ -48,6 +49,10 @@ export default function App() {
 
   useEffect(() => {
     void api.getSettings().then(setSettings);
+    // First launch of a build that ships the Safari extension: explain once.
+    void api.safariInfo().then((s) => {
+      if (s.available && !s.onboarded) setDialog((d) => d ?? { kind: "safari" });
+    });
   }, []);
 
   // Links from the system (Dock drop, .webloc) and from drops on the window.
@@ -318,9 +323,11 @@ export default function App() {
           }}
         />
       )}
+      {dialog?.kind === "safari" && <SafariOnboarding onClose={() => setDialog(null)} />}
       {dialog?.kind === "settings" && settings && (
         <SettingsDialog
           settings={settings}
+          onSafari={() => setDialog({ kind: "safari" })}
           onCancel={() => setDialog(null)}
           onSave={async (s) => {
             setSettings(await api.setSettings(s));

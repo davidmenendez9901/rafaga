@@ -37,6 +37,8 @@ pub struct Settings {
     pub sort_by_type: bool,
     /// Custom folder per type; missing ones use `<download dir>/<Type>`.
     pub category_dirs: BTreeMap<Category, PathBuf>,
+    /// The Safari onboarding sheet was shown (it opens once by itself).
+    pub safari_onboarded: bool,
 }
 
 /// Which §6b events show a native notification, and when.
@@ -150,6 +152,7 @@ impl Default for Settings {
             sort_by_type: true,
             on_queue_finish: crate::power::PowerAction::Nothing,
             category_dirs: BTreeMap::new(),
+            safari_onboarded: false,
         }
     }
 }

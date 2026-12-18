@@ -43,6 +43,7 @@ tauri-plugin-updater = "2.14"
 plist = "1.10"
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSString"] }
+objc2-safari-services = { version = "0.3", default-features = false, features = ["std", "block2", "SFSafariApplication"] }
 md-5 = "0.11"
 anyhow = "1"
 thiserror = "2"

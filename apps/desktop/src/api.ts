@@ -119,6 +119,13 @@ export interface Settings {
   sortByType: boolean;
   onQueueFinish: PowerAction;
   categoryDirs: Partial<Record<Category, string>>;
+  safariOnboarded: boolean;
+}
+
+export interface SafariInfo {
+  /** The Safari extension ships inside this copy of the app. */
+  available: boolean;
+  onboarded: boolean;
 }
 
 export interface LoginItem {
@@ -160,6 +167,9 @@ export const api = {
   getLoginItem: () => invoke<LoginItem>("get_login_item"),
   setLoginItem: (enabled: boolean) => invoke<LoginItem>("set_login_item", { enabled }),
   openLoginItemsSettings: () => invoke<void>("open_login_items_settings"),
+  safariInfo: () => invoke<SafariInfo>("safari_info"),
+  openSafariSettings: () => invoke<void>("open_safari_settings"),
+  setSafariOnboarded: () => invoke<void>("set_safari_onboarded"),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
 };
