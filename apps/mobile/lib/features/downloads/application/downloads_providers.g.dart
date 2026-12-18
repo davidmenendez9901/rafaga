@@ -1,0 +1,104 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'downloads_providers.dart';
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+/// The engine behind the UI. Kept alive: downloads go on while no screen
+/// watches them.
+
+@ProviderFor(downloadsRepository)
+final downloadsRepositoryProvider = DownloadsRepositoryProvider._();
+
+/// The engine behind the UI. Kept alive: downloads go on while no screen
+/// watches them.
+
+final class DownloadsRepositoryProvider
+    extends
+        $FunctionalProvider<
+          DownloadsRepository,
+          DownloadsRepository,
+          DownloadsRepository
+        >
+    with $Provider<DownloadsRepository> {
+  /// The engine behind the UI. Kept alive: downloads go on while no screen
+  /// watches them.
+  DownloadsRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'downloadsRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$downloadsRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<DownloadsRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  DownloadsRepository create(Ref ref) {
+    return downloadsRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DownloadsRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DownloadsRepository>(value),
+    );
+  }
+}
+
+String _$downloadsRepositoryHash() =>
+    r'7a14f50c213074f4f183d1fe3875f46099386fdc';
+
+@ProviderFor(downloads)
+final downloadsProvider = DownloadsProvider._();
+
+final class DownloadsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Download>>,
+          List<Download>,
+          Stream<List<Download>>
+        >
+    with $FutureModifier<List<Download>>, $StreamProvider<List<Download>> {
+  DownloadsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'downloadsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$downloadsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<Download>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<Download>> create(Ref ref) {
+    return downloads(ref);
+  }
+}
+
+String _$downloadsHash() => r'a10d6977a5aaf149e6fae65b1d1b66a187033d08';

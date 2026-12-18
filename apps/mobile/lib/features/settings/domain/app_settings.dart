@@ -1,0 +1,20 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'app_settings.freezed.dart';
+
+@freezed
+abstract class AppSettings with _$AppSettings {
+  const factory AppSettings({
+    @Default(ThemeMode.system) ThemeMode themeMode,
+
+    /// null = the phone's language.
+    Locale? locale,
+
+    /// Connections per download (same range as the desktop: 1–16).
+    @Default(8) int connections,
+
+    /// Downloads running at the same time.
+    @Default(3) int maxConcurrent,
+  }) = _AppSettings;
+}

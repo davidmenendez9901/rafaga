@@ -1,0 +1,97 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Ráfaga';
+
+  @override
+  String get downloadsTitle => 'Downloads';
+
+  @override
+  String get emptyList => 'No downloads yet. Tap + to add a link.';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get addTitle => 'Add a download';
+
+  @override
+  String get linkLabel => 'Link';
+
+  @override
+  String get linkHint => 'https://…';
+
+  @override
+  String get invalidLink => 'Paste a single http or https link.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get resume => 'Resume';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get removeAndDelete => 'Remove and delete file';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get statusQueued => 'Queued';
+
+  @override
+  String get statusDownloading => 'Downloading';
+
+  @override
+  String get statusPaused => 'Paused';
+
+  @override
+  String get statusCompleted => 'Completed';
+
+  @override
+  String get statusFailed => 'Failed';
+
+  @override
+  String perSecond(String speed) {
+    return '$speed/s';
+  }
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get languageSystem => 'Phone language';
+
+  @override
+  String get connections => 'Connections per download';
+
+  @override
+  String get maxConcurrent => 'Downloads at the same time';
+}

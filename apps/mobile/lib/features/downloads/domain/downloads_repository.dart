@@ -1,0 +1,29 @@
+import 'download.dart';
+
+/// What the UI needs from the engine. The real implementation talks to the
+/// Rust core through flutter_rust_bridge; tests use an in-memory one.
+abstract interface class DownloadsRepository {
+  /// The whole list, newest first, each time anything changes.
+  Stream<List<Download>> watch();
+
+  /// Adds an http(s) link and starts it. Throws [ArgumentError] for
+  /// anything else.
+  Future<void> add(String url);
+
+  Future<void> pause(int id);
+
+  Future<void> resume(int id);
+
+  /// Removes it from the list; with [deleteFile], also the file on disk.
+  Future<void> remove(int id, {bool deleteFile = false});
+}
+
+/// The link the add sheet accepts: one http(s) URL, trimmed.
+String? normalizeLink(String text) {
+  final t = text.trim();
+  if (t.isEmpty || t.contains(RegExp(r'\s'))) return null;
+  final uri = Uri.tryParse(t);
+  if (uri == null || !uri.hasAuthority) return null;
+  if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  return t;
+}

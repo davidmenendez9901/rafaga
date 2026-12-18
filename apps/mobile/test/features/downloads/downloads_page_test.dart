@@ -1,0 +1,98 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rafaga/app/app.dart';
+import 'package:rafaga/features/downloads/application/downloads_providers.dart';
+import 'package:rafaga/features/downloads/data/memory_downloads_repository.dart';
+import 'package:rafaga/features/downloads/domain/download.dart';
+import 'package:rafaga/features/downloads/domain/downloads_repository.dart';
+import 'package:rafaga/features/downloads/presentation/format.dart';
+
+Widget app(MemoryDownloadsRepository repo) => ProviderScope(
+  overrides: [downloadsRepositoryProvider.overrideWithValue(repo)],
+  child: const RafagaApp(),
+);
+
+/// Lets taps and streams land. Not `pumpAndSettle`: a download with an
+/// unknown size shows an endless progress animation.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  test('only single http(s) links are accepted', () {
+    expect(
+      normalizeLink(' https://example.com/a.zip '),
+      'https://example.com/a.zip',
+    );
+    expect(normalizeLink('http://x.org/f'), 'http://x.org/f');
+    expect(normalizeLink('ftp://x.org/f'), isNull);
+    expect(normalizeLink('https://a.com/1 https://a.com/2'), isNull);
+    expect(normalizeLink('not a link'), isNull);
+    expect(normalizeLink(''), isNull);
+  });
+
+  test('sizes use binary units', () {
+    expect(formatBytes(0), '0 B');
+    expect(formatBytes(1536), '1.5 KiB');
+    expect(formatBytes(150 * 1024 * 1024), '150 MiB');
+  });
+
+  test('progress is unknown without a size', () {
+    const d = Download(id: 1, url: 'https://a/b', fileName: 'b', downloaded: 5);
+    expect(d.progress, isNull);
+    expect(d.copyWith(totalSize: 10).progress, 0.5);
+  });
+
+  testWidgets('add, pause, resume and remove a download', (tester) async {
+    final repo = MemoryDownloadsRepository();
+    await tester.pumpWidget(app(repo));
+    await settle(tester);
+    expect(find.textContaining('No downloads yet'), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('link')), 'not a link');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(find.text('Paste a single http or https link.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('link')),
+      'https://example.com/files/big.iso',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(find.text('big.iso'), findsOneWidget);
+    expect(find.textContaining('Downloading'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Pause'));
+    await settle(tester);
+    expect(find.textContaining('Paused'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Resume'));
+    await settle(tester);
+    expect(find.textContaining('Downloading'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await settle(tester);
+    await tester.tap(find.text('Remove'));
+    await settle(tester);
+    expect(find.text('big.iso'), findsNothing);
+  });
+
+  testWidgets('settings change the language', (tester) async {
+    await tester.pumpWidget(app(MemoryDownloadsRepository()));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+    await tester.tap(find.text('Phone language'));
+    await settle(tester);
+    await tester.tap(find.text('Español').last);
+    await settle(tester);
+    expect(find.text('Ajustes'), findsOneWidget);
+    expect(find.text('Conexiones por descarga'), findsOneWidget);
+  });
+}

@@ -15,4 +15,8 @@ echo "==> gitleaks";      gitleaks git --redact --no-banner --config .gitleaks.t
 if command -v actionlint >/dev/null 2>&1; then echo "==> actionlint"; actionlint; fi
 echo "==> site";          node scripts/build-privacy.mjs --check
 echo "==> pnpm";          pnpm install --frozen-lockfile >/dev/null && pnpm -r run build >/dev/null && pnpm -r run test >/dev/null
+if command -v flutter >/dev/null 2>&1; then
+  echo "==> flutter (apps/mobile)"
+  (cd apps/mobile && flutter pub get >/dev/null && flutter analyze --fatal-infos && flutter test >/dev/null)
+fi
 echo "All checks passed."

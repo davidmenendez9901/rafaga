@@ -1,0 +1,98 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get appTitle => 'Ráfaga';
+
+  @override
+  String get downloadsTitle => 'Descargas';
+
+  @override
+  String get emptyList =>
+      'Aún no hay descargas. Pulsa + para añadir un enlace.';
+
+  @override
+  String get add => 'Añadir';
+
+  @override
+  String get addTitle => 'Añadir una descarga';
+
+  @override
+  String get linkLabel => 'Enlace';
+
+  @override
+  String get linkHint => 'https://…';
+
+  @override
+  String get invalidLink => 'Pega un único enlace http o https.';
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get pause => 'Pausar';
+
+  @override
+  String get resume => 'Reanudar';
+
+  @override
+  String get remove => 'Quitar';
+
+  @override
+  String get removeAndDelete => 'Quitar y borrar el archivo';
+
+  @override
+  String get settings => 'Ajustes';
+
+  @override
+  String get statusQueued => 'En cola';
+
+  @override
+  String get statusDownloading => 'Descargando';
+
+  @override
+  String get statusPaused => 'En pausa';
+
+  @override
+  String get statusCompleted => 'Completada';
+
+  @override
+  String get statusFailed => 'Falló';
+
+  @override
+  String perSecond(String speed) {
+    return '$speed/s';
+  }
+
+  @override
+  String get theme => 'Tema';
+
+  @override
+  String get themeSystem => 'Sistema';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get language => 'Idioma';
+
+  @override
+  String get languageSystem => 'Idioma del teléfono';
+
+  @override
+  String get connections => 'Conexiones por descarga';
+
+  @override
+  String get maxConcurrent => 'Descargas a la vez';
+}
