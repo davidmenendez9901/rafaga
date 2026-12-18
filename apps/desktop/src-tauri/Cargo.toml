@@ -17,6 +17,7 @@ tauri-build.workspace = true
 
 [dependencies]
 rafaga-core.workspace = true
+rafaga-ipc.workspace = true
 tauri.workspace = true
 tauri-plugin-notification.workspace = true
 tauri-plugin-dialog.workspace = true
@@ -27,7 +28,7 @@ plist.workspace = true
 keepawake.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros", "net", "io-util"] }
 tracing.workspace = true
 dirs.workspace = true
 sys-locale.workspace = true
@@ -37,6 +38,9 @@ jiff.workspace = true
 xattr.workspace = true
 objc2-service-management.workspace = true
 objc2-foundation.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

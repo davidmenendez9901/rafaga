@@ -1,6 +1,7 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
 mod commands;
+mod ipc;
 mod links;
 mod login_item;
 mod notify;
@@ -71,6 +72,7 @@ pub fn run() {
                     .on_action(move |p| notify::on_action(&handle, p))?;
             }
             tray::set_errors(app.handle(), failed_count(&manager));
+            start_ipc(app.handle().clone(), manager);
             Ok(())
         })
         // Closing the window keeps downloads running in the menu bar.
@@ -109,6 +111,10 @@ pub fn run() {
             // Save progress of running downloads before the process ends.
             let manager = handle.state::<AppState>().manager.clone();
             tauri::async_runtime::block_on(manager.shutdown());
+            #[cfg(unix)]
+            if let Some(p) = rafaga_ipc::default_socket_path() {
+                let _ = std::fs::remove_file(p);
+            }
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => tray::show_main(handle),
@@ -130,6 +136,79 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+/// Listens for links from `rafaga-host` (and later the Safari appex).
+fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
+    #[cfg(unix)]
+    {
+        use rafaga_ipc::{Command, Response};
+        let Some(path) = rafaga_ipc::default_socket_path() else {
+            tracing::warn!("no data directory: IPC endpoint disabled");
+            return;
+        };
+        tauri::async_runtime::spawn(async move {
+            let listener = match ipc::bind(&path) {
+                Ok(l) => l,
+                Err(e) => {
+                    tracing::warn!(error = %e, path = %path.display(), "IPC endpoint disabled");
+                    return;
+                }
+            };
+            tracing::info!(path = %path.display(), "IPC endpoint listening");
+            ipc::serve(listener, move |cmd| {
+                let app = app.clone();
+                let manager = manager.clone();
+                async move {
+                    match cmd {
+                        Command::Ping => Response {
+                            version: Some(rafaga_core::VERSION.to_owned()),
+                            ..Response::ok()
+                        },
+                        Command::Show => {
+                            tray::show_main(&app);
+                            Response::ok()
+                        }
+                        Command::Add {
+                            url,
+                            file_name,
+                            referer,
+                            user_agent,
+                            cookies,
+                        } => {
+                            let url = match ipc::validate_add(&url) {
+                                Ok(u) => u,
+                                Err(e) => return Response::error(e),
+                            };
+                            let opts = rafaga_core::AddOptions {
+                                dir: Settings::load(manager.engine().db()).download_dir,
+                                file_name: file_name.and_then(|n| crate::links::clean_name(&n)),
+                                request: rafaga_core::db::RequestOptions {
+                                    referer,
+                                    user_agent,
+                                    cookies,
+                                },
+                                ..Default::default()
+                            };
+                            match manager.add(&url, &opts, true).await {
+                                Ok(id) => Response {
+                                    id: Some(id),
+                                    ..Response::ok()
+                                },
+                                Err(e) => Response::error(e.to_string()),
+                            }
+                        }
+                    }
+                }
+            })
+            .await;
+        });
+    }
+    #[cfg(not(unix))]
+    {
+        // Windows named pipe: Sprint 17.
+        let _ = (app, manager);
+    }
 }
 
 fn failed_count(manager: &Manager) -> usize {

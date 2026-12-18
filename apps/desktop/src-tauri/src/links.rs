@@ -47,6 +47,13 @@ pub fn from_webloc(path: &Path) -> Option<String> {
     extract_url(&w.url)
 }
 
+/// A file name suggested by a browser: trimmed, no path parts; the engine
+/// sanitizes the rest.
+pub fn clean_name(name: &str) -> Option<String> {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("").trim();
+    (!base.is_empty() && base != "." && base != "..").then(|| base.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,6 +74,14 @@ mod tests {
             extract_url(&format!("https://a.com/{}", "x".repeat(MAX_LEN))),
             None
         );
+    }
+
+    #[test]
+    fn names_lose_paths() {
+        assert_eq!(clean_name("../../etc/passwd").as_deref(), Some("passwd"));
+        assert_eq!(clean_name("a\\b.zip").as_deref(), Some("b.zip"));
+        assert_eq!(clean_name(" .. "), None);
+        assert_eq!(clean_name(""), None);
     }
 
     #[test]

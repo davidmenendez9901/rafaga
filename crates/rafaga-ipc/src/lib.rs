@@ -1,0 +1,188 @@
+//! Local IPC between Ráfaga's helpers and the running desktop app.
+//!
+//! Transport: a Unix domain socket (mode 0600) carrying one JSON object per
+//! line in each direction: a [`Request`], then a [`Response`]. Windows uses
+//! a named pipe from Sprint 17.
+//!
+//! Location: inside the app's data folder for now. The Safari appex is
+//! sandboxed and can only reach a shared App Group container; the path moves
+//! there once the Apple Team ID is known (plan.md §2, Sprint 11 spike).
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// Bumped on incompatible changes; the server rejects other versions.
+pub const PROTOCOL_VERSION: u32 = 1;
+
+/// Largest accepted request line (cookies can be long, but not this long).
+pub const MAX_LINE: usize = 256 * 1024;
+
+/// Bundle identifier of the desktop app; names its data folder.
+pub const APP_ID: &str = "app.rafaga.desktop";
+
+pub const SOCKET_NAME: &str = "rafaga.sock";
+
+/// Where the desktop app listens. `RAFAGA_IPC_SOCKET` overrides it (tests).
+pub fn default_socket_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("RAFAGA_IPC_SOCKET") {
+        return Some(PathBuf::from(p));
+    }
+    Some(dirs::data_dir()?.join(APP_ID).join(SOCKET_NAME))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub v: u32,
+    #[serde(flatten)]
+    pub cmd: Command,
+}
+
+impl Request {
+    pub fn new(cmd: Command) -> Self {
+        Self {
+            v: PROTOCOL_VERSION,
+            cmd,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "cmd", rename_all = "camelCase")]
+pub enum Command {
+    /// Is the app running? Answers with its version.
+    Ping,
+    /// Bring the window to the front.
+    Show,
+    /// Download a link captured by a browser.
+    #[serde(rename_all = "camelCase")]
+    Add {
+        url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        referer: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        user_agent: Option<String>,
+        /// `Cookie` header value; the engine erases it when the download ends.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cookies: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Response {
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+impl Response {
+    pub fn ok() -> Self {
+        Self {
+            ok: true,
+            id: None,
+            version: None,
+            error: None,
+        }
+    }
+
+    pub fn error(msg: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            error: Some(msg.into()),
+            ..Self::ok()
+        }
+    }
+}
+
+/// Parses one request line, checking size and protocol version.
+pub fn parse_request(line: &str) -> Result<Request, String> {
+    if line.len() > MAX_LINE {
+        return Err("request too large".into());
+    }
+    let req: Request = serde_json::from_str(line).map_err(|e| format!("bad request: {e}"))?;
+    if req.v != PROTOCOL_VERSION {
+        return Err(format!(
+            "unsupported protocol version {} (app speaks {PROTOCOL_VERSION})",
+            req.v
+        ));
+    }
+    Ok(req)
+}
+
+#[cfg(unix)]
+pub mod client {
+    //! Blocking client used by `rafaga-host` and tests.
+
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    use std::path::Path;
+    use std::time::Duration;
+
+    use super::{Command, Request, Response};
+
+    pub fn send(socket: &Path, cmd: Command, timeout: Duration) -> std::io::Result<Response> {
+        let mut stream = UnixStream::connect(socket)?;
+        stream.set_read_timeout(Some(timeout))?;
+        stream.set_write_timeout(Some(timeout))?;
+        let mut line = serde_json::to_string(&Request::new(cmd))?;
+        line.push('\n');
+        stream.write_all(line.as_bytes())?;
+        let mut reply = String::new();
+        BufReader::new(stream).read_line(&mut reply)?;
+        serde_json::from_str(&reply).map_err(std::io::Error::other)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_format() {
+        let r = Request::new(Command::Add {
+            url: "https://a.com/x".into(),
+            file_name: None,
+            referer: Some("https://a.com/".into()),
+            user_agent: None,
+            cookies: None,
+        });
+        let s = serde_json::to_string(&r).unwrap();
+        assert_eq!(
+            s,
+            r#"{"v":1,"cmd":"add","url":"https://a.com/x","referer":"https://a.com/"}"#
+        );
+        assert_eq!(parse_request(&s).unwrap(), r);
+        assert_eq!(
+            parse_request(r#"{"v":1,"cmd":"ping"}"#).unwrap().cmd,
+            Command::Ping
+        );
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert!(
+            parse_request(r#"{"v":2,"cmd":"ping"}"#)
+                .unwrap_err()
+                .contains("version")
+        );
+        assert!(parse_request(r#"{"v":1,"cmd":"rm"}"#).is_err());
+        assert!(parse_request("not json").is_err());
+        let huge = format!(r#"{{"v":1,"cmd":"ping","x":"{}"}}"#, "a".repeat(MAX_LINE));
+        assert!(parse_request(&huge).unwrap_err().contains("too large"));
+    }
+
+    #[test]
+    fn env_override() {
+        // Only checks the default shape; the override is used by tests.
+        let p = default_socket_path().unwrap();
+        assert!(p.ends_with(SOCKET_NAME));
+    }
+}
