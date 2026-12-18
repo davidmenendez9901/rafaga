@@ -1,0 +1,169 @@
+//! Sprint 8: queue control (max concurrent, priorities, reorder).
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rafaga_core::db::{Db, Status};
+use rafaga_core::retry::RetryPolicy;
+use rafaga_core::storage::FsBackend;
+use rafaga_core::{AddOptions, Engine, EngineConfig, Event, Manager, Priority};
+use rafaga_testkit::{Content, ServerConfig, TestServer};
+
+fn manager() -> Arc<Manager> {
+    let engine = Engine::with_config(
+        Arc::new(Db::open_in_memory().unwrap()),
+        Arc::new(FsBackend),
+        EngineConfig {
+            connections: 1,
+            retry: RetryPolicy {
+                max_retries: Some(3),
+                base_delay: Duration::from_millis(50),
+                max_delay: Duration::from_millis(200),
+            },
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    Manager::new(engine).unwrap()
+}
+
+fn opts(dir: &Path, name: &str) -> AddOptions {
+    AddOptions {
+        dir: dir.to_path_buf(),
+        file_name: Some(name.into()),
+        ..Default::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn runs_two_at_a_time_in_priority_and_user_order() {
+    // ~0.4 s per download, so the queue order is observable.
+    let server = TestServer::start(
+        Content::Generated {
+            len: 160 * 1024,
+            seed: 8,
+        },
+        ServerConfig {
+            rate: Some(400 * 1024),
+            ..Default::default()
+        },
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager();
+    m.set_max_concurrent(2);
+    let mut rx = m.subscribe();
+
+    let mut ids = Vec::new();
+    for i in 0..6 {
+        let id = m
+            .add(
+                &server.url("f.bin"),
+                &opts(tmp.path(), &format!("f{i}.bin")),
+                false,
+            )
+            .await
+            .unwrap();
+        assert_eq!(m.get(id).unwrap().status, Status::Paused);
+        ids.push(id);
+    }
+    m.set_priority(ids[5], Priority::High).unwrap();
+    m.set_priority(ids[4], Priority::Low).unwrap();
+
+    m.resume_all().unwrap();
+    assert_eq!(m.active(), 2);
+    // Reordering while the first two run decides who goes next.
+    m.reorder(&[ids[3], ids[2]]).unwrap();
+
+    let mut started = Vec::new();
+    let mut active = 0usize;
+    let mut done = 0;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while done < 6 {
+            match rx.recv().await {
+                Ok(Event::StatusChanged { id, status }) => match status {
+                    Status::Downloading => {
+                        started.push(id);
+                        active += 1;
+                        assert!(active <= 2, "more than 2 running: {started:?}");
+                    }
+                    Status::Completed => {
+                        active -= 1;
+                        done += 1;
+                    }
+                    Status::Failed => panic!("download {id} failed"),
+                    _ => {}
+                },
+                Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(e) => panic!("{e}"),
+            }
+        }
+    })
+    .await
+    .expect("queue did not finish");
+
+    // The first two were started before we subscribed to their events.
+    let expected_rest = [ids[3], ids[2], ids[1], ids[4]];
+    assert_eq!(started[started.len() - 4..], expected_rest, "{started:?}");
+    for i in 0..6 {
+        assert_eq!(
+            std::fs::metadata(tmp.path().join(format!("f{i}.bin")))
+                .unwrap()
+                .len(),
+            160 * 1024
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pause_all_empties_the_queue_and_limit_changes_apply() {
+    let server = TestServer::start(
+        Content::Generated {
+            len: 512 * 1024,
+            seed: 9,
+        },
+        ServerConfig {
+            rate: Some(128 * 1024),
+            ..Default::default()
+        },
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager();
+    m.set_max_concurrent(1);
+    let mut ids = Vec::new();
+    for i in 0..3 {
+        ids.push(
+            m.add(
+                &server.url("g.bin"),
+                &opts(tmp.path(), &format!("g{i}.bin")),
+                true,
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    assert_eq!(m.active(), 1);
+    assert_eq!(m.get(ids[1]).unwrap().status, Status::Queued);
+
+    m.set_max_concurrent(3);
+    assert_eq!(m.active(), 3);
+
+    m.pause_all().await.unwrap();
+    assert_eq!(m.active(), 0);
+    for id in &ids {
+        assert_eq!(m.get(*id).unwrap().status, Status::Paused);
+    }
+    // Pausing one running download must not start a paused one.
+    m.set_max_concurrent(1);
+    m.start(ids[0]).unwrap();
+    m.start(ids[1]).unwrap();
+    assert_eq!(m.active(), 1);
+    m.pause(ids[0]).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // The freed slot goes to the queued one, not to the paused ones.
+    assert!(m.is_running(ids[1]));
+    assert_eq!(m.get(ids[2]).unwrap().status, Status::Paused);
+    m.shutdown().await;
+}

@@ -10,11 +10,13 @@ pub mod logging;
 pub mod manager;
 mod multi;
 pub mod probe;
+pub mod queue;
 pub mod retry;
 mod single;
 pub mod storage;
 mod verify;
 
+pub use db::Priority;
 pub use engine::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
 pub use error::{Error, Result};
 pub use events::{Event, FailureKind};

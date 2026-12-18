@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink, FolderOpen, Link, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
-import type { DownloadView } from "../api";
+import type { DownloadView, Priority } from "../api";
 import type { Live } from "../store";
 import { SegmentMap } from "./SegmentMap";
 
@@ -14,6 +14,7 @@ export function Inspector(props: {
   onShow: (id: number) => void;
   onRestart: (id: number) => void;
   onNewLink: (d: DownloadView) => void;
+  onPriority: (id: number, p: Priority) => void;
 }) {
   const { t } = useTranslation();
   const d = props.download;
@@ -24,7 +25,7 @@ export function Inspector(props: {
       </aside>
     );
   }
-  const running = d.status === "downloading";
+  const running = d.status === "downloading" || d.status === "queued";
   return (
     <aside className="inspector">
       <h2 title={d.fileName}>{d.fileName}</h2>
@@ -63,6 +64,24 @@ export function Inspector(props: {
           <>
             <dt>{t("inspector.connections")}</dt>
             <dd>{props.live?.connections ?? "—"}</dd>
+          </>
+        )}
+        {d.status !== "completed" && (
+          <>
+            <dt>
+              <label htmlFor="priority">{t("inspector.priority")}</label>
+            </dt>
+            <dd>
+              <select
+                id="priority"
+                value={d.priority}
+                onChange={(e) => props.onPriority(d.id, e.target.value as Priority)}
+              >
+                <option value="high">{t("priority.high")}</option>
+                <option value="normal">{t("priority.normal")}</option>
+                <option value="low">{t("priority.low")}</option>
+              </select>
+            </dd>
           </>
         )}
         <dt>{t("inspector.url")}</dt>

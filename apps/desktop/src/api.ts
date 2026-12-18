@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Status = "queued" | "downloading" | "paused" | "completed" | "failed";
+export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
 export interface SegmentView {
@@ -20,6 +21,7 @@ export interface DownloadView {
   downloaded: number;
   status: Status;
   error: string | null;
+  priority: Priority;
   segments: SegmentView[];
 }
 
@@ -51,6 +53,7 @@ export interface NotifyPrefs {
 export interface Settings {
   downloadDir: string;
   connections: number;
+  maxConcurrent: number;
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;
@@ -76,6 +79,8 @@ export const api = {
     invoke<number>("add", { url, start, dir: dir ?? null, fileName: fileName ?? null }),
   start: (id: number) => invoke<void>("start", { id }),
   pause: (id: number) => invoke<void>("pause", { id }),
+  setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
+  reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
   remove: (id: number, deleteFile: boolean) => invoke<void>("remove", { id, deleteFile }),
   refreshUrl: (id: number, url: string) => invoke<void>("refresh_url", { id, url }),
   pauseAll: () => invoke<void>("pause_all"),

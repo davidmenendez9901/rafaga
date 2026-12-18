@@ -154,7 +154,8 @@ impl Engine {
         let _ = self.events.send(event);
     }
 
-    fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> Result<()> {
+    /// Stores a status and emits [`Event::StatusChanged`].
+    pub fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> Result<()> {
         self.db.set_status(id, status, error)?;
         self.emit(Event::StatusChanged { id, status });
         Ok(())

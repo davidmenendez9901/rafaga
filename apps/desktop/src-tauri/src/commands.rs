@@ -108,6 +108,21 @@ pub fn show_in_folder(app: tauri::AppHandle, state: State<'_, AppState>, id: i64
     reveal_download(&app, &state.manager, id)
 }
 
+#[tauri::command]
+pub fn set_priority(
+    state: State<'_, AppState>,
+    id: i64,
+    priority: rafaga_core::Priority,
+) -> CmdResult<()> {
+    state.manager.set_priority(id, priority).map_err(err)
+}
+
+/// Drag-to-reorder: `ids` go first, in this order.
+#[tauri::command]
+pub fn reorder(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<()> {
+    state.manager.reorder(&ids).map_err(err)
+}
+
 /// Throws away the partial file and downloads the server's current file.
 #[tauri::command]
 pub async fn restart(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
@@ -128,6 +143,7 @@ pub fn set_settings(
     let s = settings.sanitized();
     s.save(state.manager.engine().db()).map_err(err)?;
     state.manager.engine().set_connections(s.connections);
+    state.manager.set_max_concurrent(s.max_concurrent);
     let lang = crate::tray::language(&s);
     crate::tray::set_language(&app, lang);
     crate::notify::register_actions(&app, lang);

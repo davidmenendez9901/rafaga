@@ -57,6 +57,11 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
           <span className="muted small">{t("settings.connectionsHint")}</span>
         </label>
         <label>
+          {t("settings.maxConcurrent")}: <strong>{s.maxConcurrent}</strong>
+          <input type="range" min={1} max={10} value={s.maxConcurrent} onChange={(e) => set("maxConcurrent", Number(e.target.value))} />
+          <span className="muted small">{t("settings.maxConcurrentHint")}</span>
+        </label>
+        <label>
           {t("settings.theme")}
           <select value={s.theme} onChange={(e) => set("theme", e.target.value as Settings["theme"])}>
             <option value="system">{t("settings.themeSystem")}</option>

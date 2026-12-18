@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -10,10 +11,14 @@ use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Download, Status};
+use crate::db::{Download, Priority, Status};
 use crate::engine::{AddOptions, Engine};
 use crate::error::{Error, Result};
 use crate::events::Event;
+use crate::queue::{self, Candidate};
+
+/// Default number of downloads that run at the same time.
+pub const DEFAULT_MAX_CONCURRENT: usize = 3;
 
 /// A download as shown by a UI.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -27,6 +32,7 @@ pub struct DownloadView {
     pub downloaded: u64,
     pub status: Status,
     pub error: Option<String>,
+    pub priority: Priority,
     /// Segment map for the inspector.
     pub segments: Vec<SegmentView>,
 }
@@ -42,21 +48,32 @@ pub struct SegmentView {
 struct Running {
     cancel: CancellationToken,
     task: JoinHandle<()>,
+    /// Distinguishes a restarted task from the one it replaced.
+    generation: u64,
 }
 
-/// Owns the engine and the running download tasks.
+/// Owns the engine, the queue and the running download tasks.
+///
+/// `start` puts a download in the queue (`Queued`); the queue starts the
+/// best waiting ones whenever a slot is free (see [`queue::pick`]). `Paused`
+/// and `Failed` downloads never start on their own.
 pub struct Manager {
     engine: Arc<Engine>,
     runtime: Handle,
     running: Mutex<HashMap<i64, Running>>,
+    max_concurrent: AtomicUsize,
+    generation: AtomicU64,
+    /// Set by `shutdown`: nothing new starts.
+    closing: AtomicBool,
 }
 
 impl Manager {
-    /// Must be called inside a Tokio runtime. Rows left `downloading` by a
-    /// crash or kill are reset to `paused`: nothing runs before `start`.
+    /// Must be called inside a Tokio runtime. Rows left `downloading` or
+    /// `queued` by the previous run are reset to `paused`: nothing runs
+    /// before the user (or a schedule) starts it.
     pub fn new(engine: Engine) -> Result<Arc<Self>> {
         for d in engine.db().list()? {
-            if d.status == Status::Downloading {
+            if matches!(d.status, Status::Downloading | Status::Queued) {
                 engine.db().set_status(d.id, Status::Paused, None)?;
             }
         }
@@ -64,7 +81,21 @@ impl Manager {
             engine: Arc::new(engine),
             runtime: Handle::current(),
             running: Mutex::new(HashMap::new()),
+            max_concurrent: AtomicUsize::new(DEFAULT_MAX_CONCURRENT),
+            generation: AtomicU64::new(0),
+            closing: AtomicBool::new(false),
         }))
+    }
+
+    /// Maximum downloads running at once; `0` means no limit. Raising it
+    /// starts waiting downloads right away; lowering it lets running ones finish.
+    pub fn set_max_concurrent(self: &Arc<Self>, n: usize) {
+        self.max_concurrent.store(n, Ordering::Relaxed);
+        self.pump();
+    }
+
+    pub fn max_concurrent(&self) -> usize {
+        self.max_concurrent.load(Ordering::Relaxed)
     }
 
     pub fn engine(&self) -> &Engine {
@@ -75,36 +106,97 @@ impl Manager {
         self.engine.subscribe()
     }
 
-    /// Registers a download and optionally starts it.
+    /// Registers a download and either queues it or leaves it paused.
     pub async fn add(self: &Arc<Self>, url: &str, opts: &AddOptions, start: bool) -> Result<i64> {
         let id = self.engine.add(url, opts).await?;
         if start {
             self.start(id)?;
+        } else {
+            self.engine.set_status(id, Status::Paused, None)?;
         }
         Ok(id)
     }
 
-    /// Starts or resumes a download in the background. No-op if running.
+    /// Queues a download; it runs as soon as a slot is free. No-op if it is
+    /// running, queued or completed.
     pub fn start(self: &Arc<Self>, id: i64) -> Result<()> {
-        let mut running = self.running.lock().unwrap();
-        if let Some(r) = running.get(&id)
-            && !r.task.is_finished()
-        {
+        if self.is_running(id) {
             return Ok(());
         }
         let d = self.engine.db().get(id)?.ok_or(Error::NotFound(id))?;
-        if d.status == Status::Completed {
-            return Ok(());
+        if !matches!(d.status, Status::Completed | Status::Queued) {
+            self.engine.set_status(id, Status::Queued, None)?;
         }
+        self.pump();
+        Ok(())
+    }
+
+    /// Starts the best waiting downloads while slots are free.
+    pub fn pump(self: &Arc<Self>) {
+        if self.closing.load(Ordering::Relaxed) {
+            return;
+        }
+        let mut running = self.running.lock().unwrap();
+        running.retain(|_, r| !r.task.is_finished());
+        let waiting: Vec<Candidate> = match self.engine.db().list() {
+            Ok(list) => list
+                .into_iter()
+                .filter(|d| d.status == Status::Queued && !running.contains_key(&d.id))
+                .map(|d| Candidate {
+                    id: d.id,
+                    priority: d.priority,
+                    position: d.position,
+                })
+                .collect(),
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot read the queue");
+                return;
+            }
+        };
+        for id in queue::pick(&waiting, running.len(), self.max_concurrent()) {
+            self.spawn(id, &mut running);
+        }
+    }
+
+    fn spawn(self: &Arc<Self>, id: i64, running: &mut HashMap<i64, Running>) {
+        let generation = self.generation.fetch_add(1, Ordering::Relaxed);
         let cancel = CancellationToken::new();
         let me = self.clone();
         let token = cancel.clone();
         let task = self.runtime.spawn(async move {
             // The engine stores the final status and emits the events.
             let _ = me.engine.run(id, token, |_| {}).await;
-            me.running.lock().unwrap().remove(&id);
+            {
+                let mut running = me.running.lock().unwrap();
+                if running.get(&id).is_some_and(|r| r.generation == generation) {
+                    running.remove(&id);
+                }
+            }
+            me.pump();
         });
-        running.insert(id, Running { cancel, task });
+        running.insert(
+            id,
+            Running {
+                cancel,
+                task,
+                generation,
+            },
+        );
+    }
+
+    pub fn set_priority(self: &Arc<Self>, id: i64, priority: Priority) -> Result<()> {
+        if !self.engine.db().set_priority(id, priority)? {
+            return Err(Error::NotFound(id));
+        }
+        self.pump();
+        Ok(())
+    }
+
+    /// Puts these downloads first, in this order (drag-to-reorder). Affects
+    /// which waiting download starts next; running ones keep going.
+    pub fn reorder(self: &Arc<Self>, ids: &[i64]) -> Result<()> {
+        self.engine.db().reorder(ids)?;
+        self.pump();
         Ok(())
     }
 
@@ -140,7 +232,14 @@ impl Manager {
         self.start(id)
     }
 
+    /// Pauses running downloads and takes waiting ones out of the queue.
     pub async fn pause_all(&self) -> Result<()> {
+        // Waiting ones first, so freed slots do not start them.
+        for d in self.engine.db().list()? {
+            if d.status == Status::Queued {
+                self.engine.pause(d.id)?;
+            }
+        }
         let ids: Vec<i64> = self.running.lock().unwrap().keys().copied().collect();
         for id in ids {
             self.pause(id).await?;
@@ -148,13 +247,14 @@ impl Manager {
         Ok(())
     }
 
-    /// Starts every paused or queued download.
+    /// Queues every paused download.
     pub fn resume_all(self: &Arc<Self>) -> Result<()> {
         for d in self.engine.db().list()? {
-            if matches!(d.status, Status::Paused | Status::Queued) {
-                self.start(d.id)?;
+            if d.status == Status::Paused {
+                self.engine.set_status(d.id, Status::Queued, None)?;
             }
         }
+        self.pump();
         Ok(())
     }
 
@@ -215,12 +315,17 @@ impl Manager {
             downloaded: segments.iter().map(|s| s.downloaded).sum(),
             status: d.status,
             error: d.error,
+            priority: d.priority,
             segments,
         })
     }
 
     /// Pauses everything (progress saved). Call before the app exits.
     pub async fn shutdown(&self) {
-        let _ = self.pause_all().await;
+        self.closing.store(true, Ordering::Relaxed);
+        let ids: Vec<i64> = self.running.lock().unwrap().keys().copied().collect();
+        for id in ids {
+            let _ = self.pause(id).await;
+        }
     }
 }

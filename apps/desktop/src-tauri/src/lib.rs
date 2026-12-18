@@ -61,6 +61,7 @@ pub fn run() {
             )?;
             // Manager::new needs a Tokio context: use Tauri's runtime.
             let manager = tauri::async_runtime::block_on(async { Manager::new(engine) })?;
+            manager.set_max_concurrent(settings.max_concurrent);
             forward_events(app.handle().clone(), manager.clone());
             app.manage(AppState {
                 manager: manager.clone(),
@@ -105,6 +106,8 @@ pub fn run() {
             commands::refresh_url,
             commands::pause_all,
             commands::resume_all,
+            commands::set_priority,
+            commands::reorder,
             commands::open_file,
             commands::restart,
             commands::show_in_folder,

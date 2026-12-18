@@ -42,7 +42,50 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE downloads ADD COLUMN referer TEXT;
      ALTER TABLE downloads ADD COLUMN user_agent TEXT;
      ALTER TABLE downloads ADD COLUMN cookies TEXT;",
+    // 4 — queue: priority (-1 low, 0 normal, 1 high) and user order
+    "ALTER TABLE downloads ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE downloads ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+     UPDATE downloads SET position = id;",
 ];
+
+/// Queue priority. Higher runs first; ties keep the user's order.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum Priority {
+    Low,
+    #[default]
+    Normal,
+    High,
+}
+
+impl Priority {
+    fn to_i64(self) -> i64 {
+        match self {
+            Priority::Low => -1,
+            Priority::Normal => 0,
+            Priority::High => 1,
+        }
+    }
+
+    fn from_i64(v: i64) -> Self {
+        match v {
+            i64::MIN..=-1 => Priority::Low,
+            0 => Priority::Normal,
+            _ => Priority::High,
+        }
+    }
+}
 
 /// Lifecycle state of a download.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -100,6 +143,9 @@ pub struct Download {
     pub checksum: Option<Checksum>,
     /// Extra request headers (from the browser extension or the user).
     pub request: RequestOptions,
+    pub priority: Priority,
+    /// Place in the user's order (smaller first).
+    pub position: i64,
 }
 
 /// Per-download request headers. Cookies may hold a login session: they stay
@@ -215,8 +261,9 @@ impl Db {
         tx.execute(
             "INSERT INTO downloads (url, file_path, total_size, accepts_ranges, etag,
                  last_modified, status, created_at, updated_at, checksum_algo, checksum_hex,
-                 referer, user_agent, cookies)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?12, ?13)",
+                 referer, user_agent, cookies, position)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?12, ?13,
+                 (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads))",
             params![
                 d.url,
                 d.file_path.to_string_lossy(),
@@ -255,7 +302,7 @@ impl Db {
     pub fn list(&self) -> rusqlite::Result<Vec<Download>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
-            "SELECT {DOWNLOAD_COLS} FROM downloads ORDER BY id"
+            "SELECT {DOWNLOAD_COLS} FROM downloads ORDER BY position, id"
         ))?;
         stmt.query_map([], row_to_download)?.collect()
     }
@@ -405,6 +452,35 @@ impl Db {
         Ok(())
     }
 
+    pub fn set_priority(&self, id: i64, priority: Priority) -> rusqlite::Result<bool> {
+        Ok(self.conn().execute(
+            "UPDATE downloads SET priority = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, priority.to_i64(), now()],
+        )? > 0)
+    }
+
+    /// Puts the given downloads first, in this order; the rest keep their
+    /// relative order after them.
+    pub fn reorder(&self, ids: &[i64]) -> rusqlite::Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let rest: Vec<i64> = {
+            let mut stmt = tx.prepare("SELECT id FROM downloads ORDER BY position, id")?;
+            stmt.query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<Vec<i64>>>()?
+                .into_iter()
+                .filter(|id| !ids.contains(id))
+                .collect()
+        };
+        {
+            let mut stmt = tx.prepare("UPDATE downloads SET position = ?2 WHERE id = ?1")?;
+            for (pos, id) in ids.iter().chain(rest.iter()).enumerate() {
+                stmt.execute(params![id, pos as i64 + 1])?;
+            }
+        }
+        tx.commit()
+    }
+
     pub fn status(&self, id: i64) -> rusqlite::Result<Option<Status>> {
         self.conn()
             .query_row("SELECT status FROM downloads WHERE id = ?1", [id], |r| {
@@ -449,7 +525,8 @@ impl Db {
 }
 
 const DOWNLOAD_COLS: &str = "id, url, file_path, total_size, accepts_ranges, etag, \
-     last_modified, status, error, checksum_algo, checksum_hex, referer, user_agent, cookies";
+     last_modified, status, error, checksum_algo, checksum_hex, referer, user_agent, cookies, \
+     priority, position";
 
 fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
     Ok(Download {
@@ -476,6 +553,8 @@ fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
             user_agent: r.get(12)?,
             cookies: r.get(13)?,
         },
+        priority: Priority::from_i64(r.get(14)?),
+        position: r.get(15)?,
     })
 }
 
@@ -508,6 +587,23 @@ fn from_i64(v: i64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queue_order_and_priority() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.insert_download(&sample("/t/a")).unwrap();
+        let b = db.insert_download(&sample("/t/b")).unwrap();
+        let c = db.insert_download(&sample("/t/c")).unwrap();
+        let order = |db: &Db| db.list().unwrap().iter().map(|d| d.id).collect::<Vec<_>>();
+        assert_eq!(order(&db), [a, b, c]);
+        db.reorder(&[c, a]).unwrap();
+        assert_eq!(order(&db), [c, a, b]);
+        assert!(db.set_priority(b, Priority::High).unwrap());
+        assert_eq!(db.get(b).unwrap().unwrap().priority, Priority::High);
+        assert_eq!(db.get(a).unwrap().unwrap().priority, Priority::Normal);
+        let d = db.insert_download(&sample("/t/d")).unwrap();
+        assert_eq!(order(&db), [c, a, b, d]);
+    }
 
     fn sample(path: &str) -> NewDownload {
         NewDownload {

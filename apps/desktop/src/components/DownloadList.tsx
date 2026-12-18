@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pause, Play } from "lucide-react";
 import type { DownloadView } from "../api";
@@ -11,8 +12,18 @@ export function DownloadList(props: {
   onSelect: (id: number) => void;
   onStart: (id: number) => void;
   onPause: (id: number) => void;
+  /** New order of the shown downloads (drag-to-reorder). */
+  onReorder: (ids: number[]) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
+  const drop = (target: number) => {
+    if (dragId == null || dragId === target) return;
+    const ids = props.downloads.map((x) => x.id).filter((x) => x !== dragId);
+    ids.splice(ids.indexOf(target), 0, dragId);
+    props.onReorder(ids);
+  };
   if (props.downloads.length === 0) {
     return (
       <main className="list empty">
@@ -27,13 +38,39 @@ export function DownloadList(props: {
         const pct = percent(d.downloaded, d.totalSize);
         const remaining = d.totalSize != null ? d.totalSize - d.downloaded : null;
         const running = d.status === "downloading";
+        const active = running || d.status === "queued";
         return (
           <div
             key={d.id}
             role="option"
             aria-selected={props.selected === d.id}
-            className={`row status-${d.status}${props.selected === d.id ? " selected" : ""}`}
+            className={`row status-${d.status}${props.selected === d.id ? " selected" : ""}${overId === d.id && dragId !== d.id ? " drop-before" : ""}`}
             onClick={() => props.onSelect(d.id)}
+            draggable
+            onDragStart={(e) => {
+              // Own type only: the window-level link drop ignores it.
+              e.dataTransfer.setData("application/x-rafaga-id", String(d.id));
+              e.dataTransfer.effectAllowed = "move";
+              setDragId(d.id);
+            }}
+            onDragOver={(e) => {
+              if (dragId == null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setOverId(d.id);
+            }}
+            onDrop={(e) => {
+              if (dragId == null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              drop(d.id);
+              setDragId(null);
+              setOverId(null);
+            }}
+            onDragEnd={() => {
+              setDragId(null);
+              setOverId(null);
+            }}
           >
             <div className="row-main">
               <div className="row-title" title={d.fileName}>
@@ -55,15 +92,15 @@ export function DownloadList(props: {
             {d.status !== "completed" && (
               <button
                 className="icon-btn"
-                aria-label={running ? t("actions.pause") : t("actions.start")}
-                title={running ? t("actions.pause") : t("actions.start")}
+                aria-label={active ? t("actions.pause") : t("actions.start")}
+                title={active ? t("actions.pause") : t("actions.start")}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (running) props.onPause(d.id);
+                  if (active) props.onPause(d.id);
                   else props.onStart(d.id);
                 }}
               >
-                {running ? <Pause size={16} /> : <Play size={16} />}
+                {active ? <Pause size={16} /> : <Play size={16} />}
               </button>
             )}
           </div>

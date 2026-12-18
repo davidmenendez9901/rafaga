@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub download_dir: PathBuf,
     pub connections: usize,
+    /// Downloads running at the same time (the rest wait in the queue).
+    pub max_concurrent: usize,
     /// "system", "light" or "dark".
     pub theme: String,
     /// "es" or "en"; empty means follow the system language.
@@ -70,11 +72,15 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
+/// Upper bound for the "downloads at once" setting.
+pub const MAX_CONCURRENT: usize = 10;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
             download_dir: default_download_dir(),
             connections: 8,
+            max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
             theme: "system".into(),
             language: String::new(),
             notifications: true,
@@ -109,6 +115,7 @@ impl Settings {
     /// Clamps values coming from the UI.
     pub fn sanitized(mut self) -> Self {
         self.connections = self.connections.clamp(1, rafaga_core::MAX_CONNECTIONS);
+        self.max_concurrent = self.max_concurrent.clamp(1, MAX_CONCURRENT);
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
         }

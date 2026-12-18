@@ -30,7 +30,7 @@ export function matches(d: DownloadView, f: Filter): boolean {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const { downloads, live, notices, unread, markRead, clearNotices } = useDownloads();
+  const { downloads, live, notices, unread, markRead, clearNotices, refresh } = useDownloads();
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<number | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -194,6 +194,7 @@ export default function App() {
           onSelect={setSelected}
           onStart={(id) => run(api.start(id))}
           onPause={(id) => run(api.pause(id))}
+          onReorder={(ids) => run(api.reorder(ids).then(refresh))}
         />
         <Inspector
           download={current}
@@ -207,6 +208,7 @@ export default function App() {
           onOpen={(id) => run(api.openFile(id))}
           onShow={(id) => run(api.showInFolder(id))}
           onRestart={(id) => run(api.restart(id))}
+          onPriority={(id, p) => run(api.setPriority(id, p).then(refresh))}
           onNewLink={(d) => setDialog({ kind: "refresh", download: d })}
         />
         {showNotices && (
