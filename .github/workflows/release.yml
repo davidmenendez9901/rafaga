@@ -1,0 +1,83 @@
+name: Release (macOS)
+
+# Builds a signed, notarized and stapled arm64 .dmg (plan.md Sprint 6).
+# Runs on version tags or by hand. Secrets (repository settings):
+#   MACOS_CERT_P12_BASE64   Developer ID Application certificate + key (.p12, base64)
+#   MACOS_CERT_PASSWORD     password of that .p12
+#   NOTARY_KEY_P8_BASE64    App Store Connect API key (.p8, base64)
+#   NOTARY_KEY_ID           its Key ID
+#   NOTARY_ISSUER           its Issuer ID
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    runs-on: macos-latest # Apple Silicon
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Import signing certificate into a temporary keychain
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # Put ours first, keep the existing ones.
+          # (no mapfile: macOS may run bash 3.2)
+          existing=()
+          while IFS= read -r k; do existing+=("$k"); done < <(security list-keychains -d user | tr -d '" ')
+          security list-keychains -d user -s "$KEYCHAIN" "${existing[@]}"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Write notarization key
+        env:
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+        run: |
+          echo "$KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          chmod 600 "$RUNNER_TEMP/notary.p8"
+
+      - name: Build, sign, notarize, staple
+        env:
+          NOTARY_KEY_PATH: ${{ runner.temp }}/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: ./scripts/release-mac.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rafaga-macos-arm64
+          path: |
+            target/release/bundle/dist/*.dmg
+            target/release/bundle/dist/*.sha256
+          if-no-files-found: error
+
+      - name: Remove secrets
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8"
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
