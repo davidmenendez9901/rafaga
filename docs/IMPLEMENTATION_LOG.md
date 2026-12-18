@@ -31,6 +31,14 @@
     - the Windows registry registration code for Chrome/Edge/Firefox hosts, compiled with `cargo check --target x86_64-pc-windows-msvc -p rafaga-host` if that crate has no C dependencies.
 
     None of Sprint 17 can be marked passed without a Windows machine and store accounts.
+  - **Sprint 17, done offline:**
+    - Firefox build `extension/dist/firefox`: background script module, gecko ID `rafaga@davidmenendez.dev`, `data_collection_permissions: none`, options in a tab.
+    - Firefox capture via `downloads.onCreated`: the download is paused, handed to Ráfaga, then erased or resumed. Firefox has no `onDeterminingFilename`.
+    - The app writes the Firefox host manifest (`allowed_extensions`) to `~/Library/Application Support/Mozilla/NativeMessagingHosts` when Firefox is installed.
+    - `rafaga-host` accepts Chromium (origin first) and Firefox (manifest path + add-on ID) callers.
+    - Tests: a Rust test checks that the ID matches the extension build. Manual check in `TEST_PLAN_MAC.md` §4a.
+    - **Not done:** `web-ext lint`. Its npm package would be a new dev dependency; run `npx web-ext lint -s extension/dist/firefox` when the AMO listing is prepared.
+  - **Next (Sprint 17, offline):** the Windows registry registration of the host for Chrome/Edge/Firefox (`HKCU\Software\Google\Chrome\NativeMessagingHosts\…`, `…\Microsoft\Edge\…`, `…\Mozilla\NativeMessagingHosts\…` → manifest path), written as plain code behind `cfg(windows)`. Can only be type-checked here if the crate builds for `x86_64-pc-windows-msvc`.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

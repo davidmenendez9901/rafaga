@@ -32,6 +32,10 @@ pub const NATIVE_HOST_NAME: &str = "app.rafaga.host";
 pub const ALLOWED_EXTENSION_ORIGINS: &[&str] =
     &["chrome-extension://ainagiklncgpdkflibpglikofiggiean/"];
 
+/// Firefox add-on IDs allowed to talk to `rafaga-host` (fixed in the
+/// extension's `browser_specific_settings.gecko.id`).
+pub const ALLOWED_FIREFOX_IDS: &[&str] = &["rafaga@davidmenendez.dev"];
+
 /// Where the desktop app listens. `RAFAGA_IPC_SOCKET` overrides it (tests).
 pub fn default_socket_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("RAFAGA_IPC_SOCKET") {
@@ -180,6 +184,15 @@ pub mod client {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn firefox_id_matches_the_extension_build() {
+        let script = include_str!("../../../extension/scripts/manifest.mjs");
+        for id in ALLOWED_FIREFOX_IDS {
+            assert!(script.contains(&format!("FIREFOX_ID = \"{id}\"")), "{id}");
+        }
+    }
+
     use super::*;
 
     #[test]

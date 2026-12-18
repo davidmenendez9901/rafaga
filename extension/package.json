@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "GPL-3.0-or-later",
-  "description": "Ráfaga browser extension (Manifest V3) for Chrome and Edge",
+  "description": "Ráfaga browser extension (Manifest V3) for Chrome, Edge, Firefox and Safari",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/manifest.mjs",

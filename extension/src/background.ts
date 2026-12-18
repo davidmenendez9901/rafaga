@@ -2,7 +2,7 @@
 // to Ráfaga. If the app is missing or refuses, the browser keeps the
 // download (nothing is cancelled before Ráfaga accepted it).
 import { add } from "./native";
-import { canCapture, loadPrefs, t } from "./prefs";
+import { canCapture, captureMode, loadPrefs, t } from "./prefs";
 import { addRequest, baseName, cookieHeader, isHttp, isMagnet, shouldCapture, type PageLink } from "./rules";
 
 /** URLs we gave back to the browser; not captured again. */
@@ -42,7 +42,7 @@ function flashBadge(text: string, color: string) {
 
 // onDeterminingFilename fires once headers are known (size, name, type).
 // Safari has no downloads API: there only the context menus work.
-if (canCapture()) chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+if (captureMode() === "filename") chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   void (async () => {
     const url = item.finalUrl || item.url;
     try {
@@ -72,6 +72,41 @@ if (canCapture()) chrome.downloads.onDeterminingFilename.addListener((item, sugg
     }
   })();
   return true; // suggest() is called asynchronously
+});
+
+// Firefox has no onDeterminingFilename: the download has already started
+// when onCreated fires, so it is paused while Ráfaga decides, then removed
+// (Ráfaga took it) or resumed (it did not).
+if (captureMode() === "created") chrome.downloads.onCreated.addListener((item) => {
+  void (async () => {
+    const url = item.finalUrl || item.url;
+    if (bypass.delete(url) || bypass.delete(item.url)) return;
+    if (item.state !== "in_progress") return;
+    let paused = false;
+    try {
+      const prefs = await loadPrefs();
+      const info = {
+        url: item.url,
+        finalUrl: item.finalUrl,
+        filename: item.filename,
+        mime: item.mime,
+        totalBytes: item.totalBytes,
+        referrer: item.referrer,
+      };
+      if (!shouldCapture(info, prefs)) return;
+      await chrome.downloads.pause(item.id);
+      paused = true;
+      if (await sendToApp(url, item.referrer, baseName(item.filename))) {
+        paused = false;
+        await chrome.downloads.cancel(item.id);
+        await chrome.downloads.erase({ id: item.id });
+      }
+    } catch (e) {
+      console.warn("capture failed; the browser keeps the download", e);
+    } finally {
+      if (paused) await chrome.downloads.resume(item.id).catch(() => {});
+    }
+  })();
 });
 
 // --- Context menus ---------------------------------------------------------

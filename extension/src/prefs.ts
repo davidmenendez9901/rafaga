@@ -18,5 +18,15 @@ export function localize(root: ParentNode = document): void {
   });
 }
 
-/** Whether this browser lets extensions take over downloads (Safari does not). */
-export const canCapture = (): boolean => typeof chrome.downloads?.onDeterminingFilename !== "undefined";
+/**
+ * How this browser lets extensions take over downloads: Chrome and Edge
+ * before the file name is chosen, Firefox once the download has started
+ * (paused while Ráfaga decides), Safari not at all.
+ */
+export function captureMode(): "filename" | "created" | "none" {
+  if (typeof chrome.downloads?.onDeterminingFilename !== "undefined") return "filename";
+  if (typeof chrome.downloads?.onCreated !== "undefined") return "created";
+  return "none";
+}
+
+export const canCapture = (): boolean => captureMode() !== "none";

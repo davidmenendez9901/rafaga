@@ -58,6 +58,13 @@ server that supports ranges, plus one small file (≤ 5 MB).
 - [ ] Options: minimum size, file types, allowed and blocked sites are respected.
 - [ ] Quit Ráfaga, download again: Chrome keeps the download; popup says Ráfaga is not running.
 
+## 4a. Firefox extension (Sprint 17, optional on Mac)
+
+- [ ] Open Ráfaga once (it registers the host for Firefox when `~/Library/Application Support/Firefox` exists). Build with `pnpm --dir extension build`, then in Firefox open `about:debugging` → This Firefox → Load Temporary Add-on → `extension/dist/firefox/manifest.json`.
+- [ ] The toolbar popup says it is connected to Ráfaga.
+- [ ] Download a file bigger than the minimum size: Firefox's download disappears (it was paused, then removed) and Ráfaga gets it. Quit Ráfaga and download again: Firefox keeps and finishes it.
+- [ ] Right-click a link → Download with Ráfaga.
+
 ## 4b. Safari extension (Sprint 11, Safari 18.4+)
 
 - [ ] On first launch a sheet "Use Ráfaga in Safari" appears; "Open Safari

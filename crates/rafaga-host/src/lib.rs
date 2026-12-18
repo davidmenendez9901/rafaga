@@ -141,6 +141,18 @@ pub fn origin_allowed(origin: &str) -> bool {
     rafaga_ipc::ALLOWED_EXTENSION_ORIGINS.contains(&origin)
 }
 
+/// Whether the browser started us for an allowed extension. `args` are the
+/// arguments after the program name: Chromium passes the caller's origin
+/// first (Windows adds `--parent-window=…`); Firefox passes the path of
+/// the host manifest, then the add-on ID.
+pub fn caller_allowed(args: &[String]) -> bool {
+    match args {
+        [origin, ..] if origin_allowed(origin) => true,
+        [_manifest, id, ..] => rafaga_ipc::ALLOWED_FIREFOX_IDS.contains(&id.as_str()),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -262,5 +274,21 @@ mod tests {
         ));
         assert!(!origin_allowed("chrome-extension://evil/"));
         assert!(!origin_allowed(""));
+    }
+
+    #[test]
+    fn callers_from_chromium_and_firefox() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let chrome = "chrome-extension://ainagiklncgpdkflibpglikofiggiean/";
+        assert!(caller_allowed(&args(&[chrome])));
+        assert!(caller_allowed(&args(&[chrome, "--parent-window=0"])));
+        let manifest = "/Users/x/Library/Application Support/Mozilla/NativeMessagingHosts/app.rafaga.host.json";
+        assert!(caller_allowed(&args(&[
+            manifest,
+            "rafaga@davidmenendez.dev"
+        ])));
+        assert!(!caller_allowed(&args(&[manifest, "evil@example.com"])));
+        assert!(!caller_allowed(&args(&["chrome-extension://evil/"])));
+        assert!(!caller_allowed(&args(&[])));
     }
 }

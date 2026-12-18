@@ -1,16 +1,16 @@
-//! `rafaga-host`: Chrome's Native Messaging host for Ráfaga.
+//! `rafaga-host`: the browsers' Native Messaging host for Ráfaga.
 
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rafaga_host::{SocketApp, origin_allowed, run};
+use rafaga_host::{SocketApp, caller_allowed, run};
 
 fn main() -> ExitCode {
-    // Chrome: argv[1] is the calling extension's origin. Anything else
-    // (another extension, a user running it by hand) is refused.
-    let origin = std::env::args().nth(1).unwrap_or_default();
-    if !origin_allowed(&origin) {
-        eprintln!("rafaga-host: caller {origin:?} is not an allowed extension");
+    // The browser names the calling extension in the arguments. Anything
+    // else (another extension, a user running it by hand) is refused.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !caller_allowed(&args) {
+        eprintln!("rafaga-host: caller {args:?} is not an allowed extension");
         return ExitCode::from(2);
     }
     let Some(socket) = rafaga_ipc::default_socket_path() else {

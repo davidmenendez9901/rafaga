@@ -13,8 +13,30 @@ struct Manifest<'a> {
     path: &'a Path,
     #[serde(rename = "type")]
     kind: &'a str,
-    allowed_origins: &'a [&'a str],
+    /// Chromium.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    allowed_origins: Option<&'a [&'a str]>,
+    /// Firefox.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    allowed_extensions: Option<&'a [&'a str]>,
 }
+
+/// Which manifest format a browser reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    Chromium,
+    Firefox,
+}
+
+/// Where Firefox (macOS) looks for host manifests, and the folder whose
+/// presence says Firefox is installed.
+#[cfg(target_os = "macos")]
+const FIREFOX: Option<(&str, &str)> = Some((
+    "Library/Application Support/Mozilla",
+    "Library/Application Support/Firefox",
+));
+#[cfg(not(target_os = "macos"))]
+const FIREFOX: Option<(&str, &str)> = None;
 
 /// Browser profile roots (relative to the home folder) on macOS. We only
 /// register with browsers that are installed (their folder exists).
@@ -30,13 +52,15 @@ const BROWSERS: &[&str] = &[
 #[cfg(not(target_os = "macos"))]
 const BROWSERS: &[&str] = &[]; // Windows uses the registry (Sprint 17).
 
-pub fn manifest_json(host: &Path) -> String {
+pub fn manifest_json(host: &Path, family: Family) -> String {
     let m = Manifest {
         name: rafaga_ipc::NATIVE_HOST_NAME,
         description: "Ráfaga download manager",
         path: host,
         kind: "stdio",
-        allowed_origins: rafaga_ipc::ALLOWED_EXTENSION_ORIGINS,
+        allowed_origins: (family == Family::Chromium)
+            .then_some(rafaga_ipc::ALLOWED_EXTENSION_ORIGINS),
+        allowed_extensions: (family == Family::Firefox).then_some(rafaga_ipc::ALLOWED_FIREFOX_IDS),
     };
     serde_json::to_string_pretty(&m).expect("manifest serializes") + "\n"
 }
@@ -44,13 +68,20 @@ pub fn manifest_json(host: &Path) -> String {
 /// Writes or repairs the manifest for every installed browser under `home`.
 /// Returns the manifests that were (re)written.
 pub fn register(home: &Path, host: &Path) -> Vec<PathBuf> {
-    let json = manifest_json(host);
+    let mut targets: Vec<(PathBuf, Family)> = BROWSERS
+        .iter()
+        .map(|b| home.join(b))
+        .filter(|root| root.is_dir())
+        .map(|root| (root, Family::Chromium))
+        .collect();
+    if let Some((dir, installed)) = FIREFOX
+        && home.join(installed).is_dir()
+    {
+        targets.push((home.join(dir), Family::Firefox));
+    }
     let mut written = Vec::new();
-    for b in BROWSERS {
-        let root = home.join(b);
-        if !root.is_dir() {
-            continue;
-        }
+    for (root, family) in targets {
+        let json = manifest_json(host, family);
         let file = root
             .join("NativeMessagingHosts")
             .join(format!("{}.json", rafaga_ipc::NATIVE_HOST_NAME));
@@ -119,5 +150,22 @@ mod tests {
                 .unwrap()
                 .contains("Downloads")
         );
+    }
+
+    #[test]
+    fn firefox_gets_its_own_manifest_format_and_folder() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("Library/Application Support/Firefox")).unwrap();
+        let host = Path::new("/Applications/Ráfaga.app/Contents/MacOS/rafaga-host");
+        let written = register(home.path(), host);
+        let file = home
+            .path()
+            .join("Library/Application Support/Mozilla/NativeMessagingHosts/app.rafaga.host.json");
+        assert_eq!(written, vec![file.clone()]);
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(v["allowed_extensions"][0], "rafaga@davidmenendez.dev");
+        assert!(v.get("allowed_origins").is_none());
+        assert_eq!(v["path"], host.to_str().unwrap());
     }
 }
