@@ -5,9 +5,16 @@
 
 ## Current position
 
-- **Sprint:** 3 — Multi-connection and dynamic splitting
+- **Sprint:** 4 — Slow and unstable networks
 - **Status:** not started
-- **Next step:** preallocate the file and generalize `engine.rs` from one segment to N workers (default 8, max 16), each with its own HTTP/1.1 connection; testkit already counts TCP connections (`TestServer::connections`).
+- **Next step:** retries with exponential backoff per worker (honor `Retry-After` on 429/503, retry connection errors instead of failing the download), then stall detection. Real-world evidence: proof.ovh.net answers 429 to 8 connections and then rate-limits the IP (see Sprint 3 notes). Don't hammer public test servers; prefer the local testkit.
+- **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
+
+## Waiting on the user
+
+(Things only the user can do or decide. The loop keeps working on everything else.)
+
+- Nothing yet.
 
 ## Standing decisions
 
@@ -21,12 +28,27 @@
 
 (ACs verified locally that still need a real GitHub Actions run.)
 
+- Sprint 3 1 GB AC test is `#[ignore]` (writes 1 GB). Decide in January whether CI runs it (e.g. nightly on macOS) or keeps it manual.
 - Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.
 - Sprint 1 AC: run `.github/workflows/ci.yml` for real (macOS + Linux tests, Windows build, cargo-deny, gitleaks, pnpm). Locally `./scripts/check.sh` passes and `cargo check --target x86_64-pc-windows-msvc` passes; workflows validated with actionlint.
 
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 3 — Multi-connection and dynamic splitting (done 2026-12-18)
+
+- `engine.rs` split into: `engine.rs` (config, add/run dispatch, checksum step, `blocking` helper), `single.rs` (one-connection fallback: no ranges or unknown size), `multi.rs` (coordinator + workers), `verify.rs` (SHA-256/MD5).
+- `EngineConfig { connections: 8 (1..=16), min_split: 1 MiB }`; `Progress` now reports open connections.
+- Multi-connection: file preallocated with `set_len`; one worker per segment, each on its own HTTP/1.1 connection with `Range: bytes=a-b`; dynamic splitting: when a worker ends, the largest remaining segment is split in half (never below `min_split`) and the new half gets a worker; splits are persisted immediately. Overlapping writes after a split are harmless (same validated file).
+- Crash-safe persist: snapshot each segment's written bytes → `fsync` → one SQLite transaction. Workers flush their buffer every 0.5 s or 1 MiB.
+- Server limits: if a connection gets 429/503 while others work, the engine lowers its connection count and requeues that segment (full retries/backoff are Sprint 4).
+- DB migration 2: `checksum_algo`, `checksum_hex`; new `split_segment`, `persist_progress`; `reset_progress` collapses to one segment. `Storage::read_at` added for verification.
+- CLI: `-n/--connections`, `--sha256`, `--md5`.
+- testkit: on-the-fly generated content (1 GB without RAM), peak simultaneous connections, `max_connections` (answers 429).
+- AC: `crates/rafaga-core/tests/multi.rs::one_gigabyte_eight_connections_interrupted_twice` (ignored by default because it writes 1 GB; run with `cargo test -p rafaga-core --release --test multi -- --ignored`): 8 simultaneous sockets verified, paused twice, SHA-256 matches. Passed locally in 7.3 s. Always-on tests cover 8 sockets, dynamic splits tiling the file, multi-segment resume, 429 degradation and checksums; CLI test SIGKILLs an 8-connection download twice.
+- Real world: 8 connections on proof.ovh.net 100 MB + `kill -9` twice: SHA-256 matches. On the 1 GB file the server answered 429, the engine went from 8 to 5 connections and kept going; later runs were IP-rate-limited (429 on the probe, connection timeouts) → Sprint 4 retries.
+- Mistake: three commits went in while clippy failed (command chain did not stop); fixed in `2477e30`. Rule added above.
 
 ### Sprint 2 — Single-connection downloads and state (done 2026-12-18)
 
