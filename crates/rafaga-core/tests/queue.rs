@@ -75,6 +75,10 @@ async fn runs_two_at_a_time_in_priority_and_user_order() {
     assert_eq!(m.active(), 2);
     // Reordering while the first two run decides who goes next.
     m.reorder(&[ids[3], ids[2]]).unwrap();
+    // From here on one at a time: two slots freeing together would start two
+    // downloads whose "downloading" events can arrive in either order, so
+    // their order could not be observed.
+    m.set_max_concurrent(1);
 
     let mut started = Vec::new();
     let mut active = 0usize;
@@ -103,7 +107,8 @@ async fn runs_two_at_a_time_in_priority_and_user_order() {
     .await
     .expect("queue did not finish");
 
-    // The first two were started before we subscribed to their events.
+    // The first two were started before we subscribed to their events (on a
+    // slow machine their events may still arrive after subscribing).
     let expected_rest = [ids[3], ids[2], ids[1], ids[4]];
     assert_eq!(started[started.len() - 4..], expected_rest, "{started:?}");
     for i in 0..6 {

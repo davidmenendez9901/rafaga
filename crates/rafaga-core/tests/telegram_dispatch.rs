@@ -164,6 +164,16 @@ async fn resumes_where_it_stopped() {
     .await;
     let done = m.engine().db().downloaded(id).unwrap();
     assert!(done > 0);
+    // What is already on disk, per segment. A segment that had saved nothing
+    // yet may legitimately reopen at its own start (even 0).
+    let saved: Vec<(u64, u64)> = m
+        .engine()
+        .db()
+        .segments(id)
+        .unwrap()
+        .iter()
+        .map(|s| (s.start, s.start + s.downloaded))
+        .collect();
     tg.file.opened_from.lock().unwrap().clear();
     m.start(id).unwrap();
     wait_for(
@@ -172,7 +182,15 @@ async fn resumes_where_it_stopped() {
     )
     .await;
     let froms = tg.file.opened_from.lock().unwrap().clone();
-    assert!(!froms.contains(&0), "started over: {froms:?}");
+    let refetched: Vec<u64> = froms
+        .iter()
+        .copied()
+        .filter(|f| saved.iter().any(|(start, end)| start <= f && f < end))
+        .collect();
+    assert!(
+        refetched.is_empty(),
+        "re-downloaded saved data: {refetched:?} saved {saved:?}"
+    );
     assert_eq!(
         std::fs::read(dir.path().join("video.mp4")).unwrap(),
         content()
