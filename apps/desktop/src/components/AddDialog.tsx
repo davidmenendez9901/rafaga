@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type DataSaverPrefs } from "../api";
+import { api, magnetSource, type DataSaverPrefs, type TorrentSource } from "../api";
 import { formatBytes } from "../format";
 import { Modal } from "./Modal";
 
@@ -38,6 +38,8 @@ export function AddDialog(props: {
   dataSaver?: DataSaverPrefs;
   onCancel: () => void;
   onAdd: (url: string, dir: string, name: string | undefined, start: boolean) => Promise<void>;
+  /** A magnet link or .torrent file: continue in the torrent dialog. */
+  onTorrent: (source: TorrentSource) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [url, setUrlRaw] = useState(props.initialUrl ?? "");
@@ -63,6 +65,11 @@ export function AddDialog(props: {
   }, []);
 
   const submit = async () => {
+    const magnet = magnetSource(url);
+    if (magnet) {
+      props.onTorrent(magnet);
+      return;
+    }
     if (!isHttpUrl(url)) {
       setError(t("add.invalid"));
       return;
@@ -129,6 +136,17 @@ export function AddDialog(props: {
         {warning && <p className="warning-text">{warning}</p>}
         {error && <p className="error-text">{error}</p>}
         <div className="modal-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              const picked = await open({ filters: [{ name: "BitTorrent", extensions: ["torrent"] }] });
+              if (typeof picked === "string") props.onTorrent({ kind: "file", path: picked });
+            }}
+          >
+            {t("add.openTorrent")}
+          </button>
+          <span className="spacer" />
           <button type="button" className="btn" onClick={props.onCancel}>
             {t("actions.cancel")}
           </button>

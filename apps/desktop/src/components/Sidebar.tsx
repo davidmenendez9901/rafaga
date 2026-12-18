@@ -1,13 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, CircleAlert, Download, Layers } from "lucide-react";
+import { CheckCircle2, CircleAlert, Download, Layers, Magnet } from "lucide-react";
 
-export type Filter = "all" | "active" | "completed" | "failed";
+export type Filter = "all" | "active" | "completed" | "failed" | "torrents";
 
 const ITEMS: { id: Filter; icon: typeof Layers }[] = [
   { id: "all", icon: Layers },
   { id: "active", icon: Download },
   { id: "completed", icon: CheckCircle2 },
   { id: "failed", icon: CircleAlert },
+  { id: "torrents", icon: Magnet },
 ];
 
 export function Sidebar(props: { filter: Filter; counts: Record<Filter, number>; onChange: (f: Filter) => void }) {

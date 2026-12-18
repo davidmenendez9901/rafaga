@@ -4349,6 +4349,7 @@ dependencies = [
  "plist",
  "rafaga-core",
  "rafaga-ipc",
+ "rafaga-torrent",
  "serde",
  "serde_json",
  "sys-locale",

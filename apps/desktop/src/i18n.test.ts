@@ -19,4 +19,10 @@ describe("i18n", () => {
     expect(keys("es")).toEqual(keys("en"));
     expect(keys("en")).toContain("open");
   });
+
+  it("has the torrent dialog in both languages with the same keys", () => {
+    const keys = (lng: string) => Object.keys(i18n.getResourceBundle(lng, "translation").torrent).sort();
+    expect(keys("es")).toEqual(keys("en"));
+    for (const lng of ["en", "es"]) expect(i18n.exists("nav.torrents", { lng })).toBe(true);
+  });
 });

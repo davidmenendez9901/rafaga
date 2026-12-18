@@ -43,6 +43,11 @@ export function isHttp(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
+/** Magnet links go to Ráfaga's torrent dialog (the browser cannot open them). */
+export function isMagnet(url: string): boolean {
+  return /^magnet:\?/i.test(url);
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.toLowerCase();

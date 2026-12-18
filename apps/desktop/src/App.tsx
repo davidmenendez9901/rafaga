@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, onAddUrls, onFocus, onPower, onPowerError, onUpdate, type UpdateInfo, type DownloadView, type PowerCountdown as Countdown, type PowerError, type Settings } from "./api";
+import { api, magnetSource, onAddTorrent, onAddUrls, onFocus, onPower, onPowerError, onUpdate, type TorrentSource, type UpdateInfo, type DownloadView, type PowerCountdown as Countdown, type PowerError, type Settings } from "./api";
 import { systemLanguage } from "./i18n";
 import { useDownloads } from "./store";
 import { Sidebar, type Filter } from "./components/Sidebar";
@@ -14,8 +14,9 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { NotificationCenter } from "./components/NotificationCenter";
 import { PowerCountdown } from "./components/PowerCountdown";
 import { SafariOnboarding } from "./components/SafariOnboarding";
+import { TorrentDialog } from "./components/TorrentDialog";
 
-type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "safari" } | { kind: "refresh"; download: DownloadView } | null;
+type Dialog = { kind: "add"; url?: string } | { kind: "torrent"; source: TorrentSource } | { kind: "settings" } | { kind: "safari" } | { kind: "refresh"; download: DownloadView } | null;
 
 export function matches(d: DownloadView, f: Filter): boolean {
   switch (f) {
@@ -27,6 +28,8 @@ export function matches(d: DownloadView, f: Filter): boolean {
       return d.status === "completed";
     case "failed":
       return d.status === "failed";
+    case "torrents":
+      return d.kind === "torrent";
   }
 }
 
@@ -73,11 +76,12 @@ export default function App() {
 
   useEffect(() => {
     const unlisten = onAddUrls((urls) => void receiveLinks(urls));
+    const unTorrent = onAddTorrent((source) => setDialog({ kind: "torrent", source }));
     const unPower = onPower(setCountdown);
     const unPowerError = onPowerError(setPowerError);
     const unUpdate = onUpdate(setUpdate);
     return () => {
-      for (const u of [unlisten, unPower, unPowerError, unUpdate]) void u.then((f) => f());
+      for (const u of [unlisten, unTorrent, unPower, unPowerError, unUpdate]) void u.then((f) => f());
     };
   }, []);
 
@@ -104,7 +108,9 @@ export default function App() {
     e.preventDefault();
     setDragging(false);
     const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
-    if (text) await receiveLinks(await api.parseLinks(text));
+    const magnet = text ? magnetSource(text) : null;
+    if (magnet) setDialog({ kind: "torrent", source: magnet });
+    else if (text) await receiveLinks(await api.parseLinks(text));
   };
 
   // A click on a native notification selects its download.
@@ -139,6 +145,7 @@ export default function App() {
       active: downloads.filter((d) => matches(d, "active")).length,
       completed: downloads.filter((d) => matches(d, "completed")).length,
       failed: downloads.filter((d) => matches(d, "failed")).length,
+      torrents: downloads.filter((d) => matches(d, "torrents")).length,
     }),
     [downloads],
   );
@@ -310,6 +317,19 @@ export default function App() {
             const id = await api.add(url, start, dir, name);
             setSelected(id);
             setDialog(null);
+          }}
+          onTorrent={(source) => setDialog({ kind: "torrent", source })}
+        />
+      )}
+      {dialog?.kind === "torrent" && settings && (
+        <TorrentDialog
+          source={dialog.source}
+          defaultDir={settings.downloadDir}
+          onCancel={() => setDialog(null)}
+          onAdded={(id) => {
+            setSelected(id);
+            setDialog(null);
+            refresh();
           }}
         />
       )}

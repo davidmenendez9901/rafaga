@@ -12,6 +12,7 @@ mod power;
 mod safari;
 mod scheduler;
 mod settings;
+mod torrents;
 mod tray;
 mod updater;
 
@@ -35,6 +36,8 @@ pub const ADD_URLS_EVENT: &str = "rafaga://add-urls";
 
 pub struct AppState {
     pub manager: Arc<Manager>,
+    #[cfg(feature = "torrent")]
+    pub torrents: Arc<torrents::Torrents>,
     _log_guard: Option<rafaga_core::logging::WorkerGuard>,
 }
 
@@ -74,10 +77,14 @@ pub fn run() {
                 .engine()
                 .set_global_limit(settings.speed_limit_kib * 1024);
             datasaver::apply(&manager, &settings.data_saver);
+            #[cfg(feature = "torrent")]
+            let torrents = torrents::Torrents::install(&manager, &data_dir);
             forward_events(app.handle().clone(), manager.clone());
             app.manage(power::Pending::default());
             app.manage(AppState {
                 manager: manager.clone(),
+                #[cfg(feature = "torrent")]
+                torrents,
                 _log_guard: log_guard,
             });
             scheduler::start(app.handle().clone());
@@ -144,6 +151,9 @@ pub fn run() {
             commands::safari_info,
             commands::open_safari_settings,
             commands::set_safari_onboarded,
+            commands::torrent_support,
+            commands::inspect_torrent,
+            commands::add_torrent,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");
@@ -151,8 +161,11 @@ pub fn run() {
     app.run(|handle, event| match event {
         RunEvent::Exit => {
             // Save progress of running downloads before the process ends.
-            let manager = handle.state::<AppState>().manager.clone();
+            let state = handle.state::<AppState>();
+            let manager = state.manager.clone();
             tauri::async_runtime::block_on(manager.shutdown());
+            #[cfg(feature = "torrent")]
+            tauri::async_runtime::block_on(state.torrents.shutdown());
             #[cfg(unix)]
             for p in [rafaga_ipc::default_socket_path(), group_socket()]
                 .into_iter()
@@ -166,6 +179,23 @@ pub fn run() {
         // Links dropped on the Dock icon or opened with Ráfaga (.webloc).
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
+            // Magnet links and .torrent files open the torrent dialog.
+            let torrents: Vec<torrents::TorrentSource> = urls
+                .iter()
+                .filter_map(|u| match u.scheme() {
+                    "magnet" => torrents::TorrentSource::detect(u.as_str()),
+                    "file" => u
+                        .to_file_path()
+                        .ok()
+                        .filter(|p| torrents::is_torrent_file(p))
+                        .map(|path| torrents::TorrentSource::File { path }),
+                    _ => None,
+                })
+                .collect();
+            for t in &torrents {
+                tray::show_main(handle);
+                let _ = handle.emit(torrents::ADD_TORRENT_EVENT, t);
+            }
             let found: Vec<String> = urls
                 .iter()
                 .filter_map(|u| match u.scheme() {
@@ -263,6 +293,14 @@ async fn handle_ipc(
             user_agent,
             cookies,
         } => {
+            // A magnet from the browser: the user picks files in the app.
+            if let Some(t @ torrents::TorrentSource::Magnet { .. }) =
+                torrents::TorrentSource::detect(&url)
+            {
+                tray::show_main(&app);
+                let _ = app.emit(torrents::ADD_TORRENT_EVENT, t);
+                return Response::ok();
+            }
             let url = match ipc::validate_add(&url) {
                 Ok(u) => u,
                 Err(e) => return Response::error(e),

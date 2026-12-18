@@ -6,6 +6,7 @@ use rafaga_core::{AddOptions, DownloadView, Manager};
 use tauri::State;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::torrents::{TorrentPreview, TorrentSource};
 use crate::{AppState, Settings};
 
 /// Errors cross the IPC boundary as plain messages.
@@ -285,5 +286,48 @@ pub fn parse_links(text: String) -> Vec<String> {
         crate::links::extract_url(&text).into_iter().collect()
     } else {
         list
+    }
+}
+
+/// Whether this build includes torrents (magnets, .torrent files).
+#[tauri::command]
+pub fn torrent_support() -> bool {
+    cfg!(feature = "torrent")
+}
+
+/// File list of a magnet (asks peers; can take a while) or a .torrent file.
+#[tauri::command]
+pub async fn inspect_torrent(
+    state: State<'_, AppState>,
+    source: TorrentSource,
+) -> CmdResult<TorrentPreview> {
+    #[cfg(feature = "torrent")]
+    return state.torrents.inspect(&source).await;
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, source);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
+}
+
+/// Adds a torrent to the queue with the selected files (`None` = all).
+#[tauri::command]
+pub fn add_torrent(
+    state: State<'_, AppState>,
+    source: TorrentSource,
+    dir: Option<PathBuf>,
+    only_files: Option<Vec<usize>>,
+    start: bool,
+) -> CmdResult<i64> {
+    #[cfg(feature = "torrent")]
+    {
+        let dir = dir.unwrap_or_else(|| Settings::load(state.manager.engine().db()).download_dir);
+        let t = state.torrents.new_torrent(&source, &dir, only_files)?;
+        state.manager.add_torrent(&t, start).map_err(err)
+    }
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, source, dir, only_files, start);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
     }
 }

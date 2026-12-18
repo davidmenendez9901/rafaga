@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, cookieHeader, extOf, filterLinks, parseList, shouldCapture, siteMatches } from "./rules";
+import { DEFAULT_PREFS, cookieHeader, extOf, filterLinks, isMagnet, parseList, shouldCapture, siteMatches } from "./rules";
 
 const MB = 1024 * 1024;
 
@@ -64,5 +64,14 @@ describe("helpers", () => {
   });
   it("parseList", () => {
     expect(parseList(" .ZIP, rar\nexe ")).toEqual(["zip", "rar", "exe"]);
+  });
+});
+
+describe("isMagnet", () => {
+  it("accepts magnet links only", () => {
+    expect(isMagnet("magnet:?xt=urn:btih:abc")).toBe(true);
+    expect(isMagnet("MAGNET:?xt=urn:btih:abc")).toBe(true);
+    expect(isMagnet("https://example.com/x.torrent")).toBe(false);
+    expect(isMagnet("magnetic:?x")).toBe(false);
   });
 });

@@ -171,6 +171,10 @@ export const api = {
   safariInfo: () => invoke<SafariInfo>("safari_info"),
   openSafariSettings: () => invoke<void>("open_safari_settings"),
   setSafariOnboarded: () => invoke<void>("set_safari_onboarded"),
+  torrentSupport: () => invoke<boolean>("torrent_support"),
+  inspectTorrent: (source: TorrentSource) => invoke<TorrentPreview>("inspect_torrent", { source }),
+  addTorrent: (source: TorrentSource, dir: string, onlyFiles: number[] | null, start: boolean) =>
+    invoke<number>("add_torrent", { source, dir, onlyFiles, start }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
 };
@@ -197,6 +201,26 @@ export function onPowerError(cb: (e: PowerError) => void): Promise<UnlistenFn> {
 
 export function onAddUrls(cb: (urls: string[]) => void): Promise<UnlistenFn> {
   return listen<string[]>("rafaga://add-urls", (e) => cb(e.payload));
+}
+
+export type TorrentSource = { kind: "magnet"; uri: string } | { kind: "file"; path: string };
+
+export interface TorrentPreview {
+  infoHash: string;
+  name: string;
+  files: { path: string; size: number }[];
+  totalSize: number;
+}
+
+/** A magnet link or a .torrent file opened with the app. */
+export function onAddTorrent(cb: (s: TorrentSource) => void): Promise<UnlistenFn> {
+  return listen<TorrentSource>("rafaga://add-torrent", (e) => cb(e.payload));
+}
+
+/** Magnet links are handed to the torrent dialog instead of the add dialog. */
+export function magnetSource(text: string): TorrentSource | null {
+  const s = text.trim();
+  return /^magnet:\?/i.test(s) ? { kind: "magnet", uri: s } : null;
 }
 
 export function onCoreEvent(cb: (e: CoreEvent) => void): Promise<UnlistenFn> {

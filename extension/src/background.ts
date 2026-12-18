@@ -3,7 +3,7 @@
 // download (nothing is cancelled before Ráfaga accepted it).
 import { add } from "./native";
 import { canCapture, loadPrefs, t } from "./prefs";
-import { baseName, cookieHeader, isHttp, shouldCapture, type PageLink } from "./rules";
+import { baseName, cookieHeader, isHttp, isMagnet, shouldCapture, type PageLink } from "./rules";
 
 /** URLs we gave back to the browser; not captured again. */
 const bypass = new Set<string>();
@@ -86,7 +86,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   void (async () => {
     if (info.menuItemId === "link") {
       const url = info.linkUrl || info.srcUrl;
-      if (!url || !isHttp(url)) return;
+      if (!url) return;
+      if (isMagnet(url)) {
+        // No browser fallback: without Ráfaga the browser cannot use it either.
+        await sendToApp(url, info.pageUrl);
+        return;
+      }
+      if (!isHttp(url)) return;
       const r = await sendToApp(url, info.pageUrl);
       if (!r) fallBack(url);
     } else if (info.menuItemId === "all" && tab?.id != null) {

@@ -13,7 +13,9 @@ name = "rafaga-desktop"
 path = "src/main.rs"
 
 [features]
-default = ["self-update"]
+default = ["self-update", "torrent"]
+# Magnet links and .torrent files (librqbit).
+torrent = ["dep:rafaga-torrent"]
 # In-app updates from GitHub Releases (off for builds updated by a store or package manager).
 self-update = ["dep:tauri-plugin-updater", "rafaga-core/self-update"]
 
@@ -23,6 +25,7 @@ tauri-build.workspace = true
 [dependencies]
 tokio-util.workspace = true
 rafaga-core.workspace = true
+rafaga-torrent = { workspace = true, optional = true }
 rafaga-ipc.workspace = true
 tauri.workspace = true
 tauri-plugin-notification.workspace = true
