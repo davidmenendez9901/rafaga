@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 echo "==> fmt";           cargo fmt --all --check
 echo "==> clippy";        cargo clippy --workspace --all-targets -- -D warnings
 echo "==> clippy (all)";  cargo clippy --workspace --all-targets --all-features -- -D warnings
+echo "==> clippy (desktop without self-update)"; cargo clippy -p rafaga-desktop --all-targets --no-default-features -- -D warnings
 echo "==> test";          cargo test --workspace
 echo "==> test (all)";    cargo test --workspace --all-features
 # Windows is only checked in CI: SQLite and aws-lc (C code) cannot be cross-built for MSVC from macOS.

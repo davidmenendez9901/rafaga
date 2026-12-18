@@ -7,13 +7,17 @@ name: Release (macOS)
 #   NOTARY_KEY_P8_BASE64    App Store Connect API key (.p8, base64)
 #   NOTARY_KEY_ID           its Key ID
 #   NOTARY_ISSUER           its Issuer ID
+#   TAURI_SIGNING_PRIVATE_KEY           updater signing key (minisign)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
+# A tag v* publishes a draft GitHub Release with the .dmg, the update archive,
+# latest.json and SHA256SUMS; publishing the draft makes the update live.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # create the draft release
 
 concurrency:
   group: release-${{ github.ref }}
@@ -66,6 +70,9 @@ jobs:
           NOTARY_KEY_PATH: ${{ runner.temp }}/notary.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
         run: ./scripts/release-mac.sh
 
       - uses: actions/upload-artifact@v4
@@ -73,8 +80,21 @@ jobs:
           name: rafaga-macos-arm64
           path: |
             target/release/bundle/dist/*.dmg
-            target/release/bundle/dist/*.sha256
+            target/release/bundle/dist/*.tar.gz
+            target/release/bundle/dist/*.sig
+            target/release/bundle/dist/latest.json
+            target/release/bundle/dist/SHA256SUMS
           if-no-files-found: error
+
+      - name: Draft GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd target/release/bundle/dist
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Ráfaga ${GITHUB_REF_NAME#v}" --notes-file ../../../../CHANGELOG.md \
+            ./*.dmg ./*.tar.gz ./*.sig latest.json SHA256SUMS
 
       - name: Remove secrets
         if: always()

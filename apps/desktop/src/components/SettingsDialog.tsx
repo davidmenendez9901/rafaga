@@ -6,6 +6,35 @@ import { Modal } from "./Modal";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { DataSaverFields } from "./DataSaverFields";
 
+function UpdateFields(props: { auto: boolean; onAuto: (v: boolean) => void }) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<string | null>(null);
+  return (
+    <div className="update-fields">
+      <label className="check">
+        <input type="checkbox" checked={props.auto} onChange={(e) => props.onAuto(e.target.checked)} />
+        {t("update.auto")}
+      </label>
+      <button
+        type="button"
+        className="btn small"
+        onClick={async () => {
+          setStatus(t("update.checking"));
+          try {
+            const u = await api.checkUpdate();
+            setStatus(u ? t("update.available", { version: u.version }) : t("update.upToDate"));
+          } catch (e) {
+            setStatus(String(e));
+          }
+        }}
+      >
+        {t("update.checkNow")}
+      </button>
+      {status && <span className="muted small">{status}</span>}
+    </div>
+  );
+}
+
 export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
   const { t } = useTranslation();
   const [s, setS] = useState(props.settings);
@@ -28,6 +57,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
     ["network", "settings.networkEvents"],
     ["queueFinished", "notif.queueFinished"],
     ["dataCap", "notif.dataCap"],
+    ["update", "update.notif"],
   ];
   return (
     <Modal title={t("settings.title")} onClose={props.onCancel}>
@@ -118,6 +148,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
             <span className="muted small">{t("settings.speedLimitHint")}</span>
           </div>
         </label>
+        <UpdateFields auto={s.autoUpdate} onAuto={(v) => set("autoUpdate", v)} />
         <DataSaverFields prefs={s.dataSaver} onChange={(d) => set("dataSaver", d)} />
         <ScheduleEditor entries={s.schedules} onChange={(e) => set("schedules", e)} />
         <label>

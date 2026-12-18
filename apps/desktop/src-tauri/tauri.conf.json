@@ -47,5 +47,13 @@
     "externalBin": [
       "binaries/rafaga-host"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/OWNER/rafaga/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

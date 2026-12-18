@@ -180,7 +180,19 @@ async fn queue_stops_at_the_data_cap() {
     )
     .await;
     let tmp = tempfile::tempdir().unwrap();
-    let e = engine();
+    // Two connections per download: the overshoot bound below is per reader.
+    let e = Engine::with_config(
+        Arc::new(Db::open_in_memory().unwrap()),
+        Arc::new(FsBackend),
+        EngineConfig {
+            connections: 2,
+            min_split: 64 * 1024,
+            block_size: 64 * 1024,
+            adaptive: false,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let cap = 1024 * 1024;
     e.usage().set_cap(DataCap {
         daily: cap,
@@ -225,10 +237,10 @@ async fn queue_stops_at_the_data_cap() {
     .unwrap();
     let usage = m.engine().usage().view();
     assert!(usage.over_cap);
-    // Overshoot: at most about one read chunk per connection (2 × 4 here),
-    // counted because those bytes were really received.
+    // Overshoot: about one read chunk per reader (4 here; hyper reads up to
+    // ~512 KiB at once on localhost), counted because it was really received.
     assert!(
-        usage.today >= cap && usage.today < cap + 4 * 1024 * 1024,
+        usage.today >= cap && usage.today <= cap + 4 * 640 * 1024,
         "{usage:?}"
     );
     for id in &ids {

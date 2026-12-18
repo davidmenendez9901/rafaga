@@ -12,6 +12,11 @@ publish.workspace = true
 name = "rafaga-desktop"
 path = "src/main.rs"
 
+[features]
+default = ["self-update"]
+# In-app updates from GitHub Releases (off for builds updated by a store or package manager).
+self-update = ["dep:tauri-plugin-updater", "rafaga-core/self-update"]
+
 [build-dependencies]
 tauri-build.workspace = true
 
@@ -25,6 +30,7 @@ tauri-plugin-dialog.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-single-instance.workspace = true
 tauri-plugin-clipboard-manager.workspace = true
+tauri-plugin-updater = { workspace = true, optional = true }
 plist.workspace = true
 keepawake.workspace = true
 serde.workspace = true

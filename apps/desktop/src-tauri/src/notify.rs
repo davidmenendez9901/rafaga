@@ -25,6 +25,8 @@ pub enum Kind {
     Network,
     QueueFinished,
     DataCap,
+    #[cfg_attr(not(feature = "self-update"), allow(dead_code))]
+    Update,
 }
 
 impl Kind {
@@ -45,6 +47,7 @@ impl Kind {
             Kind::Network => p.network,
             Kind::QueueFinished => p.queue_finished,
             Kind::DataCap => p.data_cap,
+            Kind::Update => p.update,
             Kind::Failed(FailureKind::Generic) => p.failed,
             Kind::Failed(FailureKind::LinkExpired) => p.link_expired,
             Kind::Failed(FailureKind::FileChanged) => p.file_changed,
@@ -62,7 +65,7 @@ impl Kind {
             Kind::Failed(FailureKind::LowDiskSpace) => Some("lowDisk"),
             Kind::Network => None,
             Kind::QueueFinished => Some("queueFinished"),
-            Kind::DataCap => None,
+            Kind::DataCap | Kind::Update => None,
         }
     }
 }
@@ -95,6 +98,7 @@ pub fn should_notify(s: &Settings, kind: Kind, now_minutes: u32, app_focused: bo
     true
 }
 
+#[cfg_attr(not(feature = "self-update"), allow(dead_code))]
 struct Texts {
     completed: &'static str,
     completed_many: &'static str,
@@ -109,6 +113,8 @@ struct Texts {
     queue_summary: fn(u32, u32) -> String,
     open_folder: &'static str,
     data_cap: &'static str,
+    update: &'static str,
+    update_body: &'static str,
     data_cap_body: &'static str,
     open: &'static str,
     show: &'static str,
@@ -138,6 +144,8 @@ fn texts(lang: &str) -> Texts {
             },
             open_folder: "Abrir carpeta",
             data_cap: "Tope de datos alcanzado",
+            update: "Actualización de Ráfaga disponible",
+            update_body: "Versión {v}. Ábrela desde la ventana de Ráfaga.",
             data_cap_body: "Las descargas esperan en la cola hasta mañana (o el mes próximo).",
             open: "Abrir",
             show: "Mostrar en carpeta",
@@ -165,6 +173,8 @@ fn texts(lang: &str) -> Texts {
             },
             open_folder: "Open folder",
             data_cap: "Data cap reached",
+            update: "Ráfaga update available",
+            update_body: "Version {v}. Install it from the Ráfaga window.",
             data_cap_body: "Downloads wait in the queue until tomorrow (or next month).",
             open: "Open",
             show: "Show in folder",
@@ -174,6 +184,28 @@ fn texts(lang: &str) -> Texts {
             restart: "Start over",
             delete: "Delete",
         }
+    }
+}
+
+/// §6b "App update available" (respects the switches and quiet hours).
+#[cfg(feature = "self-update")]
+pub fn update_available(app: &AppHandle, version: &str) {
+    let manager = app.state::<AppState>().manager.clone();
+    let settings = Settings::load(manager.engine().db());
+    let now = jiff::ZonedDateTime::now();
+    let minutes = u32::try_from(i32::from(now.hour()) * 60 + i32::from(now.minute())).unwrap_or(0);
+    if !should_notify(&settings, Kind::Update, minutes, false) {
+        return;
+    }
+    let t = texts(crate::tray::language(&settings));
+    if let Err(e) = app
+        .notification()
+        .builder()
+        .title(t.update)
+        .body(t.update_body.replace("{v}", version))
+        .show()
+    {
+        tracing::debug!(error = %e, "notification not shown");
     }
 }
 

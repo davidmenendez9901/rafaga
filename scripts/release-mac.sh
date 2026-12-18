@@ -11,8 +11,17 @@
 #     NOTARY_KEY_PATH + NOTARY_KEY_ID + NOTARY_ISSUER  App Store Connect API
 #                     key (.p8), used in CI from GitHub secrets.
 #   SKIP_NOTARIZE=1   sign only (for a quick local check).
+#   Updates (optional; skipped when unset):
+#     TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD)  updater signing key (minisign,
+#                     from `pnpm tauri signer generate`). Never in the repo.
+#     RELEASE_BASE_URL  where the release assets will be downloadable, e.g.
+#                     https://github.com/<owner>/rafaga/releases/download/v1.0.0
 #
-# Output: target/release/bundle/dist/Rafaga_<version>_aarch64.dmg
+# Output in target/release/bundle/dist/:
+#   Rafaga_<version>_aarch64.dmg            installer
+#   Rafaga_<version>_aarch64.app.tar.gz     update archive (+ .sig)
+#   latest.json                             update manifest for the app
+#   SHA256SUMS
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -80,4 +89,31 @@ if [[ ${#notary_args[@]} -gt 0 ]]; then
 fi
 
 shasum -a 256 "$DMG" | tee "$DMG.sha256"
+
+if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+  [[ -n "${RELEASE_BASE_URL:-}" ]] || die "RELEASE_BASE_URL is required to write latest.json"
+  echo "==> update archive and manifest"
+  UPD_NAME="Rafaga_${VERSION}_aarch64.app.tar.gz"
+  UPD="$OUT/$UPD_NAME"
+  # The notarized, stapled app, so updates pass Gatekeeper too.
+  COPYFILE_DISABLE=1 tar -czf "$UPD" -C "$(dirname "$APP")" "$(basename "$APP")"
+  rm -f "$UPD.sig"
+  pnpm --dir apps/desktop tauri signer sign "$PWD/$UPD" >/dev/null
+  [[ -s "$UPD.sig" ]] || die "update signature was not written"
+  # shellcheck disable=SC2016 # JavaScript template literal, not shell.
+  SIG="$(cat "$UPD.sig")" URL="${RELEASE_BASE_URL%/}/$UPD_NAME" VERSION="$VERSION" \
+    node -e '
+      const { SIG, URL, VERSION } = process.env;
+      const manifest = {
+        version: VERSION,
+        notes: `Ráfaga ${VERSION}`,
+        pub_date: new Date().toISOString(),
+        platforms: { "darwin-aarch64": { signature: SIG, url: URL } },
+      };
+      require("fs").writeFileSync(process.argv[1], JSON.stringify(manifest, null, 2) + "\n");
+    ' "$OUT/latest.json"
+fi
+
+(cd "$OUT" && shasum -a 256 ./*.dmg ./*.tar.gz 2>/dev/null | sed 's| \./| |' > SHA256SUMS)
+cat "$OUT/SHA256SUMS"
 echo "OK: $DMG"

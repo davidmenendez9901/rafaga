@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, onAddUrls, onFocus, onPower, onPowerError, type DownloadView, type PowerCountdown as Countdown, type PowerError, type Settings } from "./api";
+import { api, onAddUrls, onFocus, onPower, onPowerError, onUpdate, type UpdateInfo, type DownloadView, type PowerCountdown as Countdown, type PowerError, type Settings } from "./api";
 import { systemLanguage } from "./i18n";
 import { useDownloads } from "./store";
 import { Sidebar, type Filter } from "./components/Sidebar";
@@ -40,6 +40,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<Countdown | null>(null);
   const [powerError, setPowerError] = useState<PowerError | null>(null);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [installing, setInstalling] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [offered] = useState(() => new Set<string>());
   const [dragging, setDragging] = useState(false);
@@ -68,8 +70,9 @@ export default function App() {
     const unlisten = onAddUrls((urls) => void receiveLinks(urls));
     const unPower = onPower(setCountdown);
     const unPowerError = onPowerError(setPowerError);
+    const unUpdate = onUpdate(setUpdate);
     return () => {
-      for (const u of [unlisten, unPower, unPowerError]) void u.then((f) => f());
+      for (const u of [unlisten, unPower, unPowerError, unUpdate]) void u.then((f) => f());
     };
   }, []);
 
@@ -188,6 +191,27 @@ export default function App() {
       {error && (
         <div className="banner" role="alert" onClick={() => setError(null)}>
           {error}
+        </div>
+      )}
+      {update && (
+        <div className="banner info" role="status">
+          <span>{t("update.available", { version: update.version })}</span>
+          <button
+            className="btn small primary"
+            disabled={installing}
+            onClick={() => {
+              setInstalling(true);
+              void api.installUpdate().catch((e: unknown) => {
+                setInstalling(false);
+                setError(String(e));
+              });
+            }}
+          >
+            {installing ? t("update.installing") : t("update.install")}
+          </button>
+          <button className="btn small" onClick={() => setUpdate(null)}>
+            {t("update.later")}
+          </button>
         </div>
       )}
       {powerError && (

@@ -12,6 +12,7 @@ mod power;
 mod scheduler;
 mod settings;
 mod tray;
+mod updater;
 
 use std::sync::Arc;
 
@@ -37,7 +38,7 @@ pub struct AppState {
 }
 
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -47,7 +48,10 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(feature = "self-update")]
+    let builder = builder.plugin(updater::plugin());
+    let app = builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -76,6 +80,7 @@ pub fn run() {
                 _log_guard: log_guard,
             });
             scheduler::start(app.handle().clone());
+            updater::start(app.handle().clone());
             let lang = tray::language(&settings);
             tray::create(app.handle(), lang)?;
             notify::register_actions(app.handle(), lang);
@@ -117,6 +122,8 @@ pub fn run() {
             commands::resume_all,
             commands::set_priority,
             commands::get_usage,
+            commands::check_update,
+            commands::install_update,
             commands::probe_link,
             commands::set_download_limit,
             commands::cancel_power_action,

@@ -43,6 +43,11 @@ export interface UsageView {
   cap: { daily: number; monthly: number };
   overCap: boolean;
 }
+export interface UpdateInfo {
+  version: string;
+  current: string;
+  notes: string | null;
+}
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
@@ -89,6 +94,7 @@ export interface NotifyPrefs {
   network: boolean;
   queueFinished: boolean;
   dataCap: boolean;
+  update: boolean;
   onlyInBackground: boolean;
   groupCompleted: boolean;
   quietHours: boolean;
@@ -104,6 +110,7 @@ export interface Settings {
   speedLimitKib: number;
   schedules: ScheduleEntry[];
   dataSaver: DataSaverPrefs;
+  autoUpdate: boolean;
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;
@@ -135,6 +142,8 @@ export const api = {
   setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
   setDownloadLimit: (id: number, kib: number) => invoke<void>("set_download_limit", { id, kib }),
   reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   getUsage: () => invoke<UsageView>("get_usage"),
   probeLink: (url: string) => invoke<{ size: number | null; fileName: string }>("probe_link", { url }),
   cancelPowerAction: () => invoke<boolean>("cancel_power_action"),
@@ -161,6 +170,10 @@ export function onFocus(cb: (f: Focus) => void): Promise<UnlistenFn> {
 
 export function onCaptured(cb: (id: number) => void): Promise<UnlistenFn> {
   return listen<number>("rafaga://captured", (e) => cb(e.payload));
+}
+
+export function onUpdate(cb: (u: UpdateInfo) => void): Promise<UnlistenFn> {
+  return listen<UpdateInfo>("rafaga://update", (e) => cb(e.payload));
 }
 
 export function onPower(cb: (c: PowerCountdown) => void): Promise<UnlistenFn> {

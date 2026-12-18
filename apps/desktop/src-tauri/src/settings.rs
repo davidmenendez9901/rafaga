@@ -19,6 +19,8 @@ pub struct Settings {
     /// Global speed limit in KiB/s; 0 = none.
     pub speed_limit_kib: u64,
     pub data_saver: DataSaverPrefs,
+    /// Check for app updates automatically.
+    pub auto_update: bool,
     /// "system", "light" or "dark".
     pub theme: String,
     /// "es" or "en"; empty means follow the system language.
@@ -53,6 +55,8 @@ pub struct NotifyPrefs {
     pub queue_finished: bool,
     /// Data saver cap reached.
     pub data_cap: bool,
+    /// "App update available".
+    pub update: bool,
     /// Skip native notifications while the Ráfaga window is focused.
     pub only_in_background: bool,
     /// Several completions close together become one summary.
@@ -75,6 +79,7 @@ impl Default for NotifyPrefs {
             network: false,
             queue_finished: true,
             data_cap: true,
+            update: true,
             only_in_background: false,
             group_completed: true,
             quiet_hours: false,
@@ -135,6 +140,7 @@ impl Default for Settings {
             max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
             speed_limit_kib: 0,
             data_saver: DataSaverPrefs::default(),
+            auto_update: true,
             schedules: Vec::new(),
             theme: "system".into(),
             language: String::new(),

@@ -39,6 +39,7 @@ xattr = "1.7"
 sys-locale = "0.3"
 jiff = "1"
 tauri-plugin-clipboard-manager = "2.5"
+tauri-plugin-updater = "2.14"
 plist = "1.10"
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSString"] }

@@ -120,6 +120,18 @@ pub fn set_priority(
     state.manager.set_priority(id, priority).map_err(err)
 }
 
+/// Looks for a new version now (Settings → Check for updates).
+#[tauri::command]
+pub async fn check_update(app: tauri::AppHandle) -> CmdResult<Option<crate::updater::UpdateInfo>> {
+    crate::updater::check(&app).await
+}
+
+/// Installs the update found by the last check and restarts.
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> CmdResult<()> {
+    crate::updater::install(&app).await
+}
+
 /// Data used today and this month, and the caps.
 #[tauri::command]
 pub fn get_usage(state: State<'_, AppState>) -> rafaga_core::datasaver::UsageView {

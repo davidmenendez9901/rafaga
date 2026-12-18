@@ -17,6 +17,11 @@ const en = {
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
     openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
     sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  update: {
+    available: "Ráfaga {{version}} is available.", install: "Install and restart", installing: "Installing…", later: "Later",
+    auto: "Check for updates automatically", checkNow: "Check now", checking: "Checking…", upToDate: "Ráfaga is up to date.",
+    notif: "App update available",
+  },
   dataSaver: {
     title: "Data saver", enabled: "Save data", daily: "Daily cap", monthly: "Monthly cap", warnAbove: "Ask before downloads over",
     singleOnSlow: "One download at a time when the connection is very slow", zeroHint: "0 = no limit.",
@@ -65,6 +70,11 @@ const es: typeof en = {
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
     openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
     sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  update: {
+    available: "Ráfaga {{version}} está disponible.", install: "Instalar y reiniciar", installing: "Instalando…", later: "Más tarde",
+    auto: "Buscar actualizaciones automáticamente", checkNow: "Buscar ahora", checking: "Buscando…", upToDate: "Ráfaga está al día.",
+    notif: "Actualización disponible",
+  },
   dataSaver: {
     title: "Ahorro de datos", enabled: "Ahorrar datos", daily: "Tope diario", monthly: "Tope mensual", warnAbove: "Preguntar antes de descargas de más de",
     singleOnSlow: "Una descarga a la vez cuando la conexión es muy lenta", zeroHint: "0 = sin límite.",
