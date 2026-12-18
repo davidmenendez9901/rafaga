@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 6 — macOS integration and signed builds (started while Sprint 5's manual UI check waits for the user)
-- **Status:** in progress. Done: tray + error badge (8f9fad1), notification settings/actions + restart (e491af2), open at login / clipboard / drag and drop (35f376b), local IPC endpoint (ace8525).
-- **Next step:** signing and notarization plumbing that needs no secrets in the repo: `scripts/release-mac.sh` (Developer ID identity from the keychain, `xcrun notarytool` keychain profile, staple, verify with `spctl`/`stapler validate`), entitlements file, and `.github/workflows/release.yml` (tags `v*`, secrets only). Running it needs the user's certificate → AC stays pending.
+- **Sprint:** 7 — Chrome extension + Native Messaging (started; Sprint 6 AC waits for the user's Developer ID certificate, Sprint 5 for the manual UI check)
+- **Status:** not started.
+- **Next step:** `rafaga-host` (Native Messaging framing: 4-byte native-endian length + JSON, 1 MiB limit host→browser / 64 MiB browser→host per Chrome docs) forwarding to `rafaga-ipc`; app writes/repairs `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/<name>.json` on launch; MV3 extension in `extension/` (TypeScript, pnpm): context menu, download interception with size/type rules and site allow/deny lists, toolbar popup with app status.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -16,7 +16,11 @@
 
 - **Sprint 5 manual UI test (≈10 min).** Run `cd apps/desktop && pnpm tauri dev` (or open `target/release/bundle/macos/Ráfaga.app` after `pnpm tauri build --bundles app`). Check: Add a link → progress, speed, ETA and segment map move; Pause / Resume (row and toolbar); quit the app mid-download and reopen → it shows Paused and resumes; Remove and "Remove and delete file"; Settings → theme light/dark/system, language es/en, connections; a completed file opens and "Show in folder" works; a notification appears on completion; while downloading `pmset -g assertions` lists "Downloading files" (automated test already passes). Tell me what looks wrong or ugly; final look is decided after this testing (plan §6a).
 - **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
-- **Sprint 6 signing (when you're ready):** a "Developer ID Application" certificate in your login keychain, and notarization credentials (App Store Connect API key: Key ID, Issuer ID and the .p8 file, or an app-specific password). Keep them out of the repo; I'll read them from the keychain / environment only. In January they also go into GitHub Actions secrets.
+- **Sprint 6 signing (blocks the Sprint 6 AC).** Your keychain only has an "Apple Development" certificate; distribution outside the App Store needs **Developer ID Application**. Steps (≈10 min):
+  1. Xcode → Settings → Accounts → your team → Manage Certificates → **+** → "Developer ID Application" (or developer.apple.com → Certificates). It lands in your login keychain.
+  2. Notarization credentials, stored only in your keychain: create an app-specific password at appleid.apple.com, then run `xcrun notarytool store-credentials rafaga-notary --apple-id <your Apple ID> --team-id <TEAMID>` and paste the password when asked. (Or an App Store Connect API key — needed anyway for CI in January.)
+  3. Tell me "listo": I run `./scripts/release-mac.sh`, then you test the `.dmg` on another Mac/user account (AC: installs and opens with no Gatekeeper warning).
+  4. In January, for CI: add repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` (see `.github/workflows/release.yml`). Never commit the .p12 or .p8.
 
 ## Standing decisions
 
@@ -40,7 +44,7 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 6 — macOS integration and signed builds (in progress)
+### Sprint 6 — macOS integration and signed builds (implemented 2026-12-18; AC waits for the Developer ID certificate)
 
 - Menu bar icon (template PNGs `icons/tray.png`, `tray-error.png` from SVG in the scratchpad), menu Show / Pause all / Resume all / Quit in es/en (follows the app language, `sys-locale` for "system"). Dock badge = number of failed downloads. Closing the window hides it; Dock click shows it again; Quit saves progress.
 - Notifications: `NotifyPrefs` in settings (serde defaults keep old JSON loadable): per §6b row, network (off by default), only in background, group completions (4 s window → one summary), quiet hours (HH:MM, wraps midnight). Action buttons via tauri-plugin-notification action types (desktop supports them; macOS shows 2+ actions in an "Options" menu). A click emits `rafaga://focus` so the UI selects the download (and opens "paste new link" when asked). The in-app center shows the same actions.
@@ -50,6 +54,8 @@
 - Clipboard: read in Rust (`tauri-plugin-clipboard-manager`, no JS permission) on window focus; only text that is exactly one http(s) link; offered once per session; setting "Offer links I copy". Add dialog prefills from it.
 - Drag and drop: window `dragDropEnabled: false` so HTML5 drops get `text/uri-list` (revisit for `.torrent` files in Sprint 12). Dock: `Info.plist` declares `public.url` and `com.apple.web-internet-location` (rank Alternate); `RunEvent::Opened` → http(s) links or `.webloc` (XML/binary plist) → Add dialog (several links are added directly).
 - IPC: crate `rafaga-ipc` (JSON lines, `v`=1, ping/show/add, 256 KiB limit, blocking client for rafaga-host). App listens on `~/Library/Application Support/app.rafaga.desktop/rafaga.sock` (0600; stale socket removed; removed on exit). Verified with `nc -U` against the built app. Follow-up: move into the App Group container (needs Team ID) in the Sprint 11 Safari spike; Windows named pipe in Sprint 17.
+- Release: `scripts/release-mac.sh` (build with `APPLE_SIGNING_IDENTITY` → Tauri signs with hardened runtime; verify; notarize zip of the app → staple; dmg via `hdiutil` with /Applications link; sign, notarize, staple dmg; `stapler validate` + `spctl`). Notary creds: keychain profile `rafaga-notary` locally, API key env in CI. Dry run with the Apple Development identity and `SKIP_NOTARIZE=1` passes. `.github/workflows/release.yml` (v* tags / manual; throwaway keychain; secrets only) passes actionlint. Notes: `hdiutil create` prints a deprecation warning (switch to `diskutil image create` later); no custom entitlements needed so far (not sandboxed).
+- Sprint 6 AC pending: user certificate + notarization (local), then CI in January.
 - Manual check for the user (add to the Sprint 5 walk-through): native notification buttons and quiet hours; Settings → "Open Ráfaga at login" (from the built `.app`; it may show "Allow in System Settings"); copy a link then focus the window → banner; drag a link from Chrome/Safari onto the window and onto the Dock icon.
 
 ### Sprint 5 — Tauri shell and core UI (done 2026-12-18 except manual UI check; Windows build pending CI)
