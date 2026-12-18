@@ -70,11 +70,14 @@ pub(crate) async fn run(
     client: &Client,
     storage: Arc<dyn Storage>,
     d: &Download,
-    total: u64,
     config: &EngineConfig,
     cancel: &CancellationToken,
     on_progress: &impl Fn(Progress),
 ) -> Result<RunOutcome> {
+    let total = d.total_size.ok_or(Error::SizeMismatch {
+        expected: 0,
+        got: 0,
+    })?;
     // Preallocate so positional writes never extend the file piecemeal.
     let s = storage.clone();
     blocking(move || {

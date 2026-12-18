@@ -208,7 +208,6 @@ impl Engine {
                     &self.client,
                     storage.clone(),
                     &d,
-                    total,
                     &self.config,
                     cancel,
                     on_progress,
