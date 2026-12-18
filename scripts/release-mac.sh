@@ -16,6 +16,12 @@
 #                     from `pnpm tauri signer generate`). Never in the repo.
 #     RELEASE_BASE_URL  where the release assets will be downloadable, e.g.
 #                     https://github.com/<owner>/rafaga/releases/download/v1.0.0
+#   Safari extension (built from apps/safari and embedded in the app):
+#     APP_PROFILE, SAFARI_PROFILE  Developer ID provisioning profiles for
+#                     app.rafaga.desktop and app.rafaga.desktop.safari with
+#                     the App Groups capability. Without them the extension
+#                     is embedded but cannot reach the app (docs/safari.md).
+#     SKIP_SAFARI=1   do not build or embed the Safari extension.
 #
 # Output in target/release/bundle/dist/:
 #   Rafaga_<version>_aarch64.dmg            installer
@@ -53,6 +59,36 @@ echo "==> build and sign the app (hardened runtime) with: ${IDENTITY%% (*} (…)
 APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --dir apps/desktop tauri build --bundles app
 
 [[ -s "$APP/Contents/MacOS/rafaga-host" ]] || die "rafaga-host missing or placeholder in the bundle"
+
+if [[ "${SKIP_SAFARI:-0}" != 1 ]]; then
+  echo "==> Safari extension"
+  pnpm --dir extension build >/dev/null
+  # The Xcode project lists dist/safari's top-level entries one by one.
+  expected="$(ls extension/dist/safari | sort)"
+  listed="$(sed -n 's|.*"\.\./\.\./\.\./extension/dist/safari/\([^"]*\)".*|\1|p' \
+    apps/safari/RafagaSafari.xcodeproj/project.xcproj | sort)"
+  [[ "$expected" == "$listed" ]] || die "apps/safari project resources differ from extension/dist/safari:
+$(diff <(echo "$listed") <(echo "$expected"))"
+  SAFARI_BUILD="$PWD/target/safari"
+  xcodebuild -quiet -project apps/safari/RafagaSafari.xcodeproj -target "Rafaga Safari" \
+    -configuration Release ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+    MARKETING_VERSION="$VERSION" SYMROOT="$SAFARI_BUILD" build
+  APPEX="$APP/Contents/PlugIns/Rafaga Safari.appex"
+  rm -rf "$APP/Contents/PlugIns"
+  mkdir -p "$APP/Contents/PlugIns"
+  ditto "$SAFARI_BUILD/Release/Rafaga Safari.appex" "$APPEX"
+  if [[ -n "${APP_PROFILE:-}" && -n "${SAFARI_PROFILE:-}" ]]; then
+    cp "$APP_PROFILE" "$APP/Contents/embedded.provisionprofile"
+    cp "$SAFARI_PROFILE" "$APPEX/Contents/embedded.provisionprofile"
+  else
+    echo "warning: APP_PROFILE/SAFARI_PROFILE not set: the Safari extension will not reach the app (docs/safari.md)" >&2
+  fi
+  # Inside out: the extension, then the app around it.
+  codesign --force --sign "$IDENTITY" --options runtime --timestamp \
+    --entitlements apps/safari/Extension/Extension.entitlements "$APPEX"
+  codesign --force --sign "$IDENTITY" --options runtime --timestamp \
+    --entitlements apps/desktop/src-tauri/Entitlements.plist "$APP"
+fi
 codesign --verify --deep --strict --verbose=2 "$APP"
 grep -q "flags=.*runtime" <<<"$(codesign -dv "$APP" 2>&1)" || die "hardened runtime missing"
 

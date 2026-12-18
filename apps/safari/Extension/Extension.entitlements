@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Safari extensions must be sandboxed. The App Group container is the
+       only place both the extension and Ráfaga can reach (docs/safari.md). -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>QK8UL8V9R2.app.rafaga</string>
+  </array>
+</dict>
+</plist>

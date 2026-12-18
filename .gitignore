@@ -59,3 +59,7 @@ DerivedData/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Xcode (apps/safari)
+xcuserdata/
+apps/safari/build/
