@@ -1,0 +1,15 @@
+[package]
+name = "rafaga-testkit"
+description = "Test helpers for Ráfaga: a local HTTP server with Range support and throttling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "rt", "time", "sync", "macros"] }
+
+[lints]
+workspace = true
