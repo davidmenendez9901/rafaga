@@ -8,6 +8,7 @@ pub mod error;
 pub mod logging;
 mod multi;
 pub mod probe;
+pub mod retry;
 mod single;
 pub mod storage;
 mod verify;

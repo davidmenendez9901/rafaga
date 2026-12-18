@@ -18,6 +18,7 @@ fn engine(connections: usize, min_split: u64) -> Engine {
         EngineConfig {
             connections,
             min_split,
+            ..Default::default()
         },
     )
     .unwrap()

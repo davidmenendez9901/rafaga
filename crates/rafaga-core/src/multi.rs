@@ -17,8 +17,11 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, Download, Status};
-use crate::engine::{EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking};
+use crate::engine::{
+    EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking, status_error,
+};
 use crate::error::{Error, Result};
+use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::Storage;
 
 /// In-memory state of one segment, shared with its worker.
@@ -53,7 +56,17 @@ type Workers = JoinSet<(Arc<Seg>, Result<()>)>;
 
 /// Answers that mean "too many connections", not "this file is broken".
 fn is_throttle(e: &Error) -> bool {
-    matches!(e, Error::Status(429 | 503))
+    matches!(e, Error::Throttled { .. })
+}
+
+/// What every worker needs, cheap to clone.
+#[derive(Clone)]
+struct WorkerCtx {
+    client: Client,
+    url: String,
+    storage: Arc<dyn Storage>,
+    retry: RetryPolicy,
+    stall_timeout: std::time::Duration,
 }
 
 struct Coordinator<'a> {
@@ -133,6 +146,7 @@ impl Coordinator<'_> {
 
         // Lowered when the server refuses extra connections (429/503).
         let mut max = self.config.connections;
+        let mut throttled = 0;
         self.fill(&mut set, &mut pending, max, &workers_cancel)?;
 
         let mut ticker = tokio::time::interval(PERSIST_INTERVAL);
@@ -163,6 +177,7 @@ impl Coordinator<'_> {
                 res = set.join_next() => match res {
                     Some(Ok(_)) if cancel.is_cancelled() => break Ok(RunOutcome::Paused),
                     Some(Ok((_, Ok(())))) => {
+                        throttled = 0;
                         self.fill(&mut set, &mut pending, max, &workers_cancel)?;
                     }
                     Some(Ok((seg, Err(e)))) if is_throttle(&e) && !set.is_empty() => {
@@ -175,6 +190,21 @@ impl Coordinator<'_> {
                             error = %e,
                             "server refused a connection; reducing connections"
                         );
+                        pending.push(seg);
+                    }
+                    Some(Ok((seg, Err(e)))) if is_throttle(&e) => {
+                        // Even the last connection is refused: wait and retry with one.
+                        throttled += 1;
+                        if !self.config.retry.allows(throttled) {
+                            break Err(e);
+                        }
+                        let delay = self.config.retry.delay(throttled, retry_after(&e));
+                        tracing::warn!(error = %e, ?delay, "server refuses all connections; waiting");
+                        let _ = self.persist().await?;
+                        if !sleep_or_cancel(delay, cancel).await {
+                            break Ok(RunOutcome::Paused);
+                        }
+                        max = 1;
                         pending.push(seg);
                     }
                     Some(Ok((_, Err(e)))) => break Err(e),
@@ -223,12 +253,16 @@ impl Coordinator<'_> {
     }
 
     fn spawn(&self, set: &mut Workers, seg: Arc<Seg>, cancel: &CancellationToken) {
-        let client = self.client.clone();
-        let url = self.download.url.clone();
-        let storage = self.storage.clone();
+        let ctx = WorkerCtx {
+            client: self.client.clone(),
+            url: self.download.url.clone(),
+            storage: self.storage.clone(),
+            retry: self.config.retry.clone(),
+            stall_timeout: self.config.stall_timeout,
+        };
         let cancel = cancel.clone();
         set.spawn(async move {
-            let res = worker(client, url, storage, seg.clone(), cancel).await;
+            let res = worker(&ctx, &seg, &cancel).await;
             (seg, res)
         });
     }
@@ -308,27 +342,55 @@ impl Coordinator<'_> {
 
 /// Downloads one segment over its own connection until it reaches the
 /// segment end (which may shrink while running) or is cancelled.
-async fn worker(
-    client: Client,
-    url: String,
-    storage: Arc<dyn Storage>,
-    seg: Arc<Seg>,
-    cancel: CancellationToken,
-) -> Result<()> {
-    let from = seg.start + seg.written.load(Ordering::Acquire);
+async fn worker(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) -> Result<()> {
+    let mut failures = 0;
+    loop {
+        let before = seg.written.load(Ordering::Acquire);
+        match attempt(ctx, seg, cancel).await {
+            Ok(()) => return Ok(()),
+            // The coordinator decides how to react to throttling.
+            Err(e) if is_throttle(&e) => return Err(e),
+            Err(e) if is_retryable(&e) => {
+                if seg.written.load(Ordering::Acquire) > before {
+                    failures = 0;
+                }
+                failures += 1;
+                if !ctx.retry.allows(failures) {
+                    return Err(e);
+                }
+                let delay = ctx.retry.delay(failures, retry_after(&e));
+                tracing::info!(segment = seg.id, error = %e, failures, ?delay, "reconnecting segment");
+                if !sleep_or_cancel(delay, cancel).await {
+                    return Ok(());
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// One request for the rest of the segment.
+async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) -> Result<()> {
+    let storage = &ctx.storage;
+    let written = seg.written.load(Ordering::Acquire);
+    // Bytes received but not written by a failed attempt are fetched again.
+    seg.received.store(written, Ordering::Release);
+    let from = seg.start + written;
     let end = seg.end.load(Ordering::Acquire);
     if from > end {
         return Ok(());
     }
-    let resp = client
-        .get(&url)
-        .header(header::RANGE, format!("bytes={from}-{end}"))
-        .send()
-        .await?;
+    let resp = tokio::select! {
+        _ = cancel.cancelled() => return Ok(()),
+        r = ctx.client
+            .get(&ctx.url)
+            .header(header::RANGE, format!("bytes={from}-{end}"))
+            .send() => r?,
+    };
     match resp.status() {
         StatusCode::PARTIAL_CONTENT => {}
         s if s.is_success() => return Err(Error::RangeNotHonored),
-        s => return Err(Error::Status(s.as_u16())),
+        _ => return Err(status_error(&resp)),
     }
 
     let mut buf: Vec<u8> = Vec::with_capacity(WRITE_BUFFER);
@@ -352,14 +414,17 @@ async fn worker(
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => None,
-            next = stream.next() => Some(next),
+            next = tokio::time::timeout(ctx.stall_timeout, stream.next()) => Some(match next {
+                Ok(n) => n.map(|r| r.map_err(Error::from)),
+                Err(_) => Some(Err(Error::Stalled(ctx.stall_timeout))),
+            }),
         };
         let chunk = match next {
             None => break, // cancelled
             Some(None) => break,
             Some(Some(Err(e))) => {
                 flush(std::mem::take(&mut buf), buf_start).await?;
-                return Err(e.into());
+                return Err(e);
             }
             Some(Some(Ok(c))) => c,
         };

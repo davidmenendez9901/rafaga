@@ -2,7 +2,7 @@
 //! support or does not report a size.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use reqwest::header;
@@ -10,7 +10,7 @@ use reqwest::{Client, StatusCode};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, Download, Status};
-use crate::engine::{PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking};
+use crate::engine::{PERSIST_INTERVAL, Progress, RunOutcome, WRITE_BUFFER, blocking, status_error};
 use crate::error::{Error, Result};
 use crate::storage::Storage;
 
@@ -19,6 +19,7 @@ pub(crate) async fn run(
     client: &Client,
     storage: Arc<dyn Storage>,
     d: &Download,
+    stall_timeout: Duration,
     cancel: &CancellationToken,
     on_progress: &impl Fn(Progress),
 ) -> Result<RunOutcome> {
@@ -39,7 +40,7 @@ pub(crate) async fn run(
             offset = 0;
         }
         s if s.is_success() => {}
-        s => return Err(Error::Status(s.as_u16())),
+        _ => return Err(status_error(&resp)),
     }
     if total.is_none() && offset == 0 {
         total = resp.content_length();
@@ -56,20 +57,23 @@ pub(crate) async fn run(
         last_persist: Instant::now(),
         last_persisted: offset,
     };
-    let mut stream = resp.bytes_stream();
+    let mut stream = resp.bytes_stream().map(|r| r.map_err(Error::from));
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
                 w.persist(on_progress).await?;
                 return Ok(RunOutcome::Paused);
             }
-            next = stream.next() => next,
+            next = tokio::time::timeout(stall_timeout, stream.next()) => match next {
+                Ok(n) => n,
+                Err(_) => Some(Err(Error::Stalled(stall_timeout))),
+            },
         };
         match next {
             None => break,
             Some(Err(e)) => {
                 w.persist(on_progress).await?;
-                return Err(e.into());
+                return Err(e);
             }
             Some(Ok(bytes)) => {
                 w.buf.extend_from_slice(&bytes);
@@ -90,6 +94,9 @@ pub(crate) async fn run(
     if let Some(expected) = total
         && got != expected
     {
+        if got < expected {
+            return Err(Error::IncompleteSegment);
+        }
         return Err(Error::SizeMismatch { expected, got });
     }
     // Trim leftovers from an older, longer attempt.

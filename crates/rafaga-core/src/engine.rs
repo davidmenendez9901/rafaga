@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use crate::db::{Checksum, Db, Download, NewDownload, Status};
 use crate::error::{Error, Result};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
+use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
 
 /// Bytes buffered in memory before a positional write.
@@ -28,6 +29,10 @@ pub struct EngineConfig {
     pub connections: usize,
     /// Never create segments smaller than this when splitting.
     pub min_split: u64,
+    /// How failed requests are retried.
+    pub retry: RetryPolicy,
+    /// A connection that receives nothing for this long is reconnected.
+    pub stall_timeout: Duration,
 }
 
 impl Default for EngineConfig {
@@ -35,6 +40,8 @@ impl Default for EngineConfig {
         Self {
             connections: 8,
             min_split: 1024 * 1024,
+            retry: RetryPolicy::default(),
+            stall_timeout: Duration::from_secs(30),
         }
     }
 }
@@ -186,7 +193,12 @@ impl Engine {
     ) -> Result<RunOutcome> {
         let mut d = d.clone();
         if self.db.downloaded(d.id)? > 0 {
-            let info = probe(&self.client, &d.url).await?;
+            let Some(info) = self
+                .retrying(cancel, || probe(&self.client, &d.url), || false)
+                .await?
+            else {
+                return Ok(RunOutcome::Paused);
+            };
             check_unchanged(&d, &info)?;
             if !info.accepts_ranges && d.accepts_ranges {
                 tracing::info!(id = d.id, "server no longer supports resume; restarting");
@@ -218,15 +230,30 @@ impl Engine {
                 if self.db.segments(d.id)?.len() > 1 {
                     self.db.reset_progress(d.id)?;
                 }
-                crate::single::run(
-                    &self.db,
-                    &self.client,
-                    storage.clone(),
-                    &d,
-                    cancel,
-                    on_progress,
-                )
-                .await?
+                // Reset the failure count whenever an attempt made progress.
+                let last = std::cell::Cell::new(self.db.downloaded(d.id)?);
+                let progressed = || {
+                    let now = self.db.downloaded(d.id).unwrap_or(0);
+                    now > last.replace(now)
+                };
+                let run = self
+                    .retrying(
+                        cancel,
+                        || {
+                            crate::single::run(
+                                &self.db,
+                                &self.client,
+                                storage.clone(),
+                                &d,
+                                self.config.stall_timeout,
+                                cancel,
+                                on_progress,
+                            )
+                        },
+                        progressed,
+                    )
+                    .await?;
+                run.unwrap_or(RunOutcome::Paused)
             }
         };
         if outcome == RunOutcome::Completed
@@ -240,6 +267,41 @@ impl Engine {
             blocking(move || crate::verify::verify(storage, &expected)).await?;
         }
         Ok(outcome)
+    }
+
+    /// Runs `attempt` until it succeeds, fails for good, or `cancel` fires
+    /// (returns `None`). `progressed` resets the consecutive-failure count.
+    async fn retrying<T, Fut>(
+        &self,
+        cancel: &CancellationToken,
+        mut attempt: impl FnMut() -> Fut,
+        mut progressed: impl FnMut() -> bool,
+    ) -> Result<Option<T>>
+    where
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let policy = &self.config.retry;
+        let mut failures = 0;
+        loop {
+            match attempt().await {
+                Ok(v) => return Ok(Some(v)),
+                Err(e) if is_retryable(&e) => {
+                    if progressed() {
+                        failures = 0;
+                    }
+                    failures += 1;
+                    if !policy.allows(failures) {
+                        return Err(e);
+                    }
+                    let delay = policy.delay(failures, retry_after(&e));
+                    tracing::warn!(error = %e, failures, ?delay, "retrying");
+                    if !sleep_or_cancel(delay, cancel).await {
+                        return Ok(None);
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
     }
 
     fn ensure_space(&self, dir: &Path, needed: u64) -> Result<()> {
@@ -279,6 +341,20 @@ where
     F: FnOnce() -> std::result::Result<T, E> + Send + 'static,
 {
     tokio::task::spawn_blocking(move || f().map_err(Into::into)).await?
+}
+
+/// Maps an unsuccessful response to an error (429/503 → [`Error::Throttled`]).
+pub(crate) fn status_error(resp: &reqwest::Response) -> Error {
+    let status = resp.status().as_u16();
+    match status {
+        429 | 503 => Error::Throttled {
+            status,
+            retry_after: crate::retry::parse_retry_after(
+                resp.headers().get(reqwest::header::RETRY_AFTER),
+            ),
+        },
+        _ => Error::Status(status),
+    }
 }
 
 /// Safe resume: refuse to continue if the remote file is not the same one.

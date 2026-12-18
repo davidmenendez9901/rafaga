@@ -19,6 +19,13 @@ pub enum Error {
     ResumeBlocked(String),
     #[error("size mismatch: expected {expected} bytes, got {got}")]
     SizeMismatch { expected: u64, got: u64 },
+    #[error("server is limiting requests (HTTP {status})")]
+    Throttled {
+        status: u16,
+        retry_after: Option<std::time::Duration>,
+    },
+    #[error("no data received for {0:?}")]
+    Stalled(std::time::Duration),
     #[error("the server stopped honoring byte ranges")]
     RangeNotHonored,
     #[error("a connection closed before its segment was complete")]
