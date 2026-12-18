@@ -83,11 +83,55 @@ impl App for SocketApp<'_> {
                 .status()
                 .is_ok_and(|s| s.success())
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            let Some(host) = std::env::current_exe().ok() else {
+                return false;
+            };
+            match app_beside(&host, |p| p.is_file()) {
+                Some(app) => launch_detached(&app),
+                None => false,
+            }
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             false
         }
     }
+}
+
+/// Windows: names the app's exe may have next to `rafaga-host.exe` (Tauri
+/// installs the host as a sidecar in the app's folder; the exe takes the
+/// product name or the Cargo binary name depending on the bundler).
+pub const WINDOWS_APP_EXES: &[&str] = &["Ráfaga.exe", "rafaga-desktop.exe"];
+
+/// The app's exe in the host's folder, if one is there.
+pub fn app_beside(host: &Path, exists: impl Fn(&Path) -> bool) -> Option<std::path::PathBuf> {
+    let dir = host.parent()?;
+    WINDOWS_APP_EXES
+        .iter()
+        .map(|n| dir.join(n))
+        .find(|p| exists(p))
+}
+
+/// Starts the app so it outlives the host. Browsers run the host in a job
+/// object that is closed (killing its processes) when the host exits, so
+/// the app breaks away from it; if the job forbids that, it starts inside.
+#[cfg(windows)]
+fn launch_detached(app: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+    let spawn = |flags| {
+        std::process::Command::new(app)
+            .creation_flags(flags)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .is_ok()
+    };
+    spawn(DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB) || spawn(DETACHED_PROCESS)
 }
 
 /// Handles one message from the browser.
@@ -155,6 +199,16 @@ pub fn caller_allowed(args: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn finds_the_app_next_to_the_host() {
+        let dir = Path::new("Program Files").join("Ráfaga");
+        let host = dir.join("rafaga-host.exe");
+        let host = host.as_path();
+        let found = app_beside(host, |p| p.ends_with("rafaga-desktop.exe"));
+        assert_eq!(found, Some(dir.join("rafaga-desktop.exe")));
+        assert_eq!(app_beside(host, |_| false), None);
+    }
+
     use std::cell::Cell;
     use std::io::Cursor;
 
