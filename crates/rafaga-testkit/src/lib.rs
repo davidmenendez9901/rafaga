@@ -104,6 +104,8 @@ pub struct ServerConfig {
     pub drop_every: Option<Duration>,
     /// Stop sending (hang) after this many body bytes in each response.
     pub stall_after: Option<u64>,
+    /// Answer `403 Forbidden` for this exact path (e.g. "/old.bin"): an expired link.
+    pub forbidden_path: Option<String>,
 }
 
 impl Default for ServerConfig {
@@ -119,6 +121,7 @@ impl Default for ServerConfig {
             global_rate: None,
             drop_every: None,
             stall_after: None,
+            forbidden_path: None,
         }
     }
 }
@@ -139,6 +142,8 @@ struct Shared {
     fail_status: AtomicU64,
     /// Global token bucket: next instant the link is free.
     link_free_at: Mutex<Instant>,
+    /// Request heads, most recent last (capped).
+    heads: Mutex<Vec<String>>,
 }
 
 /// A running test server. Dropping it stops accepting new connections.
@@ -165,6 +170,7 @@ impl TestServer {
             fail_left: AtomicU64::new(0),
             fail_status: AtomicU64::new(503),
             link_free_at: Mutex::new(Instant::now()),
+            heads: Mutex::new(Vec::new()),
         });
         // Forced network drops.
         let s = shared.clone();
@@ -234,6 +240,11 @@ impl TestServer {
         self.shared.fail_left.store(n, Ordering::Relaxed);
     }
 
+    /// Raw request heads received so far (request line + headers).
+    pub fn request_heads(&self) -> Vec<String> {
+        self.shared.heads.lock().unwrap().clone()
+    }
+
     /// Number of forced drops so far.
     pub fn drops(&self) -> u64 {
         self.shared.drops.load(Ordering::Relaxed)
@@ -263,8 +274,22 @@ async fn handle(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
             return Ok(());
         };
         shared.requests.fetch_add(1, Ordering::Relaxed);
+        {
+            let mut heads = shared.heads.lock().unwrap();
+            if heads.len() >= 1000 {
+                heads.remove(0);
+            }
+            heads.push(head.clone());
+        }
         let content = shared.content.lock().unwrap().clone();
         let config = shared.config.lock().unwrap().clone();
+        let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+        if config.forbidden_path.as_deref() == Some(path.as_str()) {
+            stream
+                .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                .await?;
+            continue;
+        }
         if take_one(&shared.fail_left) {
             let status = shared.fail_status.load(Ordering::Relaxed);
             let resp =
