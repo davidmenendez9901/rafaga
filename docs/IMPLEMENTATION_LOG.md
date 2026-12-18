@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 6 — macOS integration and signed builds (started while Sprint 5's manual UI check waits for the user)
-- **Status:** in progress. Done: tray icon + error badge (8f9fad1), notification settings/actions + restart (e491af2).
-- **Next step:** launch at login (`SMAppService`, macOS 13+), clipboard URL detection while the app is focused, drag and drop of links onto the window and the Dock icon, local IPC endpoint (Unix socket) for `rafaga-host`. Then signing/notarization (needs the user's certificate).
+- **Status:** in progress. Done: tray + error badge (8f9fad1), notification settings/actions + restart (e491af2), open at login / clipboard / drag and drop (35f376b), local IPC endpoint (ace8525).
+- **Next step:** signing and notarization plumbing that needs no secrets in the repo: `scripts/release-mac.sh` (Developer ID identity from the keychain, `xcrun notarytool` keychain profile, staple, verify with `spctl`/`stapler validate`), entitlements file, and `.github/workflows/release.yml` (tags `v*`, secrets only). Running it needs the user's certificate → AC stays pending.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -46,7 +46,11 @@
 - Notifications: `NotifyPrefs` in settings (serde defaults keep old JSON loadable): per §6b row, network (off by default), only in background, group completions (4 s window → one summary), quiet hours (HH:MM, wraps midnight). Action buttons via tauri-plugin-notification action types (desktop supports them; macOS shows 2+ actions in an "Options" menu). A click emits `rafaga://focus` so the UI selects the download (and opens "paste new link" when asked). The in-app center shows the same actions.
 - Core: `Engine::restart` / `Manager::restart` (re-probe, reset progress, delete partial file) for "file changed on server"; test `restart_after_file_changed_on_server`.
 - Deviation: chrono rejected by cargo-deny (RUSTSEC-2026-0543 unmaintained) → `jiff` 1.x.
-- Manual check for the user (add to the Sprint 5 walk-through): native notification buttons and quiet hours.
+- Open at login: `SMAppService.mainAppService` via `objc2-service-management` in `login_item.rs` — the only `unsafe` in the workspace (`#![allow(unsafe_code)]` on that module, SAFETY comments). Standing decision: unsafe is allowed only for OS bindings that have no safe wrapper, isolated in one module each.
+- Clipboard: read in Rust (`tauri-plugin-clipboard-manager`, no JS permission) on window focus; only text that is exactly one http(s) link; offered once per session; setting "Offer links I copy". Add dialog prefills from it.
+- Drag and drop: window `dragDropEnabled: false` so HTML5 drops get `text/uri-list` (revisit for `.torrent` files in Sprint 12). Dock: `Info.plist` declares `public.url` and `com.apple.web-internet-location` (rank Alternate); `RunEvent::Opened` → http(s) links or `.webloc` (XML/binary plist) → Add dialog (several links are added directly).
+- IPC: crate `rafaga-ipc` (JSON lines, `v`=1, ping/show/add, 256 KiB limit, blocking client for rafaga-host). App listens on `~/Library/Application Support/app.rafaga.desktop/rafaga.sock` (0600; stale socket removed; removed on exit). Verified with `nc -U` against the built app. Follow-up: move into the App Group container (needs Team ID) in the Sprint 11 Safari spike; Windows named pipe in Sprint 17.
+- Manual check for the user (add to the Sprint 5 walk-through): native notification buttons and quiet hours; Settings → "Open Ráfaga at login" (from the built `.app`; it may show "Allow in System Settings"); copy a link then focus the window → banner; drag a link from Chrome/Safari onto the window and onto the Dock icon.
 
 ### Sprint 5 — Tauri shell and core UI (done 2026-12-18 except manual UI check; Windows build pending CI)
 
