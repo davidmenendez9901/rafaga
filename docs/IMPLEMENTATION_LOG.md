@@ -163,6 +163,7 @@
 - 2026-12-18 — Delivery order: macOS first (Stage A, Sprints 1–13), then Stage B (see plan.md §1, §6a).
 - 2026-12-18 — License: **GPL-3.0** (`GPL-3.0-or-later`).
 - 2026-12-18 — Apple Developer Program account: confirmed available.
+- 2026-12-18 — Default connections per download: **16** (user's request; was 8). Still adjustable 1–16 in Settings, CLI `-n` and the mobile app; saved settings keep their value (8c9685b).
 - 2026-12-18 — GitHub Actions is unavailable until January 2027. Workflows are written but cannot run; CI-based ACs are verified locally (macOS) and marked "pending CI" below until the first real run.
 - Security: nothing secret is committed. `.gitignore` covers `.env*` (except `.env.example`), keys, certificates, provisioning profiles; a gitleaks pre-commit hook blocks secrets. Never push without the user's explicit request.
 
