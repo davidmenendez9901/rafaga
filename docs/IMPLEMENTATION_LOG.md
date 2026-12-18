@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 11 — Safari extension (1.1), starting. Sprint 10 is implemented; its AC waits only on the user (updater key, GitHub repo, Developer ID certificate, Chrome Web Store, DNS, clean-Mac test). Earlier ACs waiting on the user: Sprint 8 manual "sleep on finish", Sprint 7 manual Chrome test, Sprint 6 Developer ID certificate, Sprint 5 manual UI check.
-- **Status:** Sprint 10 implemented: updater (b1d3bdc), data-cap fix (e074284), privacy policy + log redaction (a401c09), site (70d4c58), manual test plan `docs/TEST_PLAN_MAC.md`.
-- **Next step:** Sprint 11 spike (max 3 days, plan §7): Safari Web Extension on macOS — check `downloads` API support, native messaging to the app (`browser.runtime.sendNativeMessage` goes to the containing app's extension handler, not `rafaga-host`), cookies access, packaging inside Ráfaga.app (Xcode `safari-web-extension-converter` on `extension/`). Write results to `docs/safari.md`, then adjust Sprint 11 tasks/AC. Local builds can use the Apple Development identity; distribution needs the Team ID (waiting on the user).
+- **Status:** Sprint 11 spike done (`docs/safari.md`; plan Sprint 11 tasks and AC adjusted). Sprint 10 implemented: updater (b1d3bdc), data-cap fix (e074284), privacy (a401c09), site (70d4c58), test plan (1e07b5f).
+- **Next step:** Sprint 11 implementation in this order: (1) desktop: second IPC socket at `~/Library/Group Containers/QK8UL8V9R2.app.rafaga/rafaga.sock` (path from `rafaga-ipc`, 104-byte limit check) + `com.apple.security.application-groups` in `Entitlements.plist`; (2) extension `safari` build target (no `downloads`, `sendNativeMessage`); (3) `apps/safari/` Xcode project (generate with `xcrun safari-web-extension-converter --macos-only --swift`, keep only the extension target, bundle ID `app.rafaga.desktop.safari`, app group, handler forwarding JSON lines to the socket and launching the app); (4) `release-mac.sh` embeds + signs the appex; (5) HTML-instead-of-file detection; (6) onboarding sheet. Xcode 27 writes `project.xcproj` (JSON-like text); the converter set the app ID to `app.rafaga.<AppName>` and the extension to `<--bundle-identifier>.Extension` — fix by hand.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -29,6 +29,8 @@
   4. **Chrome Web Store:** developer account (one-time US$5), then upload `pnpm --dir extension build` with `STORE=1` (zip of `extension/dist/chrome`), using the texts and permission justifications in `docs/store/chrome-web-store.md` and the privacy URL `https://<site>/privacy/`. Send me the store's extension ID: I add it to the native host's `allowed_origins`.
   5. **Site DNS:** pick the subdomain (suggestion: `rafaga.davidmenendez.dev`). With GitHub Pages: repo Settings → Pages → source "GitHub Actions" (workflow `site.yml`), custom domain = the subdomain, and a DNS `CNAME` record `rafaga` → `<owner>.github.io`. Any other static host works too: publish the `site/` folder as is.
   6. **Full manual pass:** `docs/TEST_PLAN_MAC.md` on a clean Mac or a new macOS user (it includes the AC: install 1.0 with no warnings, then receive 1.0.1 through the updater).
+- **Team ID (confirm, 1 word).** Your Apple Development certificate says Team ID `QK8UL8V9R2` (Team IDs are public: they appear in every signed app). I am using it for the Safari App Group `QK8UL8V9R2.app.rafaga`. If your Developer ID certificate ends up under a different team, tell me. The spike left two empty sandbox folders that macOS protects (`~/Library/Containers/app.rafaga.spike.Extension`, `app.rafaga.spikeclient`); harmless, delete them from Finder if you like.
+- **Sprint 11 manual test (later, after the implementation).** Needs Safari: enable the extension, then the AC in plan.md Sprint 11. Dev builds need Safari → Settings → Advanced → "Show features for web developers", then Develop → "Allow Unsigned Extensions" (resets when Safari quits); notarized builds do not.
 - **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
 - **Sprint 6 signing (blocks the Sprint 6 AC).** Your keychain only has an "Apple Development" certificate; distribution outside the App Store needs **Developer ID Application**. Steps (≈10 min):
   1. Xcode → Settings → Accounts → your team → Manage Certificates → **+** → "Developer ID Application" (or developer.apple.com → Certificates). It lands in your login keychain.
@@ -59,6 +61,11 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 11 — Safari extension (in progress; spike done 2026-12-18)
+
+- Spike results in `docs/safari.md`. Evidence: Safari's converter on our manifest warns only about `downloads` (unsupported in Safari 27.3); Apple forums: no HttpOnly cookies; Developer ID distribution supported from Safari 18.4. Experiment with two signed Swift binaries (no provisioning profile): sandboxed client → socket in the App Group container works; → socket in Application Support is denied ("Operation not permitted").
+- **Deviation (plan adjusted):** no automatic interception in Safari, and logged-in downloads only work when the session cookies are not HttpOnly; otherwise a clear "download it in Safari" error. Sprint 11 AC rewritten accordingly in plan.md.
 
 ### Sprint 10 — Mac release (implemented 2026-12-18; AC waits for the user, see "Waiting on the user")
 

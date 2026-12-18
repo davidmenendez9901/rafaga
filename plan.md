@@ -262,9 +262,13 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
   - how to build the `.appex` with Xcode and embed and sign it inside the Tauri `.app` bundle in CI;
   - that a Developer ID–signed, notarized app (outside the Mac App Store) can ship a Safari Web Extension that users enable in Safari settings;
   - how the sandboxed appex reaches the app's local IPC endpoint (e.g. App Group container socket).
-- [ ] Safari Web Extension reusing the shared extension sources; Swift `SafariWebExtensionHandler` forwards messages to the app.
+- [x] Spike done 2026-12-18, see `docs/safari.md`: no `downloads` API (no interception), no HttpOnly cookies, Developer ID distribution works from Safari 18.4, IPC through a socket in the App Group container `QK8UL8V9R2.app.rafaga`.
+- [ ] Safari build of the shared extension sources (context menu, "download all links", popup; no `downloads` permission); `sendNativeMessage`.
+- [ ] Swift `SafariWebExtensionHandler` (Xcode project in `apps/safari/`) forwards each request to the app's group-container socket, launching the app if needed.
+- [ ] Desktop app: App Group entitlement and a second IPC socket in the group container; HTML-instead-of-file detection with the "download it in Safari" message.
+- [ ] `release-mac.sh` builds, embeds and signs the `.appex` inside `Ráfaga.app` before notarizing.
 - [ ] Onboarding screen in the app explaining how to enable the extension in Safari.
-- **AC (to be confirmed by the spike):** in Safari, "Download with Ráfaga" from the context menu on a link behind a logged-in session sends it to Ráfaga and the download completes; automatic interception works if the spike confirms the API exists.
+- **AC (adjusted by the spike):** in Safari 18.4+, from a notarized build, "Download with Ráfaga" on a link and "Download all links with Ráfaga" send downloads that complete; a download needing only non-HttpOnly cookies completes; one needing an HttpOnly session fails with the "download it in Safari" message instead of saving a login page. No automatic interception.
 
 **Sprint 12 — Torrents: librqbit integration (1.2)**
 - [ ] Spike (max 2 days): confirm librqbit lets Ráfaga enforce the shared rate limiter and queue (hooks, or wrapping its session limits). Document in `docs/torrent.md`.
