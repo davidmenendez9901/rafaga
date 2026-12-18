@@ -17,6 +17,14 @@ const en = {
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
     openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
     sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  power: {
+    onQueueFinish: "When the queue finishes", nothing: "Do nothing", sleep: "Sleep the Mac", shutdown: "Shut down the Mac",
+    oneShot: "Runs once, after a 60-second warning, then goes back to “Do nothing”.",
+    sleepIn: "The Mac will sleep in {{seconds}} s", shutdownIn: "The Mac will shut down in {{seconds}} s",
+    queueDone: "All downloads finished.", cancel: "Cancel",
+    notAllowed: "Ráfaga isn’t allowed to shut down the Mac. Allow Ráfaga to control “System Events” in System Settings → Privacy & Security → Automation.",
+    failed: "Could not sleep or shut down the Mac: {{message}}", openSettings: "Open System Settings",
+  },
   category: { video: "Video", music: "Music", programs: "Programs", documents: "Documents", archives: "Archives" },
   clipboard: { found: "Copied link:", dismiss: "Not now" },
   notif: {
@@ -25,6 +33,7 @@ const en = {
     linkExpired: "Link expired, needs a new link", fileChanged: "File changed on the server (resume blocked)",
     checksumMismatch: "Checksum mismatch", lowDiskSpace: "Low disk space (download paused)",
     waiting: "Waiting for network…", restored: "Network restored, download resumed",
+    queueFinished: "Queue finished", queueSummary: "{{completed}} completed, {{failed}} failed",
     captured: "Browser extension sent a download"
   },
 };
@@ -45,6 +54,14 @@ const es: typeof en = {
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
     openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
     sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  power: {
+    onQueueFinish: "Al terminar la cola", nothing: "No hacer nada", sleep: "Suspender el Mac", shutdown: "Apagar el Mac",
+    oneShot: "Se aplica una vez, tras un aviso de 60 segundos, y vuelve a “No hacer nada”.",
+    sleepIn: "El Mac se suspenderá en {{seconds}} s", shutdownIn: "El Mac se apagará en {{seconds}} s",
+    queueDone: "Todas las descargas terminaron.", cancel: "Cancelar",
+    notAllowed: "Ráfaga no tiene permiso para apagar el Mac. Permite que Ráfaga controle “System Events” en Ajustes del Sistema → Privacidad y seguridad → Automatización.",
+    failed: "No se pudo suspender o apagar el Mac: {{message}}", openSettings: "Abrir Ajustes del Sistema",
+  },
   category: { video: "Vídeo", music: "Música", programs: "Programas", documents: "Documentos", archives: "Comprimidos" },
   clipboard: { found: "Enlace copiado:", dismiss: "Ahora no" },
   notif: {
@@ -53,6 +70,7 @@ const es: typeof en = {
     linkExpired: "El enlace caducó, hace falta uno nuevo", fileChanged: "El archivo cambió en el servidor (no se puede reanudar)",
     checksumMismatch: "La suma de verificación no coincide", lowDiskSpace: "Poco espacio en disco (descarga en pausa)",
     waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa",
+    queueFinished: "Cola terminada", queueSummary: "{{completed}} completadas, {{failed}} con error",
     captured: "La extensión del navegador envió una descarga"
   },
 };

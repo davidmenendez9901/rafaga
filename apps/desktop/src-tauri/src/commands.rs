@@ -120,6 +120,20 @@ pub fn set_priority(
     state.manager.set_priority(id, priority).map_err(err)
 }
 
+/// Cancels the "sleep / shut down when the queue finishes" countdown.
+#[tauri::command]
+pub fn cancel_power_action(app: tauri::AppHandle) -> bool {
+    crate::power::cancel(&app)
+}
+
+/// Opens System Settings → Privacy & Security → Automation.
+#[tauri::command]
+pub fn open_automation_settings(app: tauri::AppHandle) -> CmdResult<()> {
+    app.opener()
+        .open_url(crate::power::AUTOMATION_SETTINGS_URL, None::<&str>)
+        .map_err(err)
+}
+
 /// Drag-to-reorder: `ids` go first, in this order.
 #[tauri::command]
 pub fn reorder(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<()> {

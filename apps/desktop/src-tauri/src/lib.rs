@@ -7,6 +7,7 @@ mod login_item;
 mod native_host;
 mod notify;
 mod platform;
+mod power;
 mod settings;
 mod tray;
 
@@ -63,6 +64,7 @@ pub fn run() {
             let manager = tauri::async_runtime::block_on(async { Manager::new(engine) })?;
             manager.set_max_concurrent(settings.max_concurrent);
             forward_events(app.handle().clone(), manager.clone());
+            app.manage(power::Pending::default());
             app.manage(AppState {
                 manager: manager.clone(),
                 _log_guard: log_guard,
@@ -107,6 +109,8 @@ pub fn run() {
             commands::pause_all,
             commands::resume_all,
             commands::set_priority,
+            commands::cancel_power_action,
+            commands::open_automation_settings,
             commands::reorder,
             commands::open_file,
             commands::restart,
@@ -294,6 +298,10 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
                 Event::Removed { .. } => tray::set_errors(&app, failed_count(&manager)),
                 Event::Completed { file_path, .. } => {
                     platform::mark_quarantined(file_path);
+                }
+                Event::QueueFinished { .. } => {
+                    let action = Settings::load(manager.engine().db()).on_queue_finish;
+                    power::schedule(&app, action);
                 }
                 _ => {}
             }

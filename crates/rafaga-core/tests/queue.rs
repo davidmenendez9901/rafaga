@@ -212,3 +212,74 @@ async fn files_land_in_their_category_folders() {
     assert!(docs.join("paper.pdf").is_file());
     assert!(tmp.path().join("notes").is_file());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn queue_finished_is_reported_once_and_not_after_a_pause() {
+    let server = TestServer::start(
+        Content::Generated {
+            len: 64 * 1024,
+            seed: 4,
+        },
+        ServerConfig::default(),
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager();
+    m.set_max_concurrent(1);
+    let mut rx = m.subscribe();
+    for i in 0..3 {
+        m.add(
+            &server.url("q.bin"),
+            &opts(tmp.path(), &format!("q{i}.bin")),
+            true,
+        )
+        .await
+        .unwrap();
+    }
+    let mut finished = Vec::new();
+    let mut completed = 0;
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while completed < 3 || finished.is_empty() {
+            match rx.recv().await {
+                Ok(Event::Completed { .. }) => completed += 1,
+                Ok(Event::QueueFinished { completed, failed }) => {
+                    finished.push((completed, failed))
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    // Nothing else arrives.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    while let Ok(e) = rx.try_recv() {
+        if let Event::QueueFinished { completed, failed } = e {
+            finished.push((completed, failed));
+        }
+    }
+    assert_eq!(finished, [(3, 0)]);
+
+    // A user pause is not "queue finished".
+    let slow = TestServer::start(
+        Content::Generated {
+            len: 1024 * 1024,
+            seed: 5,
+        },
+        ServerConfig {
+            rate: Some(64 * 1024),
+            ..Default::default()
+        },
+    )
+    .await;
+    let id = m
+        .add(&slow.url("s.bin"), &opts(tmp.path(), "s.bin"), true)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    m.pause(id).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    while let Ok(e) = rx.try_recv() {
+        assert!(!matches!(e, Event::QueueFinished { .. }), "{e:?}");
+    }
+}

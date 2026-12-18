@@ -43,6 +43,7 @@ export function NotificationCenter(props: {
               <li key={`${n.at}-${i}`} className={`notice notice-${n.key}`} onClick={() => alive && props.onSelect(n.id)}>
                 <div className="notice-title">{t(`notif.${n.key}`)}</div>
                 <div className="notice-name">{n.name}</div>
+                {n.counts && <div className="notice-name">{t("notif.queueSummary", n.counts)}</div>}
                 {n.detail && <div className="notice-detail">{n.detail}</div>}
                 <time>{time.format(n.at)}</time>
                 {alive && (NOTICE_ACTIONS[n.key] ?? []).length > 0 && (

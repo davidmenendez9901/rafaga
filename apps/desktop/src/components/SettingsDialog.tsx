@@ -24,6 +24,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
     ["checksumMismatch", "notif.checksumMismatch"],
     ["lowDiskSpace", "notif.lowDiskSpace"],
     ["network", "settings.networkEvents"],
+    ["queueFinished", "notif.queueFinished"],
   ];
   return (
     <Modal title={t("settings.title")} onClose={props.onCancel}>
@@ -100,6 +101,15 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
             )}
           </label>
         )}
+        <label>
+          {t("power.onQueueFinish")}
+          <select value={s.onQueueFinish} onChange={(e) => set("onQueueFinish", e.target.value as Settings["onQueueFinish"])}>
+            <option value="nothing">{t("power.nothing")}</option>
+            <option value="sleep">{t("power.sleep")}</option>
+            <option value="shutdown">{t("power.shutdown")}</option>
+          </select>
+          {s.onQueueFinish !== "nothing" && <span className="muted small">{t("power.oneShot")}</span>}
+        </label>
         <label className="check">
           <input type="checkbox" checked={s.sortByType} onChange={(e) => set("sortByType", e.target.checked)} />
           {t("settings.sortByType")}

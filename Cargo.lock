@@ -3308,6 +3308,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
  "xattr",
 ]

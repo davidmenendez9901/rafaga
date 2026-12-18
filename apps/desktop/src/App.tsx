@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, onAddUrls, onFocus, type DownloadView, type Settings } from "./api";
+import { api, onAddUrls, onFocus, onPower, onPowerError, type DownloadView, type PowerCountdown as Countdown, type PowerError, type Settings } from "./api";
 import { systemLanguage } from "./i18n";
 import { useDownloads } from "./store";
 import { Sidebar, type Filter } from "./components/Sidebar";
@@ -12,6 +12,7 @@ import { AddDialog } from "./components/AddDialog";
 import { RefreshDialog } from "./components/RefreshDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { NotificationCenter } from "./components/NotificationCenter";
+import { PowerCountdown } from "./components/PowerCountdown";
 
 type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "refresh"; download: DownloadView } | null;
 
@@ -37,6 +38,8 @@ export default function App() {
   const [showNotices, setShowNotices] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState<Countdown | null>(null);
+  const [powerError, setPowerError] = useState<PowerError | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [offered] = useState(() => new Set<string>());
   const [dragging, setDragging] = useState(false);
@@ -63,8 +66,10 @@ export default function App() {
 
   useEffect(() => {
     const unlisten = onAddUrls((urls) => void receiveLinks(urls));
+    const unPower = onPower(setCountdown);
+    const unPowerError = onPowerError(setPowerError);
     return () => {
-      void unlisten.then((f) => f());
+      for (const u of [unlisten, unPower, unPowerError]) void u.then((f) => f());
     };
   }, []);
 
@@ -184,6 +189,29 @@ export default function App() {
         <div className="banner" role="alert" onClick={() => setError(null)}>
           {error}
         </div>
+      )}
+      {powerError && (
+        <div className="banner" role="alert">
+          <span>{powerError.kind === "notAllowed" ? t("power.notAllowed") : t("power.failed", { message: powerError.message })}</span>
+          {powerError.kind === "notAllowed" && (
+            <button className="btn small primary" onClick={() => run(api.openAutomationSettings())}>
+              {t("power.openSettings")}
+            </button>
+          )}
+          <button className="btn small" onClick={() => setPowerError(null)}>
+            {t("clipboard.dismiss")}
+          </button>
+        </div>
+      )}
+      {countdown && (
+        <PowerCountdown
+          countdown={countdown}
+          onCancel={() => {
+            setCountdown(null);
+            void run(api.cancelPowerAction());
+          }}
+          onDone={() => setCountdown(null)}
+        />
       )}
       <div className="body">
         <Sidebar filter={filter} counts={counts} onChange={setFilter} />

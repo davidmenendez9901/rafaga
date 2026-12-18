@@ -13,6 +13,8 @@ export interface Notice {
   key: string; // i18n key under notif.*
   name: string;
   detail?: string;
+  /** Queue finished summary. */
+  counts?: { completed: number; failed: number };
 }
 
 const HISTORY_KEY = "rafaga.notifications";
@@ -98,6 +100,10 @@ export function useDownloads() {
           });
         }
         scheduleRefresh();
+      }
+      if (e.type === "queueFinished") {
+        pushNotice({ at: Date.now(), id: 0, key: "queueFinished", name: "", counts: { completed: e.completed, failed: e.failed } });
+        return;
       }
       const key = noticeKey(e);
       if (key) {

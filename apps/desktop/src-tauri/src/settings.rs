@@ -24,6 +24,8 @@ pub struct Settings {
     pub notify: NotifyPrefs,
     /// Offer to add a link found in the clipboard when the window is focused.
     pub watch_clipboard: bool,
+    /// Sleep or shut down when the queue finishes (one-shot: resets after it runs).
+    pub on_queue_finish: crate::power::PowerAction,
     /// Sort new downloads into folders by file type.
     pub sort_by_type: bool,
     /// Custom folder per type; missing ones use `<download dir>/<Type>`.
@@ -42,6 +44,8 @@ pub struct NotifyPrefs {
     pub low_disk_space: bool,
     /// "Waiting for network" / "network restored": in-app only by default.
     pub network: bool,
+    /// "Queue finished".
+    pub queue_finished: bool,
     /// Skip native notifications while the Ráfaga window is focused.
     pub only_in_background: bool,
     /// Several completions close together become one summary.
@@ -62,6 +66,7 @@ impl Default for NotifyPrefs {
             checksum_mismatch: true,
             low_disk_space: true,
             network: false,
+            queue_finished: true,
             only_in_background: false,
             group_completed: true,
             quiet_hours: false,
@@ -93,6 +98,7 @@ impl Default for Settings {
             notify: NotifyPrefs::default(),
             watch_clipboard: true,
             sort_by_type: true,
+            on_queue_finish: crate::power::PowerAction::Nothing,
             category_dirs: BTreeMap::new(),
         }
     }

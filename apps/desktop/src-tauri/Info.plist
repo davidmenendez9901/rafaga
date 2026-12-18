@@ -20,5 +20,8 @@
       </array>
     </dict>
   </array>
+  <!-- Shown when "shut down when the queue finishes" asks System Events. -->
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Ráfaga shuts down your Mac when the download queue finishes, only if you turned that on.</string>
 </dict>
 </plist>

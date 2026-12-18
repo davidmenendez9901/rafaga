@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Download, Priority, Status};
-use crate::engine::{AddOptions, Engine};
+use crate::engine::{AddOptions, Engine, RunOutcome};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::queue::{self, Candidate};
@@ -65,6 +65,9 @@ pub struct Manager {
     generation: AtomicU64,
     /// Set by `shutdown`: nothing new starts.
     closing: AtomicBool,
+    /// Outcomes since the queue was last idle, for [`Event::QueueFinished`].
+    batch_completed: AtomicU32,
+    batch_failed: AtomicU32,
 }
 
 impl Manager {
@@ -84,6 +87,8 @@ impl Manager {
             max_concurrent: AtomicUsize::new(DEFAULT_MAX_CONCURRENT),
             generation: AtomicU64::new(0),
             closing: AtomicBool::new(false),
+            batch_completed: AtomicU32::new(0),
+            batch_failed: AtomicU32::new(0),
         }))
     }
 
@@ -165,7 +170,12 @@ impl Manager {
         let token = cancel.clone();
         let task = self.runtime.spawn(async move {
             // The engine stores the final status and emits the events.
-            let _ = me.engine.run(id, token, |_| {}).await;
+            let outcome = me.engine.run(id, token, |_| {}).await;
+            match outcome {
+                Ok(RunOutcome::Completed) => me.batch_completed.fetch_add(1, Ordering::Relaxed),
+                Ok(RunOutcome::Paused) => 0,
+                Err(_) => me.batch_failed.fetch_add(1, Ordering::Relaxed),
+            };
             {
                 let mut running = me.running.lock().unwrap();
                 if running.get(&id).is_some_and(|r| r.generation == generation) {
@@ -173,6 +183,9 @@ impl Manager {
                 }
             }
             me.pump();
+            if !matches!(outcome, Ok(RunOutcome::Paused)) {
+                me.check_finished();
+            }
         });
         running.insert(
             id,
@@ -182,6 +195,32 @@ impl Manager {
                 generation,
             },
         );
+    }
+
+    /// Emits [`Event::QueueFinished`] when nothing runs or waits any more.
+    fn check_finished(&self) {
+        if self.closing.load(Ordering::Relaxed) {
+            return;
+        }
+        let idle = {
+            let mut running = self.running.lock().unwrap();
+            // The finishing task already removed itself.
+            running.retain(|_, r| !r.task.is_finished());
+            running.is_empty()
+        };
+        let waiting = self
+            .engine
+            .db()
+            .list()
+            .map(|l| l.iter().any(|d| d.status == Status::Queued))
+            .unwrap_or(true);
+        if idle && !waiting {
+            let completed = self.batch_completed.swap(0, Ordering::Relaxed);
+            let failed = self.batch_failed.swap(0, Ordering::Relaxed);
+            if completed + failed > 0 {
+                self.engine.emit(Event::QueueFinished { completed, failed });
+            }
+        }
     }
 
     pub fn set_priority(self: &Arc<Self>, id: i64, priority: Priority) -> Result<()> {

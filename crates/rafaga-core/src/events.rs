@@ -43,6 +43,10 @@ pub enum Event {
     /// §6b "Network restored, downloads resumed" (in-app only by default).
     #[serde(rename_all = "camelCase")]
     NetworkRestored { id: i64 },
+    /// §6b "Queue finished": the last running download ended (completed or
+    /// failed) and nothing is waiting. Not sent when the user paused it.
+    #[serde(rename_all = "camelCase")]
+    QueueFinished { completed: u32, failed: u32 },
     /// A download was removed from the list.
     #[serde(rename_all = "camelCase")]
     Removed { id: i64 },

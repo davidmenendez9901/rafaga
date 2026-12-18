@@ -13,6 +13,15 @@ export const CATEGORY_FOLDER: Record<Category, string> = {
   documents: "Documents",
   archives: "Archives",
 };
+export type PowerAction = "nothing" | "sleep" | "shutdown";
+export interface PowerCountdown {
+  action: PowerAction;
+  seconds: number;
+}
+export interface PowerError {
+  kind: "notAllowed" | "failed";
+  message: string;
+}
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
@@ -43,6 +52,7 @@ export type CoreEvent =
   | { type: "failed"; id: number; kind: FailureKind; message: string }
   | { type: "waitingForNetwork"; id: number }
   | { type: "networkRestored"; id: number }
+  | { type: "queueFinished"; completed: number; failed: number }
   | { type: "removed"; id: number };
 
 export interface NotifyPrefs {
@@ -53,6 +63,7 @@ export interface NotifyPrefs {
   checksumMismatch: boolean;
   lowDiskSpace: boolean;
   network: boolean;
+  queueFinished: boolean;
   onlyInBackground: boolean;
   groupCompleted: boolean;
   quietHours: boolean;
@@ -70,6 +81,7 @@ export interface Settings {
   notify: NotifyPrefs;
   watchClipboard: boolean;
   sortByType: boolean;
+  onQueueFinish: PowerAction;
   categoryDirs: Partial<Record<Category, string>>;
 }
 
@@ -93,6 +105,8 @@ export const api = {
   pause: (id: number) => invoke<void>("pause", { id }),
   setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
   reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
+  cancelPowerAction: () => invoke<boolean>("cancel_power_action"),
+  openAutomationSettings: () => invoke<void>("open_automation_settings"),
   remove: (id: number, deleteFile: boolean) => invoke<void>("remove", { id, deleteFile }),
   refreshUrl: (id: number, url: string) => invoke<void>("refresh_url", { id, url }),
   pauseAll: () => invoke<void>("pause_all"),
@@ -115,6 +129,14 @@ export function onFocus(cb: (f: Focus) => void): Promise<UnlistenFn> {
 
 export function onCaptured(cb: (id: number) => void): Promise<UnlistenFn> {
   return listen<number>("rafaga://captured", (e) => cb(e.payload));
+}
+
+export function onPower(cb: (c: PowerCountdown) => void): Promise<UnlistenFn> {
+  return listen<PowerCountdown>("rafaga://power", (e) => cb(e.payload));
+}
+
+export function onPowerError(cb: (e: PowerError) => void): Promise<UnlistenFn> {
+  return listen<PowerError>("rafaga://power-error", (e) => cb(e.payload));
 }
 
 export function onAddUrls(cb: (urls: string[]) => void): Promise<UnlistenFn> {

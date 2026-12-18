@@ -23,6 +23,7 @@ pub enum Kind {
     Completed,
     Failed(FailureKind),
     Network,
+    QueueFinished,
 }
 
 impl Kind {
@@ -31,6 +32,7 @@ impl Kind {
             Event::Completed { .. } => Some(Kind::Completed),
             Event::Failed { kind, .. } => Some(Kind::Failed(*kind)),
             Event::WaitingForNetwork { .. } | Event::NetworkRestored { .. } => Some(Kind::Network),
+            Event::QueueFinished { .. } => Some(Kind::QueueFinished),
             _ => None,
         }
     }
@@ -39,6 +41,7 @@ impl Kind {
         match self {
             Kind::Completed => p.completed,
             Kind::Network => p.network,
+            Kind::QueueFinished => p.queue_finished,
             Kind::Failed(FailureKind::Generic) => p.failed,
             Kind::Failed(FailureKind::LinkExpired) => p.link_expired,
             Kind::Failed(FailureKind::FileChanged) => p.file_changed,
@@ -55,6 +58,7 @@ impl Kind {
             Kind::Failed(FailureKind::FileChanged) => Some("fileChanged"),
             Kind::Failed(FailureKind::LowDiskSpace) => Some("lowDisk"),
             Kind::Network => None,
+            Kind::QueueFinished => Some("queueFinished"),
         }
     }
 }
@@ -97,6 +101,9 @@ struct Texts {
     low_disk: &'static str,
     waiting: &'static str,
     restored: &'static str,
+    queue_finished: &'static str,
+    queue_summary: fn(u32, u32) -> String,
+    open_folder: &'static str,
     open: &'static str,
     show: &'static str,
     retry: &'static str,
@@ -118,6 +125,12 @@ fn texts(lang: &str) -> Texts {
             low_disk: "Poco espacio en disco",
             waiting: "Esperando a la red…",
             restored: "Red restablecida",
+            queue_finished: "Cola terminada",
+            queue_summary: |c, f| match f {
+                0 => format!("{c} completadas"),
+                f => format!("{c} completadas, {f} con error"),
+            },
+            open_folder: "Abrir carpeta",
             open: "Abrir",
             show: "Mostrar en carpeta",
             retry: "Reintentar",
@@ -137,6 +150,12 @@ fn texts(lang: &str) -> Texts {
             low_disk: "Low disk space",
             waiting: "Waiting for network…",
             restored: "Network restored",
+            queue_finished: "Queue finished",
+            queue_summary: |c, f| match f {
+                0 => format!("{c} completed"),
+                f => format!("{c} completed, {f} failed"),
+            },
+            open_folder: "Open folder",
             open: "Open",
             show: "Show in folder",
             retry: "Retry",
@@ -164,6 +183,9 @@ pub fn register_actions(app: &AppHandle, lang: &str) {
             .build(),
         ActionType::builder("fileChanged")
             .actions(vec![a("restart", t.restart), a("delete", t.delete)])
+            .build(),
+        ActionType::builder("queueFinished")
+            .actions(vec![a("openFolder", t.open_folder)])
             .build(),
         ActionType::builder("lowDisk")
             .actions(vec![a("show", t.show)])
@@ -204,6 +226,11 @@ pub fn on_action(app: &AppHandle, performed: &ActionPerformed) {
                     tracing::warn!(id, error = %e, "restart from notification failed");
                 }
             });
+        }
+        "openFolder" => {
+            use tauri_plugin_opener::OpenerExt;
+            let dir = Settings::load(manager.engine().db()).download_dir;
+            let _ = app.opener().open_path(dir.to_string_lossy(), None::<&str>);
         }
         "delete" if id > 0 => {
             tauri::async_runtime::spawn(async move {
@@ -288,6 +315,14 @@ impl Notifier {
             }
             Event::WaitingForNetwork { id } => self.send(*id, kind, t.waiting, &name(*id)),
             Event::NetworkRestored { id } => self.send(*id, kind, t.restored, &name(*id)),
+            Event::QueueFinished { completed, failed } => {
+                self.send(
+                    0,
+                    kind,
+                    t.queue_finished,
+                    &(t.queue_summary)(*completed, *failed),
+                );
+            }
             _ => {}
         }
     }
@@ -330,7 +365,7 @@ impl Notifier {
             .id(i32::try_from(id).unwrap_or(0))
             .title(title)
             .body(body);
-        if id > 0
+        if (id > 0 || kind == Kind::QueueFinished)
             && let Some(t) = kind.action_type()
         {
             b = b.action_type_id(t);
