@@ -357,3 +357,51 @@ async fn slow_preset_completes_through_drops() {
     let path = e.db().get(id).unwrap().unwrap().file_path;
     assert_eq!(file_sha(&path), sha(len, 10));
 }
+
+/// Runs a slow-mode download over a link of `rate` B/s that drops every
+/// `drop_every`, and checks the result byte for byte.
+async fn slow_link_with_drops(len: u64, rate: u64, drop_every: Duration, min_drops: u64) {
+    let server = TestServer::start(
+        Content::Generated { len, seed: 50 },
+        ServerConfig {
+            global_rate: Some(rate),
+            drop_every: Some(drop_every),
+            ..Default::default()
+        },
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let e = Engine::with_config(
+        Arc::new(Db::open_in_memory().unwrap()),
+        Arc::new(FsBackend),
+        EngineConfig::slow(),
+    )
+    .unwrap();
+    let id = e
+        .add(&server.url("slow.bin"), &opts(tmp.path()))
+        .await
+        .unwrap();
+    let limit = Duration::from_secs_f64(len as f64 / rate as f64 * 2.0 + 30.0);
+    let out = tokio::time::timeout(limit, e.run(id, CancellationToken::new(), |_| {}))
+        .await
+        .expect("download did not finish in time")
+        .unwrap();
+    assert_eq!(out, RunOutcome::Completed);
+    assert!(server.drops() >= min_drops, "only {} drops", server.drops());
+    let path = e.db().get(id).unwrap().unwrap().file_path;
+    assert_eq!(file_sha(&path), sha(len, 50));
+}
+
+/// Sprint 4 AC, time-compressed: 50 KB/s link, drop every 2 s.
+#[tokio::test(flavor = "multi_thread")]
+async fn ac_fast_50kbps_with_frequent_drops() {
+    slow_link_with_drops(300 * 1024, 50 * 1024, Duration::from_secs(2), 2).await;
+}
+
+/// Sprint 4 AC at real scale: 50 KB/s link, forced drop every minute (~85 s).
+/// `cargo test -p rafaga-core --test unstable -- --ignored ac_real`
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn ac_real_50kbps_drop_every_minute() {
+    slow_link_with_drops(4 * 1024 * 1024, 50 * 1024, Duration::from_secs(60), 1).await;
+}
