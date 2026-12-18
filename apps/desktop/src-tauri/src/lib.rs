@@ -4,6 +4,7 @@ mod commands;
 mod ipc;
 mod links;
 mod login_item;
+mod native_host;
 mod notify;
 mod platform;
 mod settings;
@@ -73,6 +74,16 @@ pub fn run() {
             }
             tray::set_errors(app.handle(), failed_count(&manager));
             start_ipc(app.handle().clone(), manager);
+            match (native_host::bundled_host(), dirs::home_dir()) {
+                (Some(host), Some(home)) => {
+                    for f in native_host::register(&home, &host) {
+                        tracing::info!(file = %f.display(), "registered native messaging host");
+                    }
+                }
+                _ => {
+                    tracing::info!("rafaga-host not bundled (dev build?): browsers not registered")
+                }
+            }
             Ok(())
         })
         // Closing the window keeps downloads running in the menu bar.

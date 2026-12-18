@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "app.rafaga.desktop",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "pnpm build:host && pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "pnpm build:host && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -27,7 +27,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "category": "Utility",
     "copyright": "GPL-3.0-or-later",
     "icon": [
@@ -39,6 +42,9 @@
     ],
     "macOS": {
       "minimumSystemVersion": "13.0"
-    }
+    },
+    "externalBin": [
+      "binaries/rafaga-host"
+    ]
   }
 }

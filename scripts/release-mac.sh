@@ -43,6 +43,7 @@ mkdir -p "$OUT"
 echo "==> build and sign the app (hardened runtime) with: ${IDENTITY%% (*} (…)"
 APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --dir apps/desktop tauri build --bundles app
 
+[[ -s "$APP/Contents/MacOS/rafaga-host" ]] || die "rafaga-host missing or placeholder in the bundle"
 codesign --verify --deep --strict --verbose=2 "$APP"
 grep -q "flags=.*runtime" <<<"$(codesign -dv "$APP" 2>&1)" || die "hardened runtime missing"
 
