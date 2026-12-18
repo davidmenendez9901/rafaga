@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type LoginItem, type NotifyPrefs, type Settings } from "../api";
+import { api, CATEGORIES, CATEGORY_FOLDER, type Category, type LoginItem, type NotifyPrefs, type Settings } from "../api";
 import { Modal } from "./Modal";
 
 export function SettingsDialog(props: { settings: Settings; onCancel: () => void; onSave: (s: Settings) => Promise<void> }) {
@@ -13,6 +13,8 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
     void api.getLoginItem().then(setLogin);
   }, []);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+  const catDir = (c: Category) => s.categoryDirs[c] || `${s.downloadDir.replace(/\/+$/, "")}/${CATEGORY_FOLDER[c]}`;
+  const setCat = (c: Category, dir: string) => setS((x) => ({ ...x, categoryDirs: { ...x.categoryDirs, [c]: dir } }));
   const setN = <K extends keyof NotifyPrefs>(k: K, v: NotifyPrefs[K]) => setS((x) => ({ ...x, notify: { ...x.notify, [k]: v } }));
   const events: [keyof NotifyPrefs, string][] = [
     ["completed", "notif.completed"],
@@ -97,6 +99,31 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
               </button>
             )}
           </label>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={s.sortByType} onChange={(e) => set("sortByType", e.target.checked)} />
+          {t("settings.sortByType")}
+        </label>
+        {s.sortByType && (
+          <fieldset className="notify-prefs category-dirs">
+            {CATEGORIES.map((c) => (
+              <div key={c} className="input-row">
+                <span className="cat-name">{t(`category.${c}`)}</span>
+                <input value={catDir(c)} onChange={(e) => setCat(c, e.target.value)} spellCheck={false} aria-label={t(`category.${c}`)} />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    const picked = await open({ directory: true, defaultPath: catDir(c) });
+                    if (typeof picked === "string") setCat(c, picked);
+                  }}
+                >
+                  {t("actions.choose")}
+                </button>
+              </div>
+            ))}
+            <span className="muted small">{t("settings.sortByTypeHint")}</span>
+          </fieldset>
         )}
         <label className="check">
           <input type="checkbox" checked={s.watchClipboard} onChange={(e) => set("watchClipboard", e.target.checked)} />

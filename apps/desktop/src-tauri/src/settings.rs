@@ -1,7 +1,9 @@
 //! User settings stored in the core database's `settings` table.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rafaga_core::Category;
 use rafaga_core::db::Db;
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +24,10 @@ pub struct Settings {
     pub notify: NotifyPrefs,
     /// Offer to add a link found in the clipboard when the window is focused.
     pub watch_clipboard: bool,
+    /// Sort new downloads into folders by file type.
+    pub sort_by_type: bool,
+    /// Custom folder per type; missing ones use `<download dir>/<Type>`.
+    pub category_dirs: BTreeMap<Category, PathBuf>,
 }
 
 /// Which §6b events show a native notification, and when.
@@ -86,6 +92,8 @@ impl Default for Settings {
             notifications: true,
             notify: NotifyPrefs::default(),
             watch_clipboard: true,
+            sort_by_type: true,
+            category_dirs: BTreeMap::new(),
         }
     }
 }
@@ -112,6 +120,25 @@ impl Settings {
         Ok(db.set_setting(KEY, &json)?)
     }
 
+    /// Target folder for each file type (empty when sorting is off).
+    pub fn category_dirs(&self) -> Vec<(Category, PathBuf)> {
+        if !self.sort_by_type {
+            return Vec::new();
+        }
+        Category::ALL
+            .into_iter()
+            .map(|c| {
+                let dir = self
+                    .category_dirs
+                    .get(&c)
+                    .filter(|d| d.is_absolute())
+                    .cloned()
+                    .unwrap_or_else(|| self.download_dir.join(c.folder_name()));
+                (c, dir)
+            })
+            .collect()
+    }
+
     /// Clamps values coming from the UI.
     pub fn sanitized(mut self) -> Self {
         self.connections = self.connections.clamp(1, rafaga_core::MAX_CONNECTIONS);
@@ -136,6 +163,27 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn category_dirs_default_to_subfolders_and_honor_overrides() {
+        let mut s = Settings {
+            download_dir: PathBuf::from("/d"),
+            ..Default::default()
+        };
+        s.category_dirs
+            .insert(Category::Video, PathBuf::from("/movies"));
+        s.category_dirs
+            .insert(Category::Music, PathBuf::from("relative"));
+        let dirs = s.category_dirs();
+        let get = |c| dirs.iter().find(|(k, _)| *k == c).unwrap().1.clone();
+        assert_eq!(get(Category::Video), PathBuf::from("/movies"));
+        assert_eq!(get(Category::Music), PathBuf::from("/d/Music"));
+        assert_eq!(get(Category::Archives), PathBuf::from("/d/Archives"));
+        s.sort_by_type = false;
+        assert!(s.category_dirs().is_empty());
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(json.contains("\"sortByType\":true"));
+    }
 
     #[test]
     fn roundtrip_and_sanitize() {

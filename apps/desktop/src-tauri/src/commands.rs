@@ -32,13 +32,16 @@ pub async fn add(
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("only http and https links are supported".into());
     }
-    let dir = match dir {
-        Some(d) => d,
-        None => Settings::load(state.manager.engine().db()).download_dir,
+    let settings = Settings::load(state.manager.engine().db());
+    // A folder picked in the dialog wins over sorting by type.
+    let (dir, category_dirs) = match dir {
+        Some(d) if d != settings.download_dir => (d, Vec::new()),
+        _ => (settings.download_dir.clone(), settings.category_dirs()),
     };
     let opts = AddOptions {
         dir,
         file_name: file_name.filter(|n| !n.trim().is_empty()),
+        category_dirs,
         ..Default::default()
     };
     state.manager.add(url, &opts, start).await.map_err(err)

@@ -167,3 +167,48 @@ async fn pause_all_empties_the_queue_and_limit_changes_apply() {
     assert_eq!(m.get(ids[2]).unwrap().status, Status::Paused);
     m.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_land_in_their_category_folders() {
+    let server = TestServer::start(
+        Content::Generated {
+            len: 64 * 1024,
+            seed: 3,
+        },
+        ServerConfig::default(),
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager();
+    let mut rx = m.subscribe();
+    let video = tmp.path().join("Video");
+    let docs = tmp.path().join("Mis documentos");
+    let base = AddOptions {
+        dir: tmp.path().to_path_buf(),
+        category_dirs: vec![
+            (rafaga_core::Category::Video, video.clone()),
+            (rafaga_core::Category::Documents, docs.clone()),
+        ],
+        ..Default::default()
+    };
+    for name in ["clip.mp4", "paper.pdf", "notes"] {
+        let o = AddOptions {
+            file_name: Some(name.into()),
+            ..base.clone()
+        };
+        m.add(&server.url("x.bin"), &o, true).await.unwrap();
+    }
+    let mut done = 0;
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while done < 3 {
+            if let Ok(Event::Completed { .. }) = rx.recv().await {
+                done += 1;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(video.join("clip.mp4").is_file());
+    assert!(docs.join("paper.pdf").is_file());
+    assert!(tmp.path().join("notes").is_file());
+}

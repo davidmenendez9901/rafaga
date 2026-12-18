@@ -3,6 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Status = "queued" | "downloading" | "paused" | "completed" | "failed";
+export type Category = "video" | "music" | "programs" | "documents" | "archives";
+export const CATEGORIES: Category[] = ["video", "music", "programs", "documents", "archives"];
+/** Default sub-folder names (match `Category::folder_name` in the core). */
+export const CATEGORY_FOLDER: Record<Category, string> = {
+  video: "Video",
+  music: "Music",
+  programs: "Programs",
+  documents: "Documents",
+  archives: "Archives",
+};
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
@@ -59,6 +69,8 @@ export interface Settings {
   notifications: boolean;
   notify: NotifyPrefs;
   watchClipboard: boolean;
+  sortByType: boolean;
+  categoryDirs: Partial<Record<Category, string>>;
 }
 
 export interface LoginItem {

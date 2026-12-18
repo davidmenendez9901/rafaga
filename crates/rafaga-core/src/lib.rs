@@ -2,6 +2,7 @@
 //!
 //! All download logic lives here; UIs (desktop, Android, CLI) are thin layers on top.
 
+pub mod categories;
 pub mod db;
 pub mod engine;
 pub mod error;
@@ -16,6 +17,7 @@ mod single;
 pub mod storage;
 mod verify;
 
+pub use categories::Category;
 pub use db::Priority;
 pub use engine::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
 pub use error::{Error, Result};

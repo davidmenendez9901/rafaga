@@ -197,8 +197,10 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
                                 Ok(u) => u,
                                 Err(e) => return Response::error(e),
                             };
+                            let settings = Settings::load(manager.engine().db());
                             let opts = rafaga_core::AddOptions {
-                                dir: Settings::load(manager.engine().db()).download_dir,
+                                category_dirs: settings.category_dirs(),
+                                dir: settings.download_dir,
                                 file_name: file_name.and_then(|n| crate::links::clean_name(&n)),
                                 request: rafaga_core::db::RequestOptions {
                                     referer,

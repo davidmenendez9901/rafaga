@@ -9,6 +9,7 @@ use reqwest::Client;
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
+use crate::categories::Category;
 use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
 use crate::error::{Error, Result};
 use crate::events::{Event, FailureKind};
@@ -87,6 +88,9 @@ pub struct AddOptions {
     pub checksum: Option<Checksum>,
     /// Referer, user agent and cookies to send.
     pub request: RequestOptions,
+    /// Folders by file type: a file whose [`Category`] is listed here goes
+    /// to that folder instead of `dir`.
+    pub category_dirs: Vec<(Category, PathBuf)>,
 }
 
 /// Progress snapshot passed to the progress callback.
@@ -184,16 +188,19 @@ impl Engine {
     /// Probes `url` and registers a queued download. Does not start it.
     pub async fn add(&self, url: &str, opts: &AddOptions) -> Result<i64> {
         let info = probe(&self.client, url, &opts.request).await?;
-        if let Some(size) = info.total_size {
-            self.ensure_space(&opts.dir, size)?;
-        }
         let name = opts
             .file_name
             .as_deref()
             .map(sanitize_file_name)
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| info.file_name.clone());
-        let file_path = self.unique_path(&opts.dir, &name)?;
+        let dir = Category::of(&name)
+            .and_then(|c| opts.category_dirs.iter().find(|(k, _)| *k == c))
+            .map_or(opts.dir.as_path(), |(_, d)| d.as_path());
+        if let Some(size) = info.total_size {
+            self.ensure_space(dir, size)?;
+        }
+        let file_path = self.unique_path(dir, &name)?;
         let id = self.db.insert_download(&NewDownload {
             url: url.to_string(),
             file_path,

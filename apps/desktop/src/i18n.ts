@@ -15,7 +15,9 @@ const en = {
   settings: { title: "Settings", folder: "Download folder", connections: "Max connections per download", connectionsHint: "Applies to downloads started afterwards.", maxConcurrent: "Downloads at the same time", maxConcurrentHint: "The rest wait in the queue, by priority and list order (drag to reorder).", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark", language: "Language", languageSystem: "System", notifications: "Show system notifications",
     notifyHeading: "Notify me about", onlyInBackground: "Only when Ráfaga is in the background", groupCompleted: "Group downloads that finish together",
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
-    openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy" },
+    openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
+    sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  category: { video: "Video", music: "Music", programs: "Programs", documents: "Documents", archives: "Archives" },
   clipboard: { found: "Copied link:", dismiss: "Not now" },
   notif: {
     title: "Notifications", empty: "Nothing yet.", clear: "Clear",
@@ -41,7 +43,9 @@ const es: typeof en = {
   settings: { title: "Ajustes", folder: "Carpeta de descargas", connections: "Conexiones máximas por descarga", connectionsHint: "Se aplica a las descargas que empiecen después.", maxConcurrent: "Descargas a la vez", maxConcurrentHint: "Las demás esperan en la cola, por prioridad y orden de la lista (arrastra para reordenar).", theme: "Tema", themeSystem: "Sistema", themeLight: "Claro", themeDark: "Oscuro", language: "Idioma", languageSystem: "Sistema", notifications: "Mostrar notificaciones del sistema",
     notifyHeading: "Avisarme de", onlyInBackground: "Solo cuando Ráfaga está en segundo plano", groupCompleted: "Agrupar descargas que terminan juntas",
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
-    openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio" },
+    openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
+    sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  category: { video: "Vídeo", music: "Música", programs: "Programas", documents: "Documentos", archives: "Comprimidos" },
   clipboard: { found: "Enlace copiado:", dismiss: "Ahora no" },
   notif: {
     title: "Notificaciones", empty: "Nada por ahora.", clear: "Borrar",

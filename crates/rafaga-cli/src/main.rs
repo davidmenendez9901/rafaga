@@ -177,6 +177,7 @@ async fn run() -> Result<ExitCode> {
                         file_name: name,
                         checksum,
                         request,
+                        ..Default::default()
                     },
                 )
                 .await?;
