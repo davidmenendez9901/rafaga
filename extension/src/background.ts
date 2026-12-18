@@ -1,0 +1,132 @@
+// Service worker: captures downloads and context-menu links and hands them
+// to Ráfaga. If the app is missing or refuses, the browser keeps the
+// download (nothing is cancelled before Ráfaga accepted it).
+import { add } from "./native";
+import { loadPrefs, t } from "./prefs";
+import { baseName, cookieHeader, isHttp, shouldCapture, type PageLink } from "./rules";
+
+/** URLs we gave back to the browser; not captured again. */
+const bypass = new Set<string>();
+
+async function cookiesFor(url: string): Promise<string | undefined> {
+  try {
+    // Includes HttpOnly cookies (needs host permission for the URL).
+    return cookieHeader(await chrome.cookies.getAll({ url }));
+  } catch {
+    return undefined;
+  }
+}
+
+async function sendToApp(url: string, referer?: string, fileName?: string): Promise<boolean> {
+  const r = await add({
+    url,
+    referer: referer && isHttp(referer) ? referer : undefined,
+    fileName,
+    userAgent: navigator.userAgent,
+    cookies: await cookiesFor(url),
+  });
+  if (r.ok) flashBadge("✓", "#16a34a");
+  else console.info("Ráfaga did not take the download:", r.error);
+  return r.ok;
+}
+
+function flashBadge(text: string, color: string) {
+  void chrome.action.setBadgeBackgroundColor({ color });
+  void chrome.action.setBadgeText({ text });
+  setTimeout(() => void chrome.action.setBadgeText({ text: "" }), 2500);
+}
+
+// --- Browser downloads -----------------------------------------------------
+
+// onDeterminingFilename fires once headers are known (size, name, type).
+chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+  void (async () => {
+    const url = item.finalUrl || item.url;
+    try {
+      if (bypass.delete(url) || bypass.delete(item.url)) return;
+      const prefs = await loadPrefs();
+      const info = {
+        url: item.url,
+        finalUrl: item.finalUrl,
+        filename: item.filename,
+        mime: item.mime,
+        totalBytes: item.totalBytes,
+        referrer: item.referrer,
+      };
+      if (!shouldCapture(info, prefs)) return;
+      if (await sendToApp(url, item.referrer, baseName(item.filename))) {
+        await chrome.downloads.cancel(item.id);
+        await chrome.downloads.erase({ id: item.id });
+      }
+    } catch (e) {
+      console.warn("capture failed; the browser keeps the download", e);
+    } finally {
+      try {
+        suggest();
+      } catch {
+        /* already cancelled */
+      }
+    }
+  })();
+  return true; // suggest() is called asynchronously
+});
+
+// --- Context menus ---------------------------------------------------------
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: "link", title: t("menuDownloadLink"), contexts: ["link", "video", "audio", "image"] });
+    chrome.contextMenus.create({ id: "all", title: t("menuDownloadAll"), contexts: ["page"] });
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  void (async () => {
+    if (info.menuItemId === "link") {
+      const url = info.linkUrl || info.srcUrl;
+      if (!url || !isHttp(url)) return;
+      const r = await sendToApp(url, info.pageUrl);
+      if (!r) fallBack(url);
+    } else if (info.menuItemId === "all" && tab?.id != null) {
+      const [res] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () =>
+          Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]")).map((a) => ({
+            url: a.href,
+            text: (a.textContent ?? "").trim().slice(0, 200),
+          })),
+      });
+      const links = (res?.result ?? []) as PageLink[];
+      await chrome.storage.session.set({ pageLinks: { pageUrl: tab.url ?? "", links } });
+      await chrome.tabs.create({ url: chrome.runtime.getURL("links.html") });
+    }
+  })();
+});
+
+function fallBack(url: string) {
+  bypass.add(url);
+  void chrome.downloads.download({ url });
+}
+
+// --- Messages from the popup and the links page ---------------------------
+
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type === "addMany" && Array.isArray(msg.urls)) {
+    void (async () => {
+      let sent = 0;
+      for (const url of msg.urls as string[]) {
+        if (!isHttp(url)) continue;
+        if (await sendToApp(url, msg.pageUrl)) {
+          sent++;
+        } else {
+          // Ráfaga is unavailable: stop and let the page say so.
+          reply({ sent, failed: true });
+          return;
+        }
+      }
+      reply({ sent, failed: false });
+    })();
+    return true;
+  }
+  return false;
+});

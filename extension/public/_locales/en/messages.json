@@ -1,0 +1,74 @@
+{
+  "extName": {
+    "message": "Ráfaga"
+  },
+  "extDescription": {
+    "message": "Send downloads to the Ráfaga download manager."
+  },
+  "menuDownloadLink": {
+    "message": "Download with Ráfaga"
+  },
+  "menuDownloadAll": {
+    "message": "Download all links with Ráfaga"
+  },
+  "statusChecking": {
+    "message": "Checking Ráfaga…"
+  },
+  "statusConnected": {
+    "message": "Connected to Ráfaga $1"
+  },
+  "statusNotRunning": {
+    "message": "Ráfaga is not running. Downloads stay in the browser."
+  },
+  "statusNotInstalled": {
+    "message": "Ráfaga is not installed (or not opened yet)."
+  },
+  "openApp": {
+    "message": "Open Ráfaga"
+  },
+  "captureDownloads": {
+    "message": "Send downloads to Ráfaga"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "minSize": {
+    "message": "Minimum size (MB)"
+  },
+  "fileTypes": {
+    "message": "File types (empty = all)"
+  },
+  "allowSites": {
+    "message": "Only on these sites (one per line, empty = all)"
+  },
+  "denySites": {
+    "message": "Never on these sites"
+  },
+  "reset": {
+    "message": "Defaults"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "saved": {
+    "message": "Saved"
+  },
+  "filter": {
+    "message": "Filter by text"
+  },
+  "typesPlaceholder": {
+    "message": "Types, e.g. zip pdf"
+  },
+  "selectAll": {
+    "message": "Select all"
+  },
+  "downloadSelected": {
+    "message": "Download $1"
+  },
+  "sentAll": {
+    "message": "Sent $1 to Ráfaga."
+  },
+  "sentPartly": {
+    "message": "Sent $1 of $2: Ráfaga is not available."
+  }
+}

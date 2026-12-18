@@ -141,3 +141,4 @@ dd { margin: 0; }
 .banner.info { display: flex; align-items: center; gap: var(--space-2); background: var(--bg-selected); color: var(--text); cursor: default; }
 .banner.info > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app.dragging .body { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.notice-captured { border-left-color: var(--text-muted); }

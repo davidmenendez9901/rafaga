@@ -21,7 +21,8 @@ const en = {
     completed: "Download completed", failed: "Download failed",
     linkExpired: "Link expired, needs a new link", fileChanged: "File changed on the server (resume blocked)",
     checksumMismatch: "Checksum mismatch", lowDiskSpace: "Low disk space (download paused)",
-    waiting: "Waiting for network…", restored: "Network restored, download resumed"
+    waiting: "Waiting for network…", restored: "Network restored, download resumed",
+    captured: "Browser extension sent a download"
   },
 };
 
@@ -45,7 +46,8 @@ const es: typeof en = {
     completed: "Descarga completada", failed: "La descarga falló",
     linkExpired: "El enlace caducó, hace falta uno nuevo", fileChanged: "El archivo cambió en el servidor (no se puede reanudar)",
     checksumMismatch: "La suma de verificación no coincide", lowDiskSpace: "Poco espacio en disco (descarga en pausa)",
-    waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa"
+    waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa",
+    captured: "La extensión del navegador envió una descarga"
   },
 };
 

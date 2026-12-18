@@ -96,6 +96,10 @@ export function onFocus(cb: (f: Focus) => void): Promise<UnlistenFn> {
   return listen<Focus>("rafaga://focus", (e) => cb(e.payload));
 }
 
+export function onCaptured(cb: (id: number) => void): Promise<UnlistenFn> {
+  return listen<number>("rafaga://captured", (e) => cb(e.payload));
+}
+
 export function onAddUrls(cb: (urls: string[]) => void): Promise<UnlistenFn> {
   return listen<string[]>("rafaga://add-urls", (e) => cb(e.payload));
 }

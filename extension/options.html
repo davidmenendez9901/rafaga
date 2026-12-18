@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Ráfaga</title>
+    <link rel="stylesheet" href="/src/ui.css" />
+  </head>
+  <body class="page">
+    <h1 data-i18n="settings"></h1>
+    <form id="form">
+      <label class="row"><input type="checkbox" name="enabled" /> <span data-i18n="captureDownloads"></span></label>
+      <label><span data-i18n="minSize"></span> <input type="number" name="minSizeMB" min="0" step="0.5" /></label>
+      <label><span data-i18n="fileTypes"></span><textarea name="fileTypes" rows="3"></textarea></label>
+      <label><span data-i18n="allowSites"></span><textarea name="allowSites" rows="3" placeholder="example.com"></textarea></label>
+      <label><span data-i18n="denySites"></span><textarea name="denySites" rows="3" placeholder="example.com"></textarea></label>
+      <div class="actions">
+        <button type="button" id="reset" class="btn" data-i18n="reset"></button>
+        <button type="submit" class="btn primary" data-i18n="save"></button>
+        <span id="saved" class="muted" hidden data-i18n="saved"></span>
+      </div>
+    </form>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 // App state: download list, live progress and notification history.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, onCoreEvent, type CoreEvent, type DownloadView } from "./api";
+import { api, onCaptured, onCoreEvent, type CoreEvent, type DownloadView } from "./api";
 
 export interface Live {
   speed: number;
@@ -64,6 +64,25 @@ export function useDownloads() {
     }, 150);
   }, [refresh]);
 
+  const pushNotice = useCallback((n: Notice) => {
+    setNotices((ns) => {
+      const next = [n, ...ns].slice(0, HISTORY_MAX);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      return next;
+    });
+    setUnread((u) => u + 1);
+  }, []);
+
+  useEffect(() => {
+    const unlisten = onCaptured(async (id) => {
+      const d = (await api.list()).find((x) => x.id === id);
+      pushNotice({ at: Date.now(), id, key: "captured", name: d?.fileName ?? `#${id}` });
+    });
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  }, [pushNotice]);
+
   useEffect(() => {
     void refresh();
     const unlisten = onCoreEvent((e) => {
@@ -89,18 +108,13 @@ export function useDownloads() {
           name: namesRef.current[e.id] ?? `#${e.id}`,
           detail: e.type === "failed" ? e.message : undefined,
         };
-        setNotices((ns) => {
-          const next = [n, ...ns].slice(0, HISTORY_MAX);
-          localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-          return next;
-        });
-        setUnread((u) => u + 1);
+        pushNotice(n);
       }
     });
     return () => {
       void unlisten.then((f) => f());
     };
-  }, [refresh, scheduleRefresh]);
+  }, [refresh, scheduleRefresh, pushNotice]);
 
   const clearNotices = () => {
     localStorage.removeItem(HISTORY_KEY);

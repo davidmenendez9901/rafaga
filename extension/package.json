@@ -3,9 +3,16 @@
   "private": true,
   "version": "0.1.0",
   "license": "GPL-3.0-or-later",
-  "description": "Ráfaga browser extension (MV3). Implemented in Sprint 7.",
+  "description": "Ráfaga browser extension (Manifest V3) for Chrome and Edge",
+  "type": "module",
   "scripts": {
-    "build": "echo \"extension: implemented in Sprint 7\"",
-    "test": "echo \"extension: no tests yet\""
+    "build": "tsc --noEmit && vite build && node scripts/manifest.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

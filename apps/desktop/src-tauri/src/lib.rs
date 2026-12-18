@@ -22,6 +22,9 @@ pub use settings::Settings;
 /// Name of the webview event that carries every core [`Event`].
 pub const EVENT: &str = "rafaga://event";
 
+/// A browser extension handed over a download (payload: its id).
+pub const CAPTURED_EVENT: &str = "rafaga://captured";
+
 /// Links handed to the app by the system; the UI offers to add them.
 pub const ADD_URLS_EVENT: &str = "rafaga://add-urls";
 
@@ -202,10 +205,14 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
                                 ..Default::default()
                             };
                             match manager.add(&url, &opts, true).await {
-                                Ok(id) => Response {
-                                    id: Some(id),
-                                    ..Response::ok()
-                                },
+                                Ok(id) => {
+                                    // §6b "Extension captured a download" (in-app only).
+                                    let _ = app.emit(CAPTURED_EVENT, id);
+                                    Response {
+                                        id: Some(id),
+                                        ..Response::ok()
+                                    }
+                                }
                                 Err(e) => Response::error(e.to_string()),
                             }
                         }

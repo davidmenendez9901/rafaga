@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/src/ui.css" />
+  </head>
+  <body class="popup">
+    <h1>Ráfaga</h1>
+    <p id="status" class="status" data-i18n="statusChecking"></p>
+    <button id="open" class="btn" hidden data-i18n="openApp"></button>
+    <label class="row">
+      <input type="checkbox" id="enabled" />
+      <span data-i18n="captureDownloads"></span>
+    </label>
+    <a href="options.html" target="_blank" data-i18n="settings"></a>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>

@@ -17,3 +17,8 @@ keywords = ["api_id"]
 
 [allowlist]
 paths = ['''\.env\.example$''']
+# The extension manifest's "key" is an RSA *public* key (SubjectPublicKeyInfo)
+# that pins the development extension ID. The allowed prefix is the DER header
+# every 2048-bit RSA public key shares; private keys (PKCS#8 "MIIEv…") and
+# other secrets are still reported.
+regexes = ['''MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKC''']

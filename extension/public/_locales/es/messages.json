@@ -1,0 +1,74 @@
+{
+  "extName": {
+    "message": "Ráfaga"
+  },
+  "extDescription": {
+    "message": "Envía las descargas al gestor de descargas Ráfaga."
+  },
+  "menuDownloadLink": {
+    "message": "Descargar con Ráfaga"
+  },
+  "menuDownloadAll": {
+    "message": "Descargar todos los enlaces con Ráfaga"
+  },
+  "statusChecking": {
+    "message": "Comprobando Ráfaga…"
+  },
+  "statusConnected": {
+    "message": "Conectado a Ráfaga $1"
+  },
+  "statusNotRunning": {
+    "message": "Ráfaga no está abierta. Las descargas siguen en el navegador."
+  },
+  "statusNotInstalled": {
+    "message": "Ráfaga no está instalada (o aún no se ha abierto)."
+  },
+  "openApp": {
+    "message": "Abrir Ráfaga"
+  },
+  "captureDownloads": {
+    "message": "Enviar las descargas a Ráfaga"
+  },
+  "settings": {
+    "message": "Ajustes"
+  },
+  "minSize": {
+    "message": "Tamaño mínimo (MB)"
+  },
+  "fileTypes": {
+    "message": "Tipos de archivo (vacío = todos)"
+  },
+  "allowSites": {
+    "message": "Solo en estos sitios (uno por línea, vacío = todos)"
+  },
+  "denySites": {
+    "message": "Nunca en estos sitios"
+  },
+  "reset": {
+    "message": "Valores por defecto"
+  },
+  "save": {
+    "message": "Guardar"
+  },
+  "saved": {
+    "message": "Guardado"
+  },
+  "filter": {
+    "message": "Filtrar por texto"
+  },
+  "typesPlaceholder": {
+    "message": "Tipos, p. ej. zip pdf"
+  },
+  "selectAll": {
+    "message": "Seleccionar todo"
+  },
+  "downloadSelected": {
+    "message": "Descargar $1"
+  },
+  "sentAll": {
+    "message": "$1 enviados a Ráfaga."
+  },
+  "sentPartly": {
+    "message": "Enviados $1 de $2: Ráfaga no está disponible."
+  }
+}
