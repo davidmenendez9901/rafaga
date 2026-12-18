@@ -50,6 +50,18 @@ pub enum Event {
     /// Data saver: the daily or monthly cap was reached; downloads wait in
     /// the queue until the next day/month or a higher cap.
     DataCapReached,
+    /// A completed torrent shares with other peers (about every 5 s), or
+    /// stopped sharing (`active: false`).
+    #[serde(rename_all = "camelCase")]
+    Seeding {
+        id: i64,
+        /// Bytes sent while seeding, in total.
+        uploaded: u64,
+        /// Bytes per second, sent.
+        speed: f64,
+        peers: usize,
+        active: bool,
+    },
     /// A download was removed from the list.
     #[serde(rename_all = "camelCase")]
     Removed { id: i64 },

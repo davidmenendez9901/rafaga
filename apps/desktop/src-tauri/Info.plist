@@ -22,7 +22,7 @@
     <!-- .torrent files: offered in "Open With", never made the default. -->
     <dict>
       <key>CFBundleTypeName</key>
-      <string>BitTorrent file</string>
+      <string>Torrent file</string>
       <key>CFBundleTypeRole</key>
       <string>Viewer</string>
       <key>LSHandlerRank</key>
@@ -40,7 +40,7 @@
       <key>UTTypeIdentifier</key>
       <string>org.bittorrent.torrent</string>
       <key>UTTypeDescription</key>
-      <string>BitTorrent file</string>
+      <string>Torrent file</string>
       <key>UTTypeConformsTo</key>
       <array>
         <string>public.data</string>

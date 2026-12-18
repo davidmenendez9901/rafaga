@@ -281,6 +281,7 @@ export default function App() {
           onRestart={(id) => run(api.restart(id))}
           onPriority={(id, p) => run(api.setPriority(id, p).then(refresh))}
           onLimit={(id, kib) => run(api.setDownloadLimit(id, kib).then(refresh))}
+          onStopSeeding={(id) => run(api.stopSeeding(id).then(refresh))}
           onNewLink={(d) => setDialog({ kind: "refresh", download: d })}
         />
         {showNotices && (

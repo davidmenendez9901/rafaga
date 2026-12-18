@@ -64,6 +64,11 @@ const MIGRATIONS: &[&str] = &[
         magnet       TEXT,
         only_files   TEXT
      );",
+    // 8 — seeding after completion: bytes sent so far, time spent seeding,
+    // and whether seeding is over (limit reached or stopped by the user).
+    "ALTER TABLE torrents ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE torrents ADD COLUMN seeded_secs INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE torrents ADD COLUMN seed_done INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// What protocol a download uses.
@@ -111,6 +116,16 @@ pub struct NewTorrent {
     pub only_files: Option<Vec<usize>>,
 }
 
+/// Seeding state of a completed torrent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SeedState {
+    /// Bytes sent to other peers while seeding (also across restarts).
+    pub uploaded: u64,
+    pub seeded_secs: u64,
+    /// Seeding is over: a limit was reached or the user stopped it.
+    pub done: bool,
+}
+
 /// What `rafaga-torrent` needs to resume a torrent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TorrentRecord {
@@ -119,6 +134,7 @@ pub struct TorrentRecord {
     pub metainfo: Option<Vec<u8>>,
     pub magnet: Option<String>,
     pub only_files: Option<Vec<usize>>,
+    pub seed: SeedState,
 }
 
 /// Queue priority. Higher runs first; ties keep the user's order.
@@ -406,7 +422,8 @@ impl Db {
     pub fn torrent(&self, download_id: i64) -> rusqlite::Result<Option<TorrentRecord>> {
         self.conn()
             .query_row(
-                "SELECT download_id, info_hash, metainfo, magnet, only_files
+                "SELECT download_id, info_hash, metainfo, magnet, only_files,
+                        uploaded, seeded_secs, seed_done
                  FROM torrents WHERE download_id = ?1",
                 [download_id],
                 |r| {
@@ -416,6 +433,11 @@ impl Db {
                         metainfo: r.get(2)?,
                         magnet: r.get(3)?,
                         only_files: r.get::<_, Option<String>>(4)?.map(|s| split_ids(&s)),
+                        seed: SeedState {
+                            uploaded: from_i64(r.get(5)?),
+                            seeded_secs: from_i64(r.get(6)?),
+                            done: r.get(7)?,
+                        },
                     })
                 },
             )
@@ -462,6 +484,31 @@ impl Db {
             params![download_id, total_size.checked_sub(1).map(to_i64)],
         )?;
         tx.commit()
+    }
+
+    /// Stores seeding progress (cumulative).
+    pub fn set_seed_state(&self, download_id: i64, seed: SeedState) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE torrents SET uploaded = ?2, seeded_secs = ?3, seed_done = ?4
+             WHERE download_id = ?1",
+            params![
+                download_id,
+                to_i64(seed.uploaded),
+                to_i64(seed.seeded_secs),
+                seed.done
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Completed torrents whose seeding is not over (to resume at launch).
+    pub fn torrents_to_seed(&self) -> rusqlite::Result<Vec<i64>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT t.download_id FROM torrents t JOIN downloads d ON d.id = t.download_id
+             WHERE d.status = 'completed' AND t.seed_done = 0 ORDER BY d.position",
+        )?;
+        stmt.query_map([], |r| r.get(0))?.collect()
     }
 
     /// Torrent progress (bytes of the selected files that are verified).
@@ -968,5 +1015,34 @@ mod tests {
         db.set_setting("k", "1").unwrap();
         db.set_setting("k", "2").unwrap();
         assert_eq!(db.get_setting("k").unwrap().as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn seeding_state_survives_and_selects_torrents_to_seed() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_torrent(&NewTorrent {
+                url: "magnet:?xt=urn:btih:00".into(),
+                file_path: "/tmp/t".into(),
+                info_hash: "00".into(),
+                metainfo: None,
+                magnet: None,
+                total_size: Some(10),
+                only_files: None,
+            })
+            .unwrap();
+        assert!(db.torrents_to_seed().unwrap().is_empty());
+        db.set_status(id, Status::Completed, None).unwrap();
+        assert_eq!(db.torrents_to_seed().unwrap(), vec![id]);
+        let seed = SeedState {
+            uploaded: 7,
+            seeded_secs: 30,
+            done: false,
+        };
+        db.set_seed_state(id, seed).unwrap();
+        assert_eq!(db.torrent(id).unwrap().unwrap().seed, seed);
+        db.set_seed_state(id, SeedState { done: true, ..seed })
+            .unwrap();
+        assert!(db.torrents_to_seed().unwrap().is_empty());
     }
 }

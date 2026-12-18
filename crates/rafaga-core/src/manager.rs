@@ -37,6 +37,10 @@ pub struct DownloadView {
     /// Own speed limit in bytes per second; 0 = none.
     pub speed_limit: u64,
     pub kind: Kind,
+    /// Torrents: bytes sent to other peers after completion.
+    pub uploaded: u64,
+    /// Torrents: completed and still sharing (or will at next launch).
+    pub seeding: bool,
     /// Segment map for the inspector.
     pub segments: Vec<SegmentView>,
 }
@@ -378,6 +382,15 @@ impl Manager {
     }
 
     fn view(&self, d: Download) -> Result<DownloadView> {
+        let seed = match d.kind {
+            Kind::Torrent => self
+                .engine
+                .db()
+                .torrent(d.id)?
+                .map(|t| t.seed)
+                .unwrap_or_default(),
+            Kind::Http => Default::default(),
+        };
         let segments: Vec<SegmentView> = self
             .engine
             .db()
@@ -405,6 +418,8 @@ impl Manager {
             priority: d.priority,
             speed_limit: d.speed_limit,
             kind: d.kind,
+            uploaded: seed.uploaded,
+            seeding: d.kind == Kind::Torrent && d.status == Status::Completed && !seed.done,
             segments,
         })
     }

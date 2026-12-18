@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Db, TorrentRecord};
+use crate::db::{Db, SeedState, TorrentRecord};
 use crate::engine::RunOutcome;
 use crate::error::Result;
 use crate::ratelimit::Limits;
@@ -31,6 +31,21 @@ pub struct TorrentProgress {
 }
 
 /// One run of a torrent, from start until complete, paused or failed.
+/// Seeding of a completed torrent, reported by the runner.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SeedReport {
+    pub id: i64,
+    pub state: SeedState,
+    /// Bytes per second, sent.
+    pub speed: f64,
+    pub peers: usize,
+    /// False once seeding stopped (limit, user, data cap or removal).
+    pub active: bool,
+}
+
+/// Stores a [`SeedReport`] and emits [`crate::Event::Seeding`].
+pub type SeedReporter = Arc<dyn Fn(SeedReport) + Send + Sync>;
+
 pub struct TorrentRun {
     pub id: i64,
     pub record: TorrentRecord,
@@ -49,6 +64,8 @@ pub struct TorrentRun {
     pub db: Arc<Db>,
     /// Stores progress and emits [`crate::Event::Progress`].
     pub progress: Arc<dyn Fn(TorrentProgress) + Send + Sync>,
+    /// For seeding after completion, which outlives this run.
+    pub seed: SeedReporter,
 }
 
 pub trait TorrentRunner: Send + Sync + 'static {

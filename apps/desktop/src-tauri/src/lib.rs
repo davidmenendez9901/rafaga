@@ -78,7 +78,13 @@ pub fn run() {
                 .set_global_limit(settings.speed_limit_kib * 1024);
             datasaver::apply(&manager, &settings.data_saver);
             #[cfg(feature = "torrent")]
-            let torrents = torrents::Torrents::install(&manager, &data_dir);
+            let torrents = {
+                let t = torrents::Torrents::install(&manager, &data_dir);
+                t.apply(&settings.seeding);
+                // Needs Tauri's runtime: started from within it.
+                tauri::async_runtime::block_on(async { t.resume_seeding(&manager) });
+                t
+            };
             forward_events(app.handle().clone(), manager.clone());
             app.manage(power::Pending::default());
             app.manage(AppState {
@@ -153,6 +159,7 @@ pub fn run() {
             commands::set_safari_onboarded,
             commands::torrent_support,
             commands::take_pending_torrents,
+            commands::stop_seeding,
             commands::inspect_torrent,
             commands::add_torrent,
         ])

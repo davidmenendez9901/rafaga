@@ -39,7 +39,35 @@ pub struct Settings {
     pub category_dirs: BTreeMap<Category, PathBuf>,
     /// The Safari onboarding sheet was shown (it opens once by itself).
     pub safari_onboarded: bool,
+    /// Sharing completed torrents with other peers.
+    pub seeding: SeedingPrefs,
 }
+
+/// When a completed torrent stops sharing (plan Sprint 13).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeedingPrefs {
+    pub enabled: bool,
+    /// Stop at this share ratio, in percent (100 = sent as much as received);
+    /// 0 = no ratio limit.
+    pub ratio_percent: u32,
+    /// Stop after this many minutes of seeding; 0 = no time limit.
+    pub minutes: u32,
+}
+
+impl Default for SeedingPrefs {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            ratio_percent: 100,
+            minutes: 120,
+        }
+    }
+}
+
+/// Upper bounds for the seeding limits (ratio 100, 30 days).
+pub const MAX_RATIO_PERCENT: u32 = 10_000;
+pub const MAX_SEED_MINUTES: u32 = 30 * 24 * 60;
 
 /// Which §6b events show a native notification, and when.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +181,7 @@ impl Default for Settings {
             on_queue_finish: crate::power::PowerAction::Nothing,
             category_dirs: BTreeMap::new(),
             safari_onboarded: false,
+            seeding: SeedingPrefs::default(),
         }
     }
 }
@@ -203,6 +232,8 @@ impl Settings {
         self.connections = self.connections.clamp(1, rafaga_core::MAX_CONNECTIONS);
         self.max_concurrent = self.max_concurrent.clamp(1, MAX_CONCURRENT);
         self.speed_limit_kib = self.speed_limit_kib.min(MAX_LIMIT_KIB);
+        self.seeding.ratio_percent = self.seeding.ratio_percent.min(MAX_RATIO_PERCENT);
+        self.seeding.minutes = self.seeding.minutes.min(MAX_SEED_MINUTES);
         self.schedules.truncate(MAX_SCHEDULES);
         for e in &mut self.schedules {
             e.minute = e.minute.min(rafaga_core::schedule::MINUTES_PER_DAY - 1);

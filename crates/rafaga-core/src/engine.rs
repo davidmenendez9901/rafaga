@@ -18,7 +18,7 @@ use crate::probe::{RemoteInfo, probe, sanitize_file_name};
 use crate::ratelimit::{Limits, RateLimiter};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
-use crate::torrent::{TorrentProgress, TorrentRun, TorrentRunner};
+use crate::torrent::{SeedReport, SeedReporter, TorrentProgress, TorrentRun, TorrentRunner};
 
 /// Error text of downloads held back by the data saver.
 pub const DATA_CAP_MESSAGE: &str = "data cap reached";
@@ -221,6 +221,29 @@ impl Engine {
         *self.torrent_runner.write().unwrap() = Some(runner);
     }
 
+    /// Stores seeding progress and tells the UI (see [`SeedReporter`]).
+    pub fn seed_reporter(&self) -> SeedReporter {
+        let db = self.db.clone();
+        let events = self.events.clone();
+        Arc::new(move |r: SeedReport| {
+            if let Err(e) = db.set_seed_state(r.id, r.state) {
+                tracing::warn!(id = r.id, error = %e, "seeding state not saved");
+            }
+            let _ = events.send(Event::Seeding {
+                id: r.id,
+                uploaded: r.state.uploaded,
+                speed: r.speed,
+                peers: r.peers,
+                active: r.active,
+            });
+        })
+    }
+
+    /// The data saver counter, for transfers outside a run (seeding).
+    pub fn usage_arc(&self) -> Arc<Usage> {
+        self.usage.clone()
+    }
+
     pub fn torrent_runner(&self) -> Option<Arc<dyn TorrentRunner>> {
         self.torrent_runner.read().unwrap().clone()
     }
@@ -257,6 +280,7 @@ impl Engine {
                 cancel: cancel.clone(),
                 db: self.db.clone(),
                 progress,
+                seed: self.seed_reporter(),
             })
             .await
     }

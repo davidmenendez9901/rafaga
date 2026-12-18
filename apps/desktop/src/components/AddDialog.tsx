@@ -140,7 +140,7 @@ export function AddDialog(props: {
             type="button"
             className="btn"
             onClick={async () => {
-              const picked = await open({ filters: [{ name: "BitTorrent", extensions: ["torrent"] }] });
+              const picked = await open({ filters: [{ name: "Torrent", extensions: ["torrent"] }] });
               if (typeof picked === "string") props.onTorrent({ kind: "file", path: picked });
             }}
           >

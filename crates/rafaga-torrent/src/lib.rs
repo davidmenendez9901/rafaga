@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use librqbit::TorrentStatsState;
 use librqbit::api::TorrentIdOrHash;
 use librqbit::dht::{DhtPersistenceConfig, Id20};
 use librqbit::limits::LimitsConfig;
@@ -23,12 +24,16 @@ use librqbit::{
     AddTorrent, AddTorrentOptions, AddTorrentResponse, ListenerMode, ListenerOptions, Magnet,
     ManagedTorrent, Session, SessionOptions, ValidatedTorrentMetaV1Info,
 };
-use rafaga_core::db::TorrentRecord;
+use rafaga_core::datasaver::Usage;
+use rafaga_core::db::{SeedState, TorrentRecord};
 use rafaga_core::probe::sanitize_file_name;
 use rafaga_core::ratelimit::{RateLimiter, leftover_budget};
-use rafaga_core::torrent::{BoxFuture, TorrentProgress, TorrentRun, TorrentRunner};
+use rafaga_core::torrent::{
+    BoxFuture, SeedReport, SeedReporter, TorrentProgress, TorrentRun, TorrentRunner,
+};
 use rafaga_core::{Error, Result, RunOutcome};
 use tokio::sync::OnceCell;
+use tokio_util::sync::CancellationToken;
 
 /// How the torrent session connects.
 #[derive(Debug, Clone)]
@@ -41,6 +46,8 @@ pub struct Config {
     pub localhost_only: bool,
     /// Peers to contact besides trackers and DHT (tests).
     pub extra_peers: Vec<SocketAddr>,
+    /// How often seeding is checked against its limits and reported.
+    pub seed_tick: Duration,
 }
 
 impl Config {
@@ -50,8 +57,53 @@ impl Config {
             dht: true,
             localhost_only: false,
             extra_peers: Vec::new(),
+            seed_tick: Duration::from_secs(5),
         }
     }
+}
+
+/// When a completed torrent stops sharing with other peers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SeedPolicy {
+    /// Share at all after completion.
+    pub enabled: bool,
+    /// Stop once sent bytes reach this multiple of the selected size; 0 = no
+    /// ratio limit.
+    pub ratio: f64,
+    /// Stop after seeding this long (across restarts); zero = no time limit.
+    pub time: Duration,
+}
+
+impl Default for SeedPolicy {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            ratio: 1.0,
+            time: Duration::from_secs(2 * 60 * 60),
+        }
+    }
+}
+
+impl SeedPolicy {
+    /// Whether seeding is over for a torrent of `size` bytes.
+    pub fn reached(&self, seed: &SeedState, size: u64) -> bool {
+        if !self.enabled {
+            return true;
+        }
+        let by_ratio = self.ratio > 0.0 && seed.uploaded as f64 >= self.ratio * size as f64;
+        let by_time = !self.time.is_zero() && seed.seeded_secs >= self.time.as_secs();
+        by_ratio || by_time
+    }
+}
+
+/// What resuming seeding at launch needs.
+pub struct SeedStart {
+    pub id: i64,
+    pub record: TorrentRecord,
+    pub file_path: PathBuf,
+    /// Data saver: seeding uploads count, and seeding waits while over a cap.
+    pub usage: Option<Arc<Usage>>,
+    pub report: SeedReporter,
 }
 
 /// A torrent's name, info hash and files, for the file picker.
@@ -119,7 +171,7 @@ pub fn parse_magnet(url: &str) -> Result<(String, Option<String>)> {
     let m = Magnet::parse(url).map_err(err)?;
     let hash = m
         .as_id20()
-        .ok_or_else(|| Error::Torrent("only BitTorrent v1 magnets are supported".into()))?;
+        .ok_or_else(|| Error::Torrent("this kind of magnet link is not supported yet".into()))?;
     Ok((hash.as_string(), m.name))
 }
 
@@ -184,6 +236,12 @@ struct Inner {
     /// Bytes torrents charged to the global limiter.
     torrent_bytes: Arc<AtomicU64>,
     coordinator: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    seed_policy: Arc<Mutex<SeedPolicy>>,
+    /// Running seeders by info hash (one each); cancelling one stops it for
+    /// good.
+    seeders: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    /// The app is closing: seeders stop without recording anything.
+    closing: CancellationToken,
 }
 
 impl LibrqbitRunner {
@@ -195,6 +253,9 @@ impl LibrqbitRunner {
                 own_limits: Default::default(),
                 torrent_bytes: Default::default(),
                 coordinator: Default::default(),
+                seed_policy: Arc::new(Mutex::new(SeedPolicy::default())),
+                seeders: Default::default(),
+                closing: CancellationToken::new(),
             }),
         }
     }
@@ -205,8 +266,37 @@ impl LibrqbitRunner {
         self.inner.resolve(magnet).await
     }
 
+    /// Applies to running seeders at their next check.
+    pub fn set_seed_policy(&self, policy: SeedPolicy) {
+        *self.inner.seed_policy.lock().unwrap() = policy;
+    }
+
+    /// The user stopped sharing this torrent; it will not seed again.
+    pub fn stop_seeding(&self, info_hash: &str) -> bool {
+        match self.inner.seeders.lock().unwrap().get(info_hash) {
+            Some(t) => {
+                t.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Seeds a completed torrent again (app launch). Re-checks the files
+    /// first; if they are gone or changed, it does not seed.
+    pub async fn resume_seeding(&self, start: SeedStart) -> Result<()> {
+        self.inner.resume_seeding(start).await
+    }
+
+    /// The address peers connect to (tests).
+    pub async fn listen_addr(&self) -> Option<SocketAddr> {
+        self.inner.session().await.ok()?.listen_addr()
+    }
+
     /// Stops every torrent (app exit).
     pub async fn shutdown(&self) {
+        self.inner.closing.cancel();
+        self.inner.seeders.lock().unwrap().clear();
         if let Some(t) = self.inner.coordinator.lock().unwrap().take() {
             t.abort();
         }
@@ -292,6 +382,7 @@ impl Inner {
             cancel,
             db,
             progress,
+            seed,
         } = run;
         let session = self.session().await?.clone();
         let dir = file_path
@@ -391,16 +482,44 @@ impl Inner {
                 .filter(|(i, _)| only.as_deref().is_none_or(|f| f.contains(i)))
                 .map(|(_, b)| b)
                 .sum();
-            progress(TorrentProgress {
-                downloaded: downloaded.min(total),
-                total: Some(total),
-                speed,
-                peers,
-            });
+            // While files on disk are re-checked the count starts at zero;
+            // keep showing what was saved until the check is over.
+            let checking = matches!(stats.state, TorrentStatsState::Initializing { .. });
+            if !checking {
+                progress(TorrentProgress {
+                    downloaded: downloaded.min(total),
+                    total: Some(total),
+                    speed,
+                    peers,
+                });
+            }
             if stats.finished {
-                // Seeding with its own limits comes in Sprint 13; until then
-                // a finished torrent stops sharing.
-                session.pause(&handle).await.map_err(err)?;
+                let policy = *self.seed_policy.lock().unwrap();
+                if policy.reached(&record.seed, total) || record.seed.done {
+                    session.pause(&handle).await.map_err(err)?;
+                    seed(SeedReport {
+                        id,
+                        state: SeedState {
+                            done: true,
+                            ..record.seed
+                        },
+                        speed: 0.0,
+                        peers: 0,
+                        active: false,
+                    });
+                } else {
+                    // Outside the queue: the slot frees now.
+                    self.spawn_seeder(
+                        id,
+                        record.info_hash.clone(),
+                        handle.clone(),
+                        session.clone(),
+                        record.seed,
+                        total,
+                        limits.usage.clone(),
+                        seed,
+                    );
+                }
                 return Ok(RunOutcome::Completed);
             }
             if stopped {
@@ -513,6 +632,155 @@ impl Inner {
         }));
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_seeder(
+        &self,
+        id: i64,
+        info_hash: String,
+        handle: Arc<ManagedTorrent>,
+        session: Arc<Session>,
+        mut state: SeedState,
+        size: u64,
+        usage: Option<Arc<Usage>>,
+        report: SeedReporter,
+    ) {
+        let stop = CancellationToken::new();
+        {
+            let mut seeders = self.seeders.lock().unwrap();
+            if seeders.contains_key(&info_hash) {
+                return;
+            }
+            seeders.insert(info_hash.clone(), stop.clone());
+        }
+        let tick = self.config.seed_tick;
+        let policy = self.seed_policy.clone();
+        let seeders = self.seeders.clone();
+        let closing = self.closing.clone();
+        tokio::spawn(async move {
+            tracing::info!(id, "seeding");
+            // Upload counters of the live torrent from now on (what was
+            // sent while downloading was counted by the run).
+            let base = handle.stats().live.map_or(0, |l| l.snapshot.uploaded_bytes);
+            let mut sent = 0u64;
+            let start_secs = state.seeded_secs;
+            let started = tokio::time::Instant::now();
+            let mut ticker = tokio::time::interval(tick);
+            ticker.tick().await;
+            let finish = |state: SeedState, active: bool| {
+                report(SeedReport {
+                    id,
+                    state,
+                    speed: 0.0,
+                    peers: 0,
+                    active,
+                })
+            };
+            loop {
+                let user_stop = tokio::select! {
+                    biased;
+                    _ = closing.cancelled() => return,
+                    _ = stop.cancelled() => true,
+                    _ = ticker.tick() => false,
+                };
+                // Removed, or the app is closing: nothing to record.
+                let gone = Id20::from_str(&info_hash)
+                    .map_or(true, |h| session.get(TorrentIdOrHash::Hash(h)).is_none());
+                if gone {
+                    seeders.lock().unwrap().remove(&info_hash);
+                    return;
+                }
+                let stats = handle.stats();
+                let (now_sent, speed, peers) = stats.live.as_ref().map_or((sent, 0.0, 0), |l| {
+                    (
+                        l.snapshot.uploaded_bytes.saturating_sub(base),
+                        l.upload_speed.as_bytes() as f64,
+                        l.snapshot.peer_stats.live as usize,
+                    )
+                });
+                let delta = now_sent.saturating_sub(sent);
+                sent = sent.max(now_sent);
+                state.uploaded += delta;
+                state.seeded_secs = start_secs + started.elapsed().as_secs();
+                if let Some(u) = &usage {
+                    u.add(delta);
+                }
+                let policy = *policy.lock().unwrap();
+                let over_cap = usage.as_ref().is_some_and(|u| u.over_cap());
+                if user_stop || policy.reached(&state, size) || over_cap {
+                    let _ = session.pause(&handle).await;
+                    // Over the data cap it seeds again at a later launch.
+                    state.done = user_stop || !over_cap;
+                    tracing::info!(id, uploaded = state.uploaded, over_cap, "seeding stopped");
+                    finish(state, false);
+                    seeders.lock().unwrap().remove(&info_hash);
+                    return;
+                }
+                report(SeedReport {
+                    id,
+                    state,
+                    speed,
+                    peers,
+                    active: true,
+                });
+            }
+        });
+    }
+
+    async fn resume_seeding(&self, start: SeedStart) -> Result<()> {
+        let SeedStart {
+            id,
+            record,
+            file_path,
+            usage,
+            report,
+        } = start;
+        let policy = *self.seed_policy.lock().unwrap();
+        let bytes = record
+            .metainfo
+            .clone()
+            .ok_or_else(|| Error::Torrent("no metadata to seed".into()))?;
+        let info = parse_torrent(&bytes)?;
+        let size = info.selected_size(record.only_files.as_deref());
+        if record.seed.done || policy.reached(&record.seed, size) {
+            return Ok(());
+        }
+        if usage.as_ref().is_some_and(|u| u.over_cap()) {
+            return Ok(());
+        }
+        let dir = file_path
+            .parent()
+            .ok_or_else(|| Error::Torrent("no download folder".into()))?
+            .to_path_buf();
+        let session = self.session().await?.clone();
+        let handle = match self.managed(&record.info_hash) {
+            Some(h) => {
+                if h.is_paused() {
+                    session.unpause(&h).await.map_err(err)?;
+                }
+                h
+            }
+            None => self.add(&session, &record, &info, &dir, 0).await?,
+        };
+        // Re-check what is on disk before offering it to anyone.
+        handle.wait_until_initialized().await.map_err(err)?;
+        if !handle.stats().finished {
+            tracing::warn!(id, "files changed or missing: not seeding");
+            session.pause(&handle).await.map_err(err)?;
+            return Ok(());
+        }
+        self.spawn_seeder(
+            id,
+            record.info_hash,
+            handle,
+            session,
+            record.seed,
+            size,
+            usage,
+            report,
+        );
+        Ok(())
+    }
+
     async fn remove(
         &self,
         record: TorrentRecord,
@@ -616,5 +884,33 @@ mod tests {
         assert!(!needs_update(Some(1000), Some(1100)));
         assert!(needs_update(Some(1000), Some(1300)));
         assert!(needs_update(Some(1000), Some(700)));
+    }
+
+    #[test]
+    fn seeding_stops_at_the_first_limit_reached() {
+        let p = SeedPolicy {
+            enabled: true,
+            ratio: 1.5,
+            time: Duration::from_secs(60),
+        };
+        let at = |uploaded, seeded_secs| SeedState {
+            uploaded,
+            seeded_secs,
+            done: false,
+        };
+        assert!(!p.reached(&at(100, 10), 100));
+        assert!(p.reached(&at(150, 10), 100));
+        assert!(p.reached(&at(0, 60), 100));
+        let no_limits = SeedPolicy {
+            ratio: 0.0,
+            time: Duration::ZERO,
+            ..p
+        };
+        assert!(!no_limits.reached(&at(u64::MAX, u64::MAX), 100));
+        let off = SeedPolicy {
+            enabled: false,
+            ..p
+        };
+        assert!(off.reached(&at(0, 0), 100));
     }
 }

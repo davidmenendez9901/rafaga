@@ -86,7 +86,9 @@ export function DownloadList(props: {
                 </span>
                 {running && <span>{formatSpeed(live?.speed, i18n.language)}</span>}
                 {running && <span>{formatEta(remaining, live?.speed)}</span>}
-                <span className="status-label">{t(`status.${d.status}`)}</span>
+                <span className="status-label">
+                  {d.seeding ? t("torrent.seeding") : t(`status.${d.status}`)}
+                </span>
               </div>
             </div>
             {d.status !== "completed" && (

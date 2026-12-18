@@ -5,6 +5,7 @@ import { api, CATEGORIES, CATEGORY_FOLDER, type Category, type LoginItem, type N
 import { Modal } from "./Modal";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { DataSaverFields } from "./DataSaverFields";
+import { SeedingFields } from "./SeedingFields";
 
 function UpdateFields(props: { auto: boolean; onAuto: (v: boolean) => void }) {
   const { t } = useTranslation();
@@ -160,6 +161,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
         </label>
         <UpdateFields auto={s.autoUpdate} onAuto={(v) => set("autoUpdate", v)} />
         <DataSaverFields prefs={s.dataSaver} onChange={(d) => set("dataSaver", d)} />
+        <SeedingFields prefs={s.seeding} onChange={(v) => set("seeding", v)} />
         <ScheduleEditor entries={s.schedules} onChange={(e) => set("schedules", e)} />
         <label>
           {t("power.onQueueFinish")}

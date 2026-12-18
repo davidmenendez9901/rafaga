@@ -108,13 +108,25 @@ mod enabled {
 
     use rafaga_core::Manager;
     use rafaga_core::db::NewTorrent;
-    use rafaga_torrent::{Config, LibrqbitRunner, TorrentInfo, parse_magnet, parse_torrent};
+    use rafaga_torrent::{
+        Config, LibrqbitRunner, SeedPolicy, SeedStart, TorrentInfo, parse_magnet, parse_torrent,
+    };
+
+    use crate::settings::SeedingPrefs;
 
     use super::*;
 
     /// Waiting for a magnet's metadata in the add dialog; after that the
     /// user can still add it and pick files later.
     const INSPECT_TIMEOUT: Duration = Duration::from_secs(90);
+
+    fn policy(p: &SeedingPrefs) -> SeedPolicy {
+        SeedPolicy {
+            enabled: p.enabled,
+            ratio: f64::from(p.ratio_percent) / 100.0,
+            time: Duration::from_secs(u64::from(p.minutes) * 60),
+        }
+    }
 
     pub struct Torrents {
         runner: LibrqbitRunner,
@@ -139,6 +151,66 @@ mod enabled {
 
         pub async fn shutdown(&self) {
             self.runner.shutdown().await;
+        }
+
+        pub fn apply(&self, prefs: &SeedingPrefs) {
+            self.runner.set_seed_policy(policy(prefs));
+        }
+
+        /// Seeds again the completed torrents whose limits are not reached
+        /// (app launch). Runs in the background: files are re-checked first.
+        pub fn resume_seeding(self: &Arc<Self>, manager: &Arc<Manager>) {
+            let engine = manager.engine();
+            let db = engine.db();
+            let ids = match db.torrents_to_seed() {
+                Ok(ids) => ids,
+                Err(e) => {
+                    tracing::warn!(error = %e, "torrents to seed not read");
+                    return;
+                }
+            };
+            for id in ids {
+                let (Ok(Some(record)), Ok(Some(d))) = (db.torrent(id), db.get(id)) else {
+                    continue;
+                };
+                let start = SeedStart {
+                    id,
+                    record,
+                    file_path: d.file_path,
+                    usage: Some(engine.usage_arc()),
+                    report: engine.seed_reporter(),
+                };
+                let me = self.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = me.runner.resume_seeding(start).await {
+                        tracing::warn!(id, error = %e, "seeding not resumed");
+                    }
+                });
+            }
+        }
+
+        /// The user stopped sharing a completed torrent.
+        pub fn stop_seeding(&self, manager: &Manager, id: i64) -> Result<(), String> {
+            let db = manager.engine().db();
+            let record = db
+                .torrent(id)
+                .map_err(|e| e.to_string())?
+                .ok_or("not a torrent")?;
+            if !self.runner.stop_seeding(&record.info_hash) {
+                // Not running (e.g. waiting for the data cap): just record it.
+                let seed = rafaga_core::db::SeedState {
+                    done: true,
+                    ..record.seed
+                };
+                manager.engine().seed_reporter()(rafaga_core::torrent::SeedReport {
+                    id,
+                    state: seed,
+                    speed: 0.0,
+                    peers: 0,
+                    active: false,
+                });
+            }
+            Ok(())
         }
 
         async fn info(&self, source: &TorrentSource) -> Result<TorrentInfo, String> {

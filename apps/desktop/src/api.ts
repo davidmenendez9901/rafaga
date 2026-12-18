@@ -70,6 +70,10 @@ export interface DownloadView {
   /** Bytes per second; 0 = none. */
   speedLimit: number;
   kind: "http" | "torrent";
+  /** Torrents: bytes sent to other peers after completion. */
+  uploaded: number;
+  /** A completed torrent still sharing with other peers. */
+  seeding: boolean;
   segments: SegmentView[];
 }
 
@@ -83,7 +87,8 @@ export type CoreEvent =
   | { type: "networkRestored"; id: number }
   | { type: "dataCapReached" }
   | { type: "queueFinished"; completed: number; failed: number }
-  | { type: "removed"; id: number };
+  | { type: "removed"; id: number }
+  | { type: "seeding"; id: number; uploaded: number; speed: number; peers: number; active: boolean };
 
 export interface NotifyPrefs {
   completed: boolean;
@@ -121,6 +126,15 @@ export interface Settings {
   onQueueFinish: PowerAction;
   categoryDirs: Partial<Record<Category, string>>;
   safariOnboarded: boolean;
+  seeding: SeedingPrefs;
+}
+
+export interface SeedingPrefs {
+  enabled: boolean;
+  /** Share ratio in percent (100 = sent as much as received); 0 = no limit. */
+  ratioPercent: number;
+  /** 0 = no limit. */
+  minutes: number;
 }
 
 export interface SafariInfo {
@@ -172,6 +186,7 @@ export const api = {
   openSafariSettings: () => invoke<void>("open_safari_settings"),
   setSafariOnboarded: () => invoke<void>("set_safari_onboarded"),
   torrentSupport: () => invoke<boolean>("torrent_support"),
+  stopSeeding: (id: number) => invoke<void>("stop_seeding", { id }),
   takePendingTorrents: () => invoke<TorrentSource[]>("take_pending_torrents"),
   inspectTorrent: (source: TorrentSource) => invoke<TorrentPreview>("inspect_torrent", { source }),
   addTorrent: (source: TorrentSource, dir: string, onlyFiles: number[] | null, start: boolean) =>

@@ -4412,6 +4412,7 @@ dependencies = [
  "rafaga-testkit",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 

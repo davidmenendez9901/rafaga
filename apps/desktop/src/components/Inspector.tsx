@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { ExternalLink, FolderOpen, Link, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
+import { CircleStop, ExternalLink, FolderOpen, Link, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
 import type { DownloadView, Priority } from "../api";
 import type { Live } from "../store";
+import { formatBytes } from "../format";
 import { SegmentMap } from "./SegmentMap";
 
 export function Inspector(props: {
@@ -16,8 +17,9 @@ export function Inspector(props: {
   onNewLink: (d: DownloadView) => void;
   onPriority: (id: number, p: Priority) => void;
   onLimit: (id: number, kib: number) => void;
+  onStopSeeding: (id: number) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const d = props.download;
   if (!d) {
     return (
@@ -49,6 +51,11 @@ export function Inspector(props: {
         <button className="btn" onClick={() => props.onShow(d.id)}>
           <FolderOpen size={14} aria-hidden /> {t("actions.showInFolder")}
         </button>
+        {torrent && d.seeding && (
+          <button className="btn" onClick={() => props.onStopSeeding(d.id)}>
+            <CircleStop size={14} aria-hidden /> {t("torrent.stopSeeding")}
+          </button>
+        )}
         {d.status === "failed" && !torrent && (
           <button className="btn" onClick={() => props.onRestart(d.id)}>
             <RotateCcw size={14} aria-hidden /> {t("actions.restart")}
@@ -103,6 +110,16 @@ export function Inspector(props: {
                 }}
               />{" "}
               <span className="muted small">{t("inspector.limitHint")}</span>
+            </dd>
+          </>
+        )}
+        {torrent && d.status === "completed" && (
+          <>
+            <dt>{t("torrent.uploaded")}</dt>
+            <dd>
+              {formatBytes(d.uploaded, i18n.language)}
+              {d.totalSize ? ` · ${t("torrent.ratio")} ${(d.uploaded / d.totalSize).toLocaleString(i18n.language, { maximumFractionDigits: 2 })}` : ""}
+              {d.seeding && <span className="muted small"> · {t("torrent.seeding")}</span>}
             </dd>
           </>
         )}

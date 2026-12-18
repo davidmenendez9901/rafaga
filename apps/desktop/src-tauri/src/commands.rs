@@ -214,6 +214,8 @@ pub fn set_settings(
     state.manager.engine().set_connections(s.connections);
     state.manager.set_max_concurrent(s.max_concurrent);
     crate::datasaver::apply(&state.manager, &s.data_saver);
+    #[cfg(feature = "torrent")]
+    state.torrents.apply(&s.seeding);
     state
         .manager
         .engine()
@@ -293,6 +295,18 @@ pub fn parse_links(text: String) -> Vec<String> {
 #[tauri::command]
 pub fn take_pending_torrents() -> Vec<TorrentSource> {
     crate::torrents::take_pending()
+}
+
+/// Stops sharing a completed torrent; it will not seed again.
+#[tauri::command]
+pub fn stop_seeding(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    #[cfg(feature = "torrent")]
+    return state.torrents.stop_seeding(&state.manager, id);
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, id);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
 }
 
 /// Whether this build includes torrents (magnets, .torrent files).
