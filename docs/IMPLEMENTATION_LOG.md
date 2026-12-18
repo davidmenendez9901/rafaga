@@ -169,6 +169,9 @@
 
 ## Pending CI verification
 
+**2026-12-18: GitHub Actions runs** (repo public). First real runs: Windows builds (default + all features) pass, so the desktop `cfg(windows)` code now compiles; fmt + clippy, cargo-deny, gitleaks, pnpm and the netfault job (Sprint 4 AC) pass. Fixed from CI: macOS-only dead code on Linux/Windows, `rafaga-mobile` fd module Unix-only, two racy tests (queue order, Telegram resume with 16 connections), tray icon size per platform.
+**Open, real (not a flaky test):** `rafaga-torrent/tests/runner.rs::http_gets_a_share_when_a_torrent_already_uses_the_limit` fails on macOS CI (HTTP 10.77 s vs torrent 10.0 s). Locally it passes with a thin margin: HTTP's 1 MiB takes ~7.4 s at a 512 KiB/s global limit, so it gets ~140 KiB/s instead of the intended half (256 KiB/s). Same with 8 connections, so it predates the 16-connection default. Likely cause: torrent bytes charged to the global bucket plus librqbit's fresh 1 s burst on every limit change keep the bucket in debt when HTTP starts. Next: measure the bucket debt when HTTP joins and fix the coordinator, not the test.
+
 (ACs verified locally that still need a real GitHub Actions run.)
 
 - Sprint 10: `release.yml` (signed + notarized `.dmg`, updater `.app.tar.gz` + `.sig`, `latest.json`, `SHA256SUMS`, draft release) and `site.yml` (Pages) have never run.
