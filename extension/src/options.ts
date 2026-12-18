@@ -1,7 +1,11 @@
-import { loadPrefs, localize, savePrefs } from "./prefs";
+import { canCapture, loadPrefs, localize, savePrefs } from "./prefs";
 import { DEFAULT_PREFS, parseList, type Prefs } from "./rules";
 
 localize();
+if (!canCapture()) {
+  document.getElementById("noCapture")!.hidden = false;
+  document.getElementById("form")!.hidden = true;
+}
 const form = document.getElementById("form") as HTMLFormElement;
 const saved = document.getElementById("saved")!;
 const field = <T extends HTMLElement>(name: string) => form.elements.namedItem(name) as unknown as T;

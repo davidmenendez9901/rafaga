@@ -17,3 +17,6 @@ export function localize(root: ParentNode = document): void {
     el.textContent = t(el.dataset.i18n!);
   });
 }
+
+/** Whether this browser lets extensions take over downloads (Safari does not). */
+export const canCapture = (): boolean => typeof chrome.downloads?.onDeterminingFilename !== "undefined";

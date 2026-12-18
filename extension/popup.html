@@ -8,11 +8,12 @@
     <h1>Ráfaga</h1>
     <p id="status" class="status" data-i18n="statusChecking"></p>
     <button id="open" class="btn" hidden data-i18n="openApp"></button>
-    <label class="row">
+    <p id="noCapture" class="muted" hidden data-i18n="noCaptureNote"></p>
+    <label class="row" id="enabledRow">
       <input type="checkbox" id="enabled" />
       <span data-i18n="captureDownloads"></span>
     </label>
-    <a href="options.html" target="_blank" data-i18n="settings"></a>
+    <a id="settingsLink" href="options.html" target="_blank" data-i18n="settings"></a>
     <script type="module" src="/src/popup.ts"></script>
   </body>
 </html>

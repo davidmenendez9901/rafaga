@@ -2,7 +2,7 @@
 // to Ráfaga. If the app is missing or refuses, the browser keeps the
 // download (nothing is cancelled before Ráfaga accepted it).
 import { add } from "./native";
-import { loadPrefs, t } from "./prefs";
+import { canCapture, loadPrefs, t } from "./prefs";
 import { baseName, cookieHeader, isHttp, shouldCapture, type PageLink } from "./rules";
 
 /** URLs we gave back to the browser; not captured again. */
@@ -10,7 +10,8 @@ const bypass = new Set<string>();
 
 async function cookiesFor(url: string): Promise<string | undefined> {
   try {
-    // Includes HttpOnly cookies (needs host permission for the URL).
+    // Chrome/Edge include HttpOnly cookies (host permission for the URL);
+    // Safari returns only the others (docs/safari.md).
     return cookieHeader(await chrome.cookies.getAll({ url }));
   } catch {
     return undefined;
@@ -39,7 +40,8 @@ function flashBadge(text: string, color: string) {
 // --- Browser downloads -----------------------------------------------------
 
 // onDeterminingFilename fires once headers are known (size, name, type).
-chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+// Safari has no downloads API: there only the context menus work.
+if (canCapture()) chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   void (async () => {
     const url = item.finalUrl || item.url;
     try {
@@ -103,9 +105,15 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   })();
 });
 
+/** Ráfaga did not take it: let the browser download it instead. */
 function fallBack(url: string) {
-  bypass.add(url);
-  void chrome.downloads.download({ url });
+  if (canCapture()) {
+    bypass.add(url);
+    void chrome.downloads.download({ url });
+  } else {
+    // Safari: opening the link lets Safari download it itself.
+    void chrome.tabs.create({ url });
+  }
 }
 
 // --- Messages from the popup and the links page ---------------------------

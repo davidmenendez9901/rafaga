@@ -1,5 +1,5 @@
 import { classify, ping, show } from "./native";
-import { loadPrefs, localize, savePrefs, t } from "./prefs";
+import { canCapture, loadPrefs, localize, savePrefs, t } from "./prefs";
 
 localize();
 const status = document.getElementById("status")!;
@@ -30,6 +30,13 @@ openBtn.addEventListener("click", async () => {
   await show(); // starts the app
   await refresh();
 });
+
+if (!canCapture()) {
+  // Safari: only the context menus work; capture settings do not apply.
+  document.getElementById("noCapture")!.hidden = false;
+  document.getElementById("enabledRow")!.hidden = true;
+  document.getElementById("settingsLink")!.hidden = true;
+}
 
 void loadPrefs().then((p) => {
   enabled.checked = p.enabled;

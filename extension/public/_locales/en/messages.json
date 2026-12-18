@@ -70,5 +70,8 @@
   },
   "sentPartly": {
     "message": "Sent $1 of $2: Ráfaga is not available."
+  },
+  "noCaptureNote": {
+    "message": "Safari does not let extensions take over downloads. Right-click a link and choose “Download with Ráfaga”, or use “Download all links with Ráfaga” on a page."
   }
 }

@@ -70,5 +70,8 @@
   },
   "sentPartly": {
     "message": "Enviados $1 de $2: Ráfaga no está disponible."
+  },
+  "noCaptureNote": {
+    "message": "Safari no deja que las extensiones tomen las descargas. Haz clic derecho en un enlace y elige «Descargar con Ráfaga», o usa «Descargar todos los enlaces con Ráfaga» en una página."
   }
 }
