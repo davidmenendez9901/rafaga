@@ -122,6 +122,26 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// Sprint 5 AC: macOS lists our assertion while downloads are active.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn sleep_assertion_visible_in_pmset() {
+        let pmset = || {
+            let out = std::process::Command::new("pmset")
+                .args(["-g", "assertions"])
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        let mut g = SleepGuard::default();
+        g.set(true);
+        assert!(g.is_held());
+        let held = pmset();
+        assert!(held.contains("Downloading files"), "{held}");
+        g.set(false);
+        assert!(!pmset().contains("Downloading files"));
+    }
+
     #[test]
     fn sleep_guard_toggles() {
         let mut g = SleepGuard::default();

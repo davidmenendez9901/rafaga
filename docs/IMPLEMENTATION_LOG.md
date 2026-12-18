@@ -6,15 +6,17 @@
 ## Current position
 
 - **Sprint:** 5 — Tauri shell and core UI (macOS)
-- **Status:** in progress — core side done (commit e5e4071: `events.rs` typed event bus, `manager.rs` Manager with stale-row reset, tests/manager.rs).
-- **Next step:** scaffold `apps/desktop` (Tauri 2.13 + React 19 + Vite 8 + TS, pnpm) with `src-tauri` as a workspace member embedding `rafaga_core::Manager`; Tauri commands add/start/pause/remove/list/refresh/pause_all/resume_all; forward `Manager::subscribe()` events to the webview; then design tokens CSS, layout, settings, i18n, keepawake, quarantine xattr.
+- **Status:** implementation done; AC verified locally except the manual UI walk-through (see "Waiting on the user"). Commits e5e4071, 7ac4839 and the pmset test.
+- **Next step:** Sprint 6 work that does not need the user — tray/menu bar icon with error badge, launch at login (`SMAppService`), notification settings (per event, quiet hours, grouping), clipboard detection, drag and drop of links, local IPC endpoint for `rafaga-host`. Signing/notarization waits for the user's certificates. (Deviation: starting Sprint 6 before the manual Sprint 5 check, because the user asked to keep working on everything that doesn't need them; if the manual test finds problems, fix them first.)
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
 
 (Things only the user can do or decide. The loop keeps working on everything else.)
 
-- Nothing yet.
+- **Sprint 5 manual UI test (≈10 min).** Run `cd apps/desktop && pnpm tauri dev` (or open `target/release/bundle/macos/Ráfaga.app` after `pnpm tauri build --bundles app`). Check: Add a link → progress, speed, ETA and segment map move; Pause / Resume (row and toolbar); quit the app mid-download and reopen → it shows Paused and resumes; Remove and "Remove and delete file"; Settings → theme light/dark/system, language es/en, connections; a completed file opens and "Show in folder" works; a notification appears on completion; while downloading `pmset -g assertions` lists "Downloading files" (automated test already passes). Tell me what looks wrong or ugly; final look is decided after this testing (plan §6a).
+- **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
+- **Sprint 6 signing (when you're ready):** a "Developer ID Application" certificate in your login keychain, and notarization credentials (App Store Connect API key: Key ID, Issuer ID and the .p8 file, or an app-specific password). Keep them out of the repo; I'll read them from the keychain / environment only. In January they also go into GitHub Actions secrets.
 
 ## Standing decisions
 
@@ -28,6 +30,7 @@
 
 (ACs verified locally that still need a real GitHub Actions run.)
 
+- Sprint 5 AC: "Windows compiles in CI" (desktop crate now in the workspace; Linux CI also needs the new apt step).
 - Sprint 4 AC: CI job `netfault` (Toxiproxy + `tc netem`) has never run; verify in January.
 - Sprint 3 1 GB AC test is `#[ignore]` (writes 1 GB). Decide in January whether CI runs it (e.g. nightly on macOS) or keeps it manual.
 - Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.
@@ -37,10 +40,17 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 5 — Tauri shell and core UI (in progress)
+### Sprint 5 — Tauri shell and core UI (done 2026-12-18 except manual UI check; Windows build pending CI)
 
 - Core: `Event` enum (serde, `type` tag, camelCase) with `FailureKind` mapping errors to §6b rows; engine broadcasts events (1024-slot channel; progress is periodic so lag is harmless). `WaitingForNetwork`/`NetworkRestored` come from connection errors (single: retry loop; multi: tick with errors and no bytes).
 - `Manager`: background tasks per download, `pause` waits for saved progress, `resume_all`/`pause_all`/`shutdown`, `DownloadView` with segment map for the inspector; resets stale `downloading` rows to `paused` (Sprint 2 follow-up done).
+- Desktop app `apps/desktop` (Tauri 2.13, React 19, Vite 8, TypeScript 7.0, i18next): commands list/add/start/pause/remove/refresh_url/pause_all/resume_all/open_file/show_in_folder/get_settings/set_settings; events forwarded on `rafaga://event`; data in `~/Library/Application Support/app.rafaga.desktop/` (separate from the CLI's DB). Single instance plugin. Open/reveal done in Rust (no opener scopes given to the webview).
+- UI: tokens in `src/tokens.css` (light/dark/system), sidebar (All/Active/Completed/Failed), list with progress/speed/ETA, inspector with segment map and actions, notification center (history in localStorage, max 200), settings dialog, es/en. Vitest for formatters.
+- Platform: `keepawake` idle-sleep assertion while any download is `downloading` (test checks `pmset -g assertions`); `com.apple.quarantine` = `0081;<hex time>;Ráfaga;` on completion (xattr test); native notifications for completed + failure kinds (toggle in settings). Per-event settings, quiet hours and action buttons are Sprint 6.
+- Engine: `Engine::set_connections` changes the limit for downloads started afterwards.
+- Verified: `./scripts/check.sh` passes; release `.app` builds (12.7 MiB) and launches with a clean log. Visual check impossible here (screen locked) → manual test for the user.
+- CI: Linux jobs install WebKitGTK and friends for Tauri (untested until January).
+- Supply chain: pnpm's minimumReleaseAge rejected packages published < 1 day ago; instead of adding exclusions I pinned TypeScript 7.0.2 and lucide-react 1.92.0.
 - Deviation: MSRV raised 1.90 → **1.94** (tauri 2.13 needs 1.92, tauri-plugin-dialog 2.9 needs 1.94). Local toolchain is 1.99.1.
 
 ### Sprint 4 — Slow and unstable networks (done 2026-12-18, AC pending CI)
