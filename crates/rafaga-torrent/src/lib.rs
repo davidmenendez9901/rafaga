@@ -431,7 +431,7 @@ impl Inner {
                         .await
                         .map_err(err)?;
                 }
-                self.add(&session, &record, &info, &dir, own).await?
+                self.add(&session, &record, &info, &dir, own, false).await?
             }
         };
 
@@ -507,9 +507,10 @@ impl Inner {
                         peers: 0,
                         active: false,
                     });
-                } else {
+                } else if let Some(stop) = self.claim_seeder(&record.info_hash) {
                     // Outside the queue: the slot frees now.
                     self.spawn_seeder(
+                        stop,
                         id,
                         record.info_hash.clone(),
                         handle.clone(),
@@ -537,7 +538,9 @@ impl Inner {
                     .delete(TorrentIdOrHash::Id(handle.id()), false)
                     .await
                     .map_err(err)?;
-                handle = self.add(&session, &record, &info, &dir, own_now).await?;
+                handle = self
+                    .add(&session, &record, &info, &dir, own_now, false)
+                    .await?;
                 counted = 0;
                 fetched = 0;
             }
@@ -555,6 +558,7 @@ impl Inner {
         info: &TorrentInfo,
         dir: &Path,
         own: u64,
+        paused: bool,
     ) -> Result<Arc<ManagedTorrent>> {
         // A stored magnet's metainfo has no tracker list: keep the magnet's.
         let trackers = record
@@ -577,6 +581,7 @@ impl Inner {
                         download_bps: u32::try_from(own).ok().and_then(NonZeroU32::new),
                         upload_bps: None,
                     },
+                    paused,
                     ..Default::default()
                 }),
             )
@@ -632,9 +637,21 @@ impl Inner {
         }));
     }
 
+    /// One seeder per torrent: the token that stops it, if none runs yet.
+    fn claim_seeder(&self, info_hash: &str) -> Option<CancellationToken> {
+        let mut seeders = self.seeders.lock().unwrap();
+        if seeders.contains_key(info_hash) {
+            return None;
+        }
+        let stop = CancellationToken::new();
+        seeders.insert(info_hash.to_owned(), stop.clone());
+        Some(stop)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn spawn_seeder(
         &self,
+        stop: CancellationToken,
         id: i64,
         info_hash: String,
         handle: Arc<ManagedTorrent>,
@@ -644,14 +661,6 @@ impl Inner {
         usage: Option<Arc<Usage>>,
         report: SeedReporter,
     ) {
-        let stop = CancellationToken::new();
-        {
-            let mut seeders = self.seeders.lock().unwrap();
-            if seeders.contains_key(&info_hash) {
-                return;
-            }
-            seeders.insert(info_hash.clone(), stop.clone());
-        }
         let tick = self.config.seed_tick;
         let policy = self.seed_policy.clone();
         let seeders = self.seeders.clone();
@@ -747,28 +756,71 @@ impl Inner {
         if usage.as_ref().is_some_and(|u| u.over_cap()) {
             return Ok(());
         }
+        let done = |state: SeedState| {
+            report(SeedReport {
+                id,
+                state: SeedState {
+                    done: true,
+                    ..state
+                },
+                speed: 0.0,
+                peers: 0,
+                active: false,
+            })
+        };
         let dir = file_path
             .parent()
             .ok_or_else(|| Error::Torrent("no download folder".into()))?
             .to_path_buf();
-        let session = self.session().await?.clone();
-        let handle = match self.managed(&record.info_hash) {
-            Some(h) => {
-                if h.is_paused() {
-                    session.unpause(&h).await.map_err(err)?;
-                }
-                h
-            }
-            None => self.add(&session, &record, &info, &dir, 0).await?,
-        };
-        // Re-check what is on disk before offering it to anyone.
-        handle.wait_until_initialized().await.map_err(err)?;
-        if !handle.stats().finished {
-            tracing::warn!(id, "files changed or missing: not seeding");
-            session.pause(&handle).await.map_err(err)?;
+        // Moved or deleted files are not created again just to share them.
+        let out = info.output_folder(&dir);
+        let only = record.only_files.as_deref();
+        let missing = info
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| only.is_none_or(|f| f.contains(i)))
+            .any(|(_, (p, len))| std::fs::metadata(out.join(p)).map_or(true, |m| m.len() != *len));
+        if missing {
+            tracing::warn!(id, "files moved or deleted: not seeding");
+            done(record.seed);
             return Ok(());
         }
+        // Registered before the re-check, so "stop sharing" meanwhile holds.
+        let Some(stop) = self.claim_seeder(&record.info_hash) else {
+            return Ok(());
+        };
+        let checked = self.check_for_seeding(&record, &info, &dir).await;
+        let release = || {
+            self.seeders.lock().unwrap().remove(&record.info_hash);
+        };
+        let (session, handle) = match checked {
+            Ok(Some(v)) => v,
+            Ok(None) => {
+                tracing::warn!(id, "files changed: not seeding");
+                release();
+                done(record.seed);
+                return Ok(());
+            }
+            Err(e) => {
+                release();
+                return Err(e);
+            }
+        };
+        if self.closing.is_cancelled() {
+            return Ok(());
+        }
+        if stop.is_cancelled() {
+            release();
+            done(record.seed);
+            return Ok(());
+        }
+        if let Err(e) = session.unpause(&handle).await {
+            release();
+            return Err(err(e));
+        }
         self.spawn_seeder(
+            stop,
             id,
             record.info_hash,
             handle,
@@ -779,6 +831,29 @@ impl Inner {
             report,
         );
         Ok(())
+    }
+
+    /// Adds a completed torrent paused and re-checks it; `None` if what is
+    /// on disk is no longer the whole selection.
+    async fn check_for_seeding(
+        &self,
+        record: &TorrentRecord,
+        info: &TorrentInfo,
+        dir: &Path,
+    ) -> Result<Option<(Arc<Session>, Arc<ManagedTorrent>)>> {
+        let session = self.session().await?.clone();
+        let handle = match self.managed(&record.info_hash) {
+            Some(h) => h,
+            None => self.add(&session, record, info, dir, 0, true).await?,
+        };
+        handle.wait_until_initialized().await.map_err(err)?;
+        if !handle.stats().finished {
+            if !handle.is_paused() {
+                session.pause(&handle).await.map_err(err)?;
+            }
+            return Ok(None);
+        }
+        Ok(Some((session, handle)))
     }
 
     async fn remove(

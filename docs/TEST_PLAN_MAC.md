@@ -77,7 +77,7 @@ server that supports ranges, plus one small file (≤ 5 MB).
 
 ## 4c. Torrents (Sprint 12 AC)
 
-Use the official Ubuntu Desktop torrent (ubuntu.com → Download → "BitTorrent"); it is legal and well seeded.
+Use the official Ubuntu Desktop torrent (ubuntu.com → Download → the torrent link); it is legal and well seeded.
 
 - [ ] In Chrome, right-click the magnet link (or the `.torrent` link's magnet) → **Download with Ráfaga**: Ráfaga comes forward with the torrent dialog. The file list appears within a minute ("Getting the file list…" before that); the privacy line is shown.
 - [ ] Same in Safari (context menu) — and clicking a `magnet:` link in either browser offers to open Ráfaga.
@@ -91,6 +91,20 @@ Use the official Ubuntu Desktop torrent (ubuntu.com → Download → "BitTorrent
 - [ ] Data saver: today's usage grows with the torrent's traffic.
 - [ ] Remove the torrent with "delete file": its files are gone, other files in the folder stay.
 - [ ] The finished ISO's SHA256 matches the one published by Ubuntu.
+
+## 4d. Seeding and restarts (Sprint 13 AC)
+
+With the Ubuntu torrent from §4c (about 6 GB; "Sent" grows slowly, so a ratio of 10 % is enough to check):
+
+- [ ] Settings → Torrents: sharing on, ratio 10 %, no time limit. When the download completes the row says **Sharing**; the inspector shows Sent, Ratio, Sending at and Peers.
+- [ ] Quit Ráfaga while it shares, reopen: after the files are re-checked it shares again, and Sent continues from where it was (not from 0).
+- [ ] At ratio 0.10 it stops on its own: the row shows Completed and the inspector no longer offers **Stop sharing**.
+- [ ] Add another torrent, quit mid-download, reopen and resume: the progress does not drop to 0 while it re-checks, and it completes.
+- [ ] **Stop sharing** on a sharing torrent: it stops at once and does not start again after a restart.
+- [ ] Move a shared torrent's file to another folder, restart: it does not share and the file is not created again.
+- [ ] Settings → Torrents: turn sharing off; a torrent that completes afterwards shows Completed and sends nothing.
+- [ ] The text says "torrent" everywhere (dialogs, Settings, Finder's "Kind" column for a `.torrent`), never "BitTorrent".
+- [ ] Release 1.2 through the updater: an installed 1.1 offers it, and torrents keep their state after the update.
 
 ## 5. Queue (Sprint 8)
 

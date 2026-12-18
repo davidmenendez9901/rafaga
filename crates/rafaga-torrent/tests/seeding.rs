@@ -177,6 +177,82 @@ fn restart(
     (Manager::new(engine).unwrap(), r)
 }
 
+fn seed_start(m: &Arc<Manager>, id: i64) -> SeedStart {
+    let engine = m.engine();
+    let db = engine.db();
+    SeedStart {
+        id,
+        record: db.torrent(id).unwrap().unwrap(),
+        file_path: db.get(id).unwrap().unwrap().file_path,
+        usage: Some(engine.usage_arc()),
+        report: engine.seed_reporter(),
+    }
+}
+
+async fn resume(m: &Arc<Manager>, r: &LibrqbitRunner, id: i64) -> rafaga_core::Result<()> {
+    r.resume_seeding(seed_start(m, id)).await
+}
+
+/// Downloads the whole torrent, then closes the app.
+async fn completed_then_closed(
+    seed: &Seed,
+    data: &std::path::Path,
+    out: &std::path::Path,
+) -> (Arc<Manager>, i64) {
+    let r = runner(data, seed);
+    let m = manager(r.clone());
+    let id = download(&m, seed, out).await;
+    m.shutdown().await;
+    r.shutdown().await;
+    (m, id)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn deleted_files_are_not_shared_or_created_again() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let (m, id) = completed_then_closed(&seed, data.path(), out.path()).await;
+    let gone = out.path().join("pack/c.bin");
+    std::fs::remove_file(&gone).unwrap();
+
+    let (m2, r2) = restart(&m, data.path(), &seed);
+    resume(&m2, &r2, id).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!gone.exists(), "the deleted file came back");
+    assert!(m2.engine().db().torrent(id).unwrap().unwrap().seed.done);
+    assert!(!m2.get(id).unwrap().seeding);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn stop_sharing_during_the_launch_check_holds() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let (m, id) = completed_then_closed(&seed, data.path(), out.path()).await;
+    let hash = m.engine().db().torrent(id).unwrap().unwrap().info_hash;
+
+    let (m2, r2) = restart(&m, data.path(), &seed);
+    let mut rx = m2.engine().subscribe();
+    let task = {
+        let (m2, r2) = (m2.clone(), r2.clone());
+        tokio::spawn(async move { resume(&m2, &r2, id).await })
+    };
+    // The seeder is registered before the files are checked.
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !r2.stop_seeding(&hash) {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("never registered");
+    task.await.unwrap().unwrap();
+    seeding_stopped(&mut rx, id).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(m2.engine().db().torrent(id).unwrap().unwrap().seed.done);
+    assert!(m2.engine().db().torrents_to_seed().unwrap().is_empty());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn seeding_resumes_after_a_restart() {
     let seed = seed().await;
@@ -197,15 +273,7 @@ async fn seeding_resumes_after_a_restart() {
         ratio: 1.0,
         time: Duration::ZERO,
     });
-    r2.resume_seeding(SeedStart {
-        id,
-        record: db.torrent(id).unwrap().unwrap(),
-        file_path: db.get(id).unwrap().unwrap().file_path,
-        usage: Some(m2.engine().usage_arc()),
-        report: m2.engine().seed_reporter(),
-    })
-    .await
-    .unwrap();
+    resume(&m2, &r2, id).await.unwrap();
     leech(seed.bytes.clone(), r2.listen_addr().await.unwrap()).await;
     seeding_stopped(&mut rx, id).await;
     assert!(db.torrent(id).unwrap().unwrap().seed.done);

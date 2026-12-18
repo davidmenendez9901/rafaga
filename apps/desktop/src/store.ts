@@ -92,7 +92,17 @@ export function useDownloads() {
         setLive((l) => ({ ...l, [e.id]: { speed: e.speed, connections: e.connections } }));
         setDownloads((ds) => ds.map((d) => (d.id === e.id ? { ...d, downloaded: e.downloaded, totalSize: e.total ?? d.totalSize } : d)));
         scheduleRefresh(); // segment map
+      } else if (e.type === "seeding" && e.active) {
+        // Every few seconds while sharing: update in place, no list reload.
+        setLive((l) => ({ ...l, [e.id]: { speed: e.speed, connections: e.peers } }));
+        setDownloads((ds) => ds.map((d) => (d.id === e.id ? { ...d, uploaded: e.uploaded } : d)));
       } else {
+        if (e.type === "seeding") {
+          setLive((l) => {
+            const { [e.id]: _gone, ...rest } = l;
+            return rest;
+          });
+        }
         if (e.type === "statusChanged" && e.status !== "downloading") {
           setLive((l) => {
             const { [e.id]: _gone, ...rest } = l;

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { CircleStop, ExternalLink, FolderOpen, Link, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
 import type { DownloadView, Priority } from "../api";
 import type { Live } from "../store";
-import { formatBytes } from "../format";
+import { formatBytes, formatSpeed } from "../format";
 import { SegmentMap } from "./SegmentMap";
 
 export function Inspector(props: {
@@ -121,6 +121,14 @@ export function Inspector(props: {
               {d.totalSize ? ` · ${t("torrent.ratio")} ${(d.uploaded / d.totalSize).toLocaleString(i18n.language, { maximumFractionDigits: 2 })}` : ""}
               {d.seeding && <span className="muted small"> · {t("torrent.seeding")}</span>}
             </dd>
+            {d.seeding && props.live && (
+              <>
+                <dt>{t("torrent.uploadSpeed")}</dt>
+                <dd>{formatSpeed(props.live.speed, i18n.language)}</dd>
+                <dt>{t("inspector.peers")}</dt>
+                <dd>{props.live.connections}</dd>
+              </>
+            )}
           </>
         )}
         <dt>{t("inspector.url")}</dt>
