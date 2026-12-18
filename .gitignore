@@ -1,0 +1,61 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.der
+*.keystore
+*.jks
+*.mobileprovision
+*.provisionprofile
+*.signing
+tauri.key
+*.tauri.key
+**/secrets/
+**/credentials*.json
+*.session
+*.session-journal
+key.properties
+
+# --- Rust ---
+/target/
+**/target/
+
+# --- Node / pnpm ---
+node_modules/
+.pnpm-store/
+dist/
+*.tsbuildinfo
+
+# --- Tauri ---
+apps/desktop/src-tauri/gen/
+
+# --- Flutter / Android ---
+apps/mobile/build/
+apps/mobile/.dart_tool/
+apps/mobile/android/local.properties
+apps/mobile/android/.gradle/
+
+# --- Xcode ---
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# --- Local data / logs ---
+*.sqlite
+*.sqlite3
+*.db
+*.log
+/logs/
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

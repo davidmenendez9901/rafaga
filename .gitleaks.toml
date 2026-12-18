@@ -1,0 +1,19 @@
+title = "rafaga gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telegram-api-hash"
+description = "Telegram api_hash (32 hex chars next to api_hash)"
+regex = '''(?i)api_hash\s*[:=]\s*["']?[0-9a-f]{32}'''
+keywords = ["api_hash"]
+
+[[rules]]
+id = "telegram-api-id"
+description = "Telegram api_id with a numeric value"
+regex = '''(?i)api_id\s*[:=]\s*["']?[0-9]{5,10}'''
+keywords = ["api_id"]
+
+[allowlist]
+paths = ['''\.env\.example$''']

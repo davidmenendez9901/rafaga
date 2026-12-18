@@ -1,0 +1,13 @@
+#!/bin/sh
+# Block commits that contain secrets. Install with: git config core.hooksPath .githooks
+set -e
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not installed (brew install gitleaks). Commit blocked." >&2
+  exit 1
+fi
+gitleaks git --staged --redact --no-banner --config .gitleaks.toml
+# Refuse forbidden file types even if .gitignore is bypassed with -f.
+if git diff --cached --name-only | grep -E '(^|/)\.env($|\.)|\.(pem|key|p8|p12|pfx|keystore|jks|mobileprovision)$' | grep -v '\.env\.example$'; then
+  echo "pre-commit: refusing to commit secret-like files listed above." >&2
+  exit 1
+fi
