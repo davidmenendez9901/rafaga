@@ -40,6 +40,8 @@ pub enum Error {
         expected: String,
         actual: String,
     },
+    #[error("invalid proxy (use http://, https://, socks5:// or socks5h://): {0}")]
+    InvalidProxy(String),
     #[error("invalid URL: {0}")]
     InvalidUrl(String),
     #[error("internal task failed: {0}")]

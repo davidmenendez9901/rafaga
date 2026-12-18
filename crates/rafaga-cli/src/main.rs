@@ -29,6 +29,9 @@ struct Cli {
     /// Never give up on network errors (wait for the network to come back).
     #[arg(long, global = true)]
     infinite_retries: bool,
+    /// Proxy URL: http://, https://, socks5:// or socks5h:// (user:pass@ allowed).
+    #[arg(long, env = "RAFAGA_PROXY", global = true)]
+    proxy: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -112,6 +115,7 @@ async fn run() -> Result<ExitCode> {
     if !cli.slow || cli.connections != 8 {
         config.connections = cli.connections.into();
     }
+    config.proxy = cli.proxy.clone();
     if cli.infinite_retries {
         config.retry = RetryPolicy {
             max_retries: None,

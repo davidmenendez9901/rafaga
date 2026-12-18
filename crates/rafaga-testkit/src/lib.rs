@@ -426,6 +426,78 @@ async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<String>> {
     }
 }
 
+/// Minimal SOCKS5 proxy (no auth, CONNECT only) that counts tunnels.
+pub struct Socks5Proxy {
+    addr: SocketAddr,
+    tunnels: Arc<AtomicU64>,
+}
+
+impl Socks5Proxy {
+    pub async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let tunnels = Arc::new(AtomicU64::new(0));
+        let t = tunnels.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let t = t.clone();
+                tokio::spawn(async move {
+                    let _ = socks5_tunnel(stream, t).await;
+                });
+            }
+        });
+        Self { addr, tunnels }
+    }
+
+    /// Proxy URL, e.g. `socks5://127.0.0.1:1080`.
+    pub fn url(&self) -> String {
+        format!("socks5://{}", self.addr)
+    }
+
+    /// Tunnels opened so far.
+    pub fn tunnels(&self) -> u64 {
+        self.tunnels.load(Ordering::Relaxed)
+    }
+}
+
+async fn socks5_tunnel(mut client: TcpStream, tunnels: Arc<AtomicU64>) -> std::io::Result<()> {
+    let mut head = [0u8; 2];
+    client.read_exact(&mut head).await?;
+    let mut methods = vec![0u8; head[1] as usize];
+    client.read_exact(&mut methods).await?;
+    client.write_all(&[5, 0]).await?; // no authentication
+    let mut req = [0u8; 4];
+    client.read_exact(&mut req).await?;
+    let host = match req[3] {
+        1 => {
+            let mut ip = [0u8; 4];
+            client.read_exact(&mut ip).await?;
+            std::net::Ipv4Addr::from(ip).to_string()
+        }
+        3 => {
+            let mut len = [0u8; 1];
+            client.read_exact(&mut len).await?;
+            let mut name = vec![0u8; len[0] as usize];
+            client.read_exact(&mut name).await?;
+            String::from_utf8_lossy(&name).into_owned()
+        }
+        4 => {
+            let mut ip = [0u8; 16];
+            client.read_exact(&mut ip).await?;
+            format!("[{}]", std::net::Ipv6Addr::from(ip))
+        }
+        _ => return Ok(()),
+    };
+    let mut port = [0u8; 2];
+    client.read_exact(&mut port).await?;
+    let port = u16::from_be_bytes(port);
+    let mut upstream = TcpStream::connect(format!("{host}:{port}")).await?;
+    client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+    tunnels.fetch_add(1, Ordering::Relaxed);
+    tokio::io::copy_bidirectional(&mut client, &mut upstream).await?;
+    Ok(())
+}
+
 /// Decrements `counter` if it is positive (MSRV-friendly `try_update`).
 fn take_one(counter: &AtomicU64) -> bool {
     let mut cur = counter.load(Ordering::Relaxed);

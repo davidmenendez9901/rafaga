@@ -35,6 +35,9 @@ pub struct EngineConfig {
     pub block_size: usize,
     /// Adapt the number of connections: fewer after errors, more when stable.
     pub adaptive: bool,
+    /// Proxy for all requests: `http://`, `https://`, `socks5://` or `socks5h://`
+    /// (remote DNS), optionally with `user:pass@`. `None` connects directly.
+    pub proxy: Option<String>,
 }
 
 impl Default for EngineConfig {
@@ -46,6 +49,7 @@ impl Default for EngineConfig {
             stall_timeout: Duration::from_secs(30),
             block_size: 1024 * 1024,
             adaptive: true,
+            proxy: None,
         }
     }
 }
@@ -65,6 +69,7 @@ impl EngineConfig {
             stall_timeout: Duration::from_secs(20),
             block_size: 256 * 1024,
             adaptive: true,
+            proxy: None,
         }
     }
 }
@@ -126,7 +131,7 @@ impl Engine {
         Ok(Self {
             db,
             backend,
-            client: http_client()?,
+            client: http_client(config.proxy.as_deref())?,
             config,
         })
     }
@@ -442,11 +447,20 @@ fn check_unchanged(d: &Download, info: &RemoteInfo) -> Result<()> {
 
 /// HTTP client. HTTP/1.1 only (plan.md §2a): concurrent requests each get
 /// their own TCP connection, so N segments really use N connections.
-pub fn http_client() -> Result<Client> {
-    Ok(Client::builder()
+pub fn http_client(proxy: Option<&str>) -> Result<Client> {
+    let mut builder = Client::builder()
         .http1_only()
         .user_agent(concat!("Rafaga/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(Duration::from_secs(60))
-        .build()?)
+        .no_proxy();
+    if let Some(url) = proxy {
+        let scheme = url.split("://").next().unwrap_or("").to_ascii_lowercase();
+        if !matches!(scheme.as_str(), "http" | "https" | "socks5" | "socks5h") {
+            return Err(Error::InvalidProxy(url.to_string()));
+        }
+        let p = reqwest::Proxy::all(url).map_err(|_| Error::InvalidProxy(url.to_string()))?;
+        builder = builder.proxy(p);
+    }
+    Ok(builder.build()?)
 }
