@@ -120,6 +120,34 @@ pub fn set_priority(
     state.manager.set_priority(id, priority).map_err(err)
 }
 
+/// Data used today and this month, and the caps.
+#[tauri::command]
+pub fn get_usage(state: State<'_, AppState>) -> rafaga_core::datasaver::UsageView {
+    state.manager.engine().usage().view()
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkInfo {
+    pub size: Option<u64>,
+    pub file_name: String,
+}
+
+/// Size and name of a link before adding it (data saver warning).
+#[tauri::command]
+pub async fn probe_link(state: State<'_, AppState>, url: String) -> CmdResult<LinkInfo> {
+    let info = state
+        .manager
+        .engine()
+        .probe(url.trim(), &Default::default())
+        .await
+        .map_err(err)?;
+    Ok(LinkInfo {
+        size: info.total_size,
+        file_name: info.file_name,
+    })
+}
+
 /// Cancels the "sleep / shut down when the queue finishes" countdown.
 #[tauri::command]
 pub fn cancel_power_action(app: tauri::AppHandle) -> bool {
@@ -172,6 +200,7 @@ pub fn set_settings(
     s.save(state.manager.engine().db()).map_err(err)?;
     state.manager.engine().set_connections(s.connections);
     state.manager.set_max_concurrent(s.max_concurrent);
+    crate::datasaver::apply(&state.manager, &s.data_saver);
     state
         .manager
         .engine()

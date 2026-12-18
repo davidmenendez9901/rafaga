@@ -275,6 +275,7 @@ export default function App() {
         <AddDialog
           initialUrl={dialog.url}
           defaultDir={settings.downloadDir}
+          dataSaver={settings.dataSaver}
           onCancel={() => setDialog(null)}
           onAdd={async (url, dir, name, start) => {
             const id = await api.add(url, start, dir, name);

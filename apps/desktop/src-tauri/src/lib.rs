@@ -1,6 +1,7 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
 mod commands;
+mod datasaver;
 mod ipc;
 mod links;
 mod login_item;
@@ -67,6 +68,7 @@ pub fn run() {
             manager
                 .engine()
                 .set_global_limit(settings.speed_limit_kib * 1024);
+            datasaver::apply(&manager, &settings.data_saver);
             forward_events(app.handle().clone(), manager.clone());
             app.manage(power::Pending::default());
             app.manage(AppState {
@@ -114,6 +116,8 @@ pub fn run() {
             commands::pause_all,
             commands::resume_all,
             commands::set_priority,
+            commands::get_usage,
+            commands::probe_link,
             commands::set_download_limit,
             commands::cancel_power_action,
             commands::open_automation_settings,
@@ -264,6 +268,7 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
     tauri::async_runtime::spawn(async move {
         let mut awake = platform::SleepGuard::default();
         let mut notifier = notify::Notifier::new(app.clone(), manager.clone());
+        let mut slow = datasaver::SlowDetector::default();
         loop {
             let deadline = notifier.deadline();
             let received = tokio::select! {
@@ -287,6 +292,24 @@ fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
                 Err(_) => break,
             };
             let _ = app.emit(EVENT, &ev);
+            match &ev {
+                Event::Progress { id, speed, .. } => slow.progress(*id, *speed),
+                Event::StatusChanged { id, status }
+                    if *status != rafaga_core::db::Status::Downloading =>
+                {
+                    slow.stopped(*id)
+                }
+                _ => {}
+            }
+            if matches!(ev, Event::Progress { .. }) {
+                let prefs = Settings::load(manager.engine().db()).data_saver;
+                if prefs.enabled
+                    && prefs.single_on_slow
+                    && let Some(low) = slow.evaluate(std::time::Instant::now())
+                {
+                    manager.set_low_bandwidth(low);
+                }
+            }
             match &ev {
                 Event::StatusChanged { .. } => {
                     let active = manager

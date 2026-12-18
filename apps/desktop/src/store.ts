@@ -101,6 +101,10 @@ export function useDownloads() {
         }
         scheduleRefresh();
       }
+      if (e.type === "dataCapReached") {
+        pushNotice({ at: Date.now(), id: 0, key: "dataCap", name: "" });
+        return;
+      }
       if (e.type === "queueFinished") {
         pushNotice({ at: Date.now(), id: 0, key: "queueFinished", name: "", counts: { completed: e.completed, failed: e.failed } });
         return;

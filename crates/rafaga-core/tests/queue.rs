@@ -283,3 +283,35 @@ async fn queue_finished_is_reported_once_and_not_after_a_pause() {
         assert!(!matches!(e, Event::QueueFinished { .. }), "{e:?}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn low_bandwidth_mode_runs_one_at_a_time() {
+    let server = TestServer::start(
+        Content::Generated {
+            len: 512 * 1024,
+            seed: 11,
+        },
+        ServerConfig {
+            rate: Some(128 * 1024),
+            ..Default::default()
+        },
+    )
+    .await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = manager();
+    m.set_max_concurrent(3);
+    m.set_low_bandwidth(true);
+    for i in 0..3 {
+        m.add(
+            &server.url("l.bin"),
+            &opts(tmp.path(), &format!("l{i}.bin")),
+            true,
+        )
+        .await
+        .unwrap();
+    }
+    assert_eq!(m.active(), 1);
+    m.set_low_bandwidth(false);
+    assert_eq!(m.active(), 3);
+    m.shutdown().await;
+}

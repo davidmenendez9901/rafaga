@@ -191,6 +191,11 @@ impl Engine {
         self.global_limit.rate()
     }
 
+    /// Asks the server about a link (size, name) without downloading it.
+    pub async fn probe(&self, url: &str, request: &RequestOptions) -> Result<RemoteInfo> {
+        probe(&self.client, url, request).await
+    }
+
     /// Data saver counters and caps.
     pub fn usage(&self) -> &Usage {
         &self.usage

@@ -68,6 +68,8 @@ pub struct Manager {
     generation: AtomicU64,
     /// Set by `shutdown`: nothing new starts.
     closing: AtomicBool,
+    /// Data saver on a very slow connection: one download at a time.
+    low_bandwidth: AtomicBool,
     /// Outcomes since the queue was last idle, for [`Event::QueueFinished`].
     batch_completed: AtomicU32,
     batch_failed: AtomicU32,
@@ -90,6 +92,7 @@ impl Manager {
             max_concurrent: AtomicUsize::new(DEFAULT_MAX_CONCURRENT),
             generation: AtomicU64::new(0),
             closing: AtomicBool::new(false),
+            low_bandwidth: AtomicBool::new(false),
             batch_completed: AtomicU32::new(0),
             batch_failed: AtomicU32::new(0),
         }))
@@ -100,6 +103,19 @@ impl Manager {
     pub fn set_max_concurrent(self: &Arc<Self>, n: usize) {
         self.max_concurrent.store(n, Ordering::Relaxed);
         self.pump();
+    }
+
+    /// Very slow connection: run one download at a time (running ones beyond
+    /// that finish; nothing new starts). Turning it off fills the slots again.
+    pub fn set_low_bandwidth(self: &Arc<Self>, on: bool) {
+        if self.low_bandwidth.swap(on, Ordering::Relaxed) != on {
+            tracing::info!(on, "low-bandwidth mode");
+            self.pump();
+        }
+    }
+
+    pub fn low_bandwidth(&self) -> bool {
+        self.low_bandwidth.load(Ordering::Relaxed)
     }
 
     pub fn max_concurrent(&self) -> usize {
@@ -161,7 +177,12 @@ impl Manager {
                 return;
             }
         };
-        for id in queue::pick(&waiting, running.len(), self.max_concurrent()) {
+        let max = if self.low_bandwidth.load(Ordering::Relaxed) {
+            1
+        } else {
+            self.max_concurrent()
+        };
+        for id in queue::pick(&waiting, running.len(), max) {
             self.spawn(id, &mut running);
         }
     }

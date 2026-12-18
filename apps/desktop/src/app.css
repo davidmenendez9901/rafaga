@@ -151,3 +151,5 @@ input.narrow { width: 7em; }
 .schedule-row .days { display: inline-flex; gap: 2px; }
 .schedule-row .day { font: inherit; font-size: 11px; padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .schedule-row .day.on { background: var(--accent); border-color: transparent; color: #fff; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; }
+.warning-text { color: #b45309; }

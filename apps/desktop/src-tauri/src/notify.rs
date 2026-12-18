@@ -24,6 +24,7 @@ pub enum Kind {
     Failed(FailureKind),
     Network,
     QueueFinished,
+    DataCap,
 }
 
 impl Kind {
@@ -33,6 +34,7 @@ impl Kind {
             Event::Failed { kind, .. } => Some(Kind::Failed(*kind)),
             Event::WaitingForNetwork { .. } | Event::NetworkRestored { .. } => Some(Kind::Network),
             Event::QueueFinished { .. } => Some(Kind::QueueFinished),
+            Event::DataCapReached => Some(Kind::DataCap),
             _ => None,
         }
     }
@@ -42,6 +44,7 @@ impl Kind {
             Kind::Completed => p.completed,
             Kind::Network => p.network,
             Kind::QueueFinished => p.queue_finished,
+            Kind::DataCap => p.data_cap,
             Kind::Failed(FailureKind::Generic) => p.failed,
             Kind::Failed(FailureKind::LinkExpired) => p.link_expired,
             Kind::Failed(FailureKind::FileChanged) => p.file_changed,
@@ -59,6 +62,7 @@ impl Kind {
             Kind::Failed(FailureKind::LowDiskSpace) => Some("lowDisk"),
             Kind::Network => None,
             Kind::QueueFinished => Some("queueFinished"),
+            Kind::DataCap => None,
         }
     }
 }
@@ -104,6 +108,8 @@ struct Texts {
     queue_finished: &'static str,
     queue_summary: fn(u32, u32) -> String,
     open_folder: &'static str,
+    data_cap: &'static str,
+    data_cap_body: &'static str,
     open: &'static str,
     show: &'static str,
     retry: &'static str,
@@ -131,6 +137,8 @@ fn texts(lang: &str) -> Texts {
                 f => format!("{c} completadas, {f} con error"),
             },
             open_folder: "Abrir carpeta",
+            data_cap: "Tope de datos alcanzado",
+            data_cap_body: "Las descargas esperan en la cola hasta mañana (o el mes próximo).",
             open: "Abrir",
             show: "Mostrar en carpeta",
             retry: "Reintentar",
@@ -156,6 +164,8 @@ fn texts(lang: &str) -> Texts {
                 f => format!("{c} completed, {f} failed"),
             },
             open_folder: "Open folder",
+            data_cap: "Data cap reached",
+            data_cap_body: "Downloads wait in the queue until tomorrow (or next month).",
             open: "Open",
             show: "Show in folder",
             retry: "Retry",
@@ -315,6 +325,7 @@ impl Notifier {
             }
             Event::WaitingForNetwork { id } => self.send(*id, kind, t.waiting, &name(*id)),
             Event::NetworkRestored { id } => self.send(*id, kind, t.restored, &name(*id)),
+            Event::DataCapReached => self.send(0, kind, t.data_cap, t.data_cap_body),
             Event::QueueFinished { completed, failed } => {
                 self.send(
                     0,

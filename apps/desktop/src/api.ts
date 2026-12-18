@@ -30,6 +30,19 @@ export interface ScheduleEntry {
   /** Minutes since midnight. */
   minute: number;
 }
+export interface DataSaverPrefs {
+  enabled: boolean;
+  dailyMb: number;
+  monthlyMb: number;
+  warnAboveMb: number;
+  singleOnSlow: boolean;
+}
+export interface UsageView {
+  today: number;
+  month: number;
+  cap: { daily: number; monthly: number };
+  overCap: boolean;
+}
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
 
@@ -62,6 +75,7 @@ export type CoreEvent =
   | { type: "failed"; id: number; kind: FailureKind; message: string }
   | { type: "waitingForNetwork"; id: number }
   | { type: "networkRestored"; id: number }
+  | { type: "dataCapReached" }
   | { type: "queueFinished"; completed: number; failed: number }
   | { type: "removed"; id: number };
 
@@ -74,6 +88,7 @@ export interface NotifyPrefs {
   lowDiskSpace: boolean;
   network: boolean;
   queueFinished: boolean;
+  dataCap: boolean;
   onlyInBackground: boolean;
   groupCompleted: boolean;
   quietHours: boolean;
@@ -88,6 +103,7 @@ export interface Settings {
   /** KiB/s; 0 = none. */
   speedLimitKib: number;
   schedules: ScheduleEntry[];
+  dataSaver: DataSaverPrefs;
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;
@@ -119,6 +135,8 @@ export const api = {
   setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
   setDownloadLimit: (id: number, kib: number) => invoke<void>("set_download_limit", { id, kib }),
   reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
+  getUsage: () => invoke<UsageView>("get_usage"),
+  probeLink: (url: string) => invoke<{ size: number | null; fileName: string }>("probe_link", { url }),
   cancelPowerAction: () => invoke<boolean>("cancel_power_action"),
   openAutomationSettings: () => invoke<void>("open_automation_settings"),
   remove: (id: number, deleteFile: boolean) => invoke<void>("remove", { id, deleteFile }),

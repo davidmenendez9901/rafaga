@@ -18,6 +18,7 @@ pub struct Settings {
     pub schedules: Vec<rafaga_core::schedule::ScheduleEntry>,
     /// Global speed limit in KiB/s; 0 = none.
     pub speed_limit_kib: u64,
+    pub data_saver: DataSaverPrefs,
     /// "system", "light" or "dark".
     pub theme: String,
     /// "es" or "en"; empty means follow the system language.
@@ -50,6 +51,8 @@ pub struct NotifyPrefs {
     pub network: bool,
     /// "Queue finished".
     pub queue_finished: bool,
+    /// Data saver cap reached.
+    pub data_cap: bool,
     /// Skip native notifications while the Ráfaga window is focused.
     pub only_in_background: bool,
     /// Several completions close together become one summary.
@@ -71,6 +74,7 @@ impl Default for NotifyPrefs {
             low_disk_space: true,
             network: false,
             queue_finished: true,
+            data_cap: true,
             only_in_background: false,
             group_completed: true,
             quiet_hours: false,
@@ -90,6 +94,33 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
 /// Upper bound for speed limits (10 GiB/s): anything above means "none".
 pub const MAX_LIMIT_KIB: u64 = 10 * 1024 * 1024;
 
+/// Data saver (plan Sprint 9).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DataSaverPrefs {
+    pub enabled: bool,
+    /// Daily cap in MiB; 0 = none.
+    pub daily_mb: u64,
+    /// Monthly cap in MiB; 0 = none.
+    pub monthly_mb: u64,
+    /// Ask before adding a download bigger than this (MiB; 0 = never).
+    pub warn_above_mb: u64,
+    /// One download at a time when the connection is very slow.
+    pub single_on_slow: bool,
+}
+
+impl Default for DataSaverPrefs {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            daily_mb: 0,
+            monthly_mb: 0,
+            warn_above_mb: 500,
+            single_on_slow: true,
+        }
+    }
+}
+
 /// Schedule entries kept.
 pub const MAX_SCHEDULES: usize = 20;
 
@@ -103,6 +134,7 @@ impl Default for Settings {
             connections: 8,
             max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
             speed_limit_kib: 0,
+            data_saver: DataSaverPrefs::default(),
             schedules: Vec::new(),
             theme: "system".into(),
             language: String::new(),

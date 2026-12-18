@@ -17,6 +17,12 @@ const en = {
     quietHours: "Quiet hours", quietFrom: "from", quietTo: "to", networkEvents: "Network lost / restored",
     openAtLogin: "Open Ráfaga at login", approveInSystem: "Allow in System Settings…", watchClipboard: "Offer links I copy",
     sortByType: "Sort downloads into folders by type", sortByTypeHint: "Only when you keep the default folder in the Add dialog. Other files go to the download folder." },
+  dataSaver: {
+    title: "Data saver", enabled: "Save data", daily: "Daily cap", monthly: "Monthly cap", warnAbove: "Ask before downloads over",
+    singleOnSlow: "One download at a time when the connection is very slow", zeroHint: "0 = no limit.",
+    used: "Used today: {{today}} · this month: {{month}}", anyway: "Download anyway",
+    warn: { large: "This file is {{size}}. Download it anyway?", overCap: "This file ({{size}}) is more than what is left of your data cap. Download it anyway? It will stop at the cap." },
+  },
   schedule: {
     title: "Schedule", none: "No schedules.", add: "Add schedule", remove: "Remove", enabled: "On", action: "Action", time: "Time",
     start: "Start the queue", pause: "Pause everything",
@@ -38,7 +44,7 @@ const en = {
     linkExpired: "Link expired, needs a new link", fileChanged: "File changed on the server (resume blocked)",
     checksumMismatch: "Checksum mismatch", lowDiskSpace: "Low disk space (download paused)",
     waiting: "Waiting for network…", restored: "Network restored, download resumed",
-    queueFinished: "Queue finished", queueSummary: "{{completed}} completed, {{failed}} failed",
+    dataCap: "Data cap reached: downloads wait until tomorrow or next month", queueFinished: "Queue finished", queueSummary: "{{completed}} completed, {{failed}} failed",
     captured: "Browser extension sent a download"
   },
 };
@@ -59,6 +65,12 @@ const es: typeof en = {
     quietHours: "Horas de silencio", quietFrom: "de", quietTo: "a", networkEvents: "Red perdida / restablecida",
     openAtLogin: "Abrir Ráfaga al iniciar sesión", approveInSystem: "Permitir en Ajustes del Sistema…", watchClipboard: "Ofrecer los enlaces que copio",
     sortByType: "Ordenar las descargas en carpetas por tipo", sortByTypeHint: "Solo si mantienes la carpeta por defecto en el diálogo Añadir. Los demás archivos van a la carpeta de descargas." },
+  dataSaver: {
+    title: "Ahorro de datos", enabled: "Ahorrar datos", daily: "Tope diario", monthly: "Tope mensual", warnAbove: "Preguntar antes de descargas de más de",
+    singleOnSlow: "Una descarga a la vez cuando la conexión es muy lenta", zeroHint: "0 = sin límite.",
+    used: "Usado hoy: {{today}} · este mes: {{month}}", anyway: "Descargar igualmente",
+    warn: { large: "Este archivo ocupa {{size}}. ¿Descargarlo igualmente?", overCap: "Este archivo ({{size}}) supera lo que queda de tu tope de datos. ¿Descargarlo igualmente? Se detendrá al llegar al tope." },
+  },
   schedule: {
     title: "Horario", none: "Sin horarios.", add: "Añadir horario", remove: "Quitar", enabled: "Activo", action: "Acción", time: "Hora",
     start: "Iniciar la cola", pause: "Pausar todo",
@@ -80,7 +92,7 @@ const es: typeof en = {
     linkExpired: "El enlace caducó, hace falta uno nuevo", fileChanged: "El archivo cambió en el servidor (no se puede reanudar)",
     checksumMismatch: "La suma de verificación no coincide", lowDiskSpace: "Poco espacio en disco (descarga en pausa)",
     waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa",
-    queueFinished: "Cola terminada", queueSummary: "{{completed}} completadas, {{failed}} con error",
+    dataCap: "Tope de datos alcanzado: las descargas esperan hasta mañana o el mes próximo", queueFinished: "Cola terminada", queueSummary: "{{completed}} completadas, {{failed}} con error",
     captured: "La extensión del navegador envió una descarga"
   },
 };

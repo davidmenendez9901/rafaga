@@ -30,6 +30,8 @@ pub fn start(app: AppHandle) {
                 continue;
             }
             let manager = app.state::<AppState>().manager.clone();
+            // A new day or month may lift a data cap: let waiting downloads go.
+            manager.pump();
             let entries = Settings::load(manager.engine().db()).schedules;
             for action in due(&entries, last, now) {
                 if let Err(e) = manager.apply_schedule(action).await {
