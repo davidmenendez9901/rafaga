@@ -25,11 +25,12 @@ pub enum LoggingError {
 /// Installs the global logger: human-readable output on stderr plus a daily
 /// rotating file `rafaga.<date>.log` in `log_dir`, keeping [`MAX_LOG_FILES`].
 ///
-/// The level comes from `RUST_LOG` (default `info`). Keep the returned guard
-/// alive for the whole program, otherwise buffered lines are lost.
-pub fn init(log_dir: &Path) -> Result<WorkerGuard, LoggingError> {
+/// The level comes from `RUST_LOG`, or `default_filter` (e.g. `"info"`). Keep
+/// the returned guard alive for the whole program, otherwise buffered lines are lost.
+pub fn init(log_dir: &Path, default_filter: &str) -> Result<WorkerGuard, LoggingError> {
     let (writer, guard) = file_writer(log_dir)?;
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_filter));
     tracing_subscriber::registry()
         .with(filter)
         .with(fmt::layer().with_writer(std::io::stderr))

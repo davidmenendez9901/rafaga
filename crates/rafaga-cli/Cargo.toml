@@ -23,6 +23,16 @@ youtube = ["rafaga-core/youtube"]
 rafaga-core.workspace = true
 rafaga-torrent = { workspace = true, optional = true }
 rafaga-telegram = { workspace = true, optional = true }
+anyhow.workspace = true
+clap.workspace = true
+dirs.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+rafaga-testkit.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "process"] }
 
 [lints]
 workspace = true

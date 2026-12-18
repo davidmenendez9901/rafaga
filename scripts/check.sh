@@ -8,9 +8,7 @@ echo "==> clippy";        cargo clippy --workspace --all-targets -- -D warnings
 echo "==> clippy (all)";  cargo clippy --workspace --all-targets --all-features -- -D warnings
 echo "==> test";          cargo test --workspace
 echo "==> test (all)";    cargo test --workspace --all-features
-if rustup target list --installed | grep -q x86_64-pc-windows-msvc; then
-  echo "==> windows check"; cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-msvc
-fi
+# Windows is only checked in CI: SQLite and aws-lc (C code) cannot be cross-built for MSVC from macOS.
 echo "==> cargo-deny";    cargo deny check
 echo "==> gitleaks";      gitleaks git --redact --no-banner --config .gitleaks.toml
 if command -v actionlint >/dev/null 2>&1; then echo "==> actionlint"; actionlint; fi
