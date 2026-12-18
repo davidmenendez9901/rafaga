@@ -81,6 +81,8 @@ Use the official Ubuntu Desktop torrent (ubuntu.com → Download → "BitTorrent
 
 - [ ] In Chrome, right-click the magnet link (or the `.torrent` link's magnet) → **Download with Ráfaga**: Ráfaga comes forward with the torrent dialog. The file list appears within a minute ("Getting the file list…" before that); the privacy line is shown.
 - [ ] Same in Safari (context menu) — and clicking a `magnet:` link in either browser offers to open Ráfaga.
+- [ ] Quit Ráfaga (menu bar → Quit), then click a `magnet:` link: Ráfaga starts **and** shows the torrent dialog (cold start).
+- [ ] With a torrent downloading under a 1 MB/s global limit, start an HTTP download: it gets a fair share (about half) instead of waiting for the torrent.
 - [ ] Download the `.torrent` file instead, then Finder → right-click → Open With → Ráfaga: the dialog lists the files without waiting.
 - [ ] Untick a file (multi-file torrent) or keep the single ISO; pick a folder; Add. It shows under **Torrents** with progress, speed and peers; only the chosen files complete.
 - [ ] Pause and resume: it continues where it was (no restart from 0). Quit Ráfaga mid-download, reopen, resume: it re-checks and continues.
