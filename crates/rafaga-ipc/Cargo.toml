@@ -13,6 +13,9 @@ serde.workspace = true
 serde_json.workspace = true
 dirs.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"
+
 [dev-dependencies]
 tempfile.workspace = true
 

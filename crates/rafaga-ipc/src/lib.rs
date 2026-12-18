@@ -8,6 +8,8 @@
 //! sandboxed and can only reach a shared App Group container; the path moves
 //! there once the Apple Team ID is known (plan.md §2, Sprint 11 spike).
 
+pub mod host_manifest;
+
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};

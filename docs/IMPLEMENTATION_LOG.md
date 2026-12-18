@@ -38,7 +38,12 @@
     - `rafaga-host` accepts Chromium (origin first) and Firefox (manifest path + add-on ID) callers.
     - Tests: a Rust test checks that the ID matches the extension build. Manual check in `TEST_PLAN_MAC.md` §4a.
     - **Not done:** `web-ext lint`. Its npm package would be a new dev dependency; run `npx web-ext lint -s extension/dist/firefox` when the AMO listing is prepared.
-  - **Next (Sprint 17, offline):** the Windows registry registration of the host for Chrome/Edge/Firefox (`HKCU\Software\Google\Chrome\NativeMessagingHosts\…`, `…\Microsoft\Edge\…`, `…\Mozilla\NativeMessagingHosts\…` → manifest path), written as plain code behind `cfg(windows)`. Can only be type-checked here if the crate builds for `x86_64-pc-windows-msvc`.
+  - **Windows host registration (offline, type-checked only):**
+    - `rafaga_ipc::host_manifest` now holds `manifest_json(host, Family)`, shared with macOS.
+    - It writes `app.rafaga.host.chromium.json` and `.firefox.json` to `<app data>\native-host`, and points per-user registry keys (`HKCU\Software\{Google\Chrome, Microsoft\Edge, Chromium, BraveSoftware\Brave-Browser, Mozilla}\NativeMessagingHosts\app.rafaga.host`) at them on each launch, repairing them if the app moved. It uses `windows-registry` 0.101, already in the lockfile via Tauri.
+    - `cargo clippy --target x86_64-pc-windows-msvc -p rafaga-ipc -p rafaga-host` passes. The desktop call site (`cfg(windows)` in `lib.rs`) cannot be compiled here.
+    - **Pending, needs Windows:** a real run; the MSI uninstaller removing the keys and files; the named pipe for IPC (`rafaga-ipc` is still Unix sockets only, so `rafaga-host` and the app cannot talk on Windows yet).
+  - **Next (Sprint 17, offline):** the Windows named-pipe transport in `rafaga-ipc` (`tokio::net::windows::named_pipe` for the app, `std` file I/O on `\\.\pipe\…` for the host), with an ACL limited to the current user. It is type-checked for Windows here and tested for real only on Windows/CI.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

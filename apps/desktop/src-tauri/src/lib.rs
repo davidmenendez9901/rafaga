@@ -106,6 +106,20 @@ pub fn run() {
             }
             tray::set_errors(app.handle(), failed_count(&manager));
             start_ipc(app.handle().clone(), manager);
+            #[cfg(windows)]
+            if let Some(host) = native_host::bundled_host() {
+                match rafaga_ipc::host_manifest::register_windows(
+                    &host,
+                    &data_dir.join("native-host"),
+                ) {
+                    Ok(keys) => {
+                        for k in keys {
+                            tracing::info!(key = %k, "registered native messaging host");
+                        }
+                    }
+                    Err(e) => tracing::warn!(error = %e, "could not register native host"),
+                }
+            }
             match (native_host::bundled_host(), dirs::home_dir()) {
                 (Some(host), Some(home)) => {
                     for f in native_host::register(&home, &host) {

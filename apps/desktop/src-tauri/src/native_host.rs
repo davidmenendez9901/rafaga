@@ -4,29 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-
-#[derive(Debug, Serialize, PartialEq, Eq)]
-struct Manifest<'a> {
-    name: &'a str,
-    description: &'a str,
-    path: &'a Path,
-    #[serde(rename = "type")]
-    kind: &'a str,
-    /// Chromium.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    allowed_origins: Option<&'a [&'a str]>,
-    /// Firefox.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    allowed_extensions: Option<&'a [&'a str]>,
-}
-
-/// Which manifest format a browser reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
-    Chromium,
-    Firefox,
-}
+pub use rafaga_ipc::host_manifest::{Family, manifest_json};
 
 /// Where Firefox (macOS) looks for host manifests, and the folder whose
 /// presence says Firefox is installed.
@@ -50,20 +28,7 @@ const BROWSERS: &[&str] = &[
     "Library/Application Support/BraveSoftware/Brave-Browser",
 ];
 #[cfg(not(target_os = "macos"))]
-const BROWSERS: &[&str] = &[]; // Windows uses the registry (Sprint 17).
-
-pub fn manifest_json(host: &Path, family: Family) -> String {
-    let m = Manifest {
-        name: rafaga_ipc::NATIVE_HOST_NAME,
-        description: "Ráfaga download manager",
-        path: host,
-        kind: "stdio",
-        allowed_origins: (family == Family::Chromium)
-            .then_some(rafaga_ipc::ALLOWED_EXTENSION_ORIGINS),
-        allowed_extensions: (family == Family::Firefox).then_some(rafaga_ipc::ALLOWED_FIREFOX_IDS),
-    };
-    serde_json::to_string_pretty(&m).expect("manifest serializes") + "\n"
-}
+const BROWSERS: &[&str] = &[]; // Windows uses the registry, see `register_windows`.
 
 /// Writes or repairs the manifest for every installed browser under `home`.
 /// Returns the manifests that were (re)written.
