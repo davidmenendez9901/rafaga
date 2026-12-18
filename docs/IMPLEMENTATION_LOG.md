@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 8 — Queue control (started; Sprint 7 AC waits for the user's manual Chrome test, Sprint 6 AC for the Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** Sprint 7 implemented: `rafaga-host` (3072f15), sidecar + manifest registration (a7c3187), MV3 extension + in-app "captured" notice + store notes (b9c5c8f).
-- **Next step:** Sprint 8 in `rafaga-core`: a protocol-agnostic `Transfer` abstraction (§2a) under a `Queue`/scheduler — max concurrent downloads (setting), priorities + `position` column (DB migration), reorder API; `Manager` starts queued items as slots free up. Then categories by extension with target folders, "on queue finish" (notify / sleep / shut down via AppleEvents with a clear message on denial), UI (drag-to-reorder, queue settings).
+- **Sprint:** 8 — Queue control (in progress; Sprint 7 AC waits for the user's manual Chrome test, Sprint 6 AC for the Developer ID certificate, Sprint 5 for the manual UI check)
+- **Status:** queue done (50b0930): max concurrent, priorities, drag-to-reorder; AC parts "max 2, 6 downloads in priority order, reorder takes effect immediately" pass in `crates/rafaga-core/tests/queue.rs`.
+- **Next step:** categories by extension (Video, Programs, Documents, Archives, + Music/Other) with per-category target folders: a pure `categories` module in core (extension → category), settings in the desktop app (enable + folder per category, default `<download dir>/<Category>`), applied in `add` when the user did not pick a folder; then "on queue finish" (notify / sleep / shut down via AppleEvents `System Events`, with a clear message when the user denies Automation permission) + its §6b "Queue finished" notification.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -49,6 +49,13 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 8 — Queue control (in progress)
+
+- Queue (50b0930): `queue::pick` is a pure, protocol-agnostic policy over `Candidate {id, priority, position}` (§2a) — highest priority, then user order, up to `max_concurrent` (0 = no limit). `Manager::start` now means "queue it" (`Queued`); `pump()` runs after every start/finish/limit/priority/reorder change. `pause_all` dequeues waiting items before pausing running ones (so freed slots do not start them); `shutdown` sets a closing flag so nothing new starts. Running-task map uses a generation counter so a stale task end cannot remove a restarted task. Migration 4: `priority`, `position` (list ordered by position). `add(start=false)` leaves the download `Paused`.
+- Desktop: setting "Downloads at the same time" (default 3, 1–10), priority select in the inspector, drag-to-reorder rows (custom drag type so the window's link drop ignores it), Pause button also dequeues queued items.
+- **Deviation:** on startup `Queued` rows are reset to `Paused` like `Downloading` ones (nothing starts without the user or, from Sprint 9, a schedule).
+- Note: drag-to-reorder sends the order of the *shown* rows; hidden (filtered) ones move after them.
 
 ### Sprint 7 — Chrome extension + Native Messaging (implemented 2026-12-18; AC waits for the user's manual Chrome test)
 
