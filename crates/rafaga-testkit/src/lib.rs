@@ -88,6 +88,9 @@ pub struct ServerConfig {
     pub accept_ranges: bool,
     /// Bytes per second per connection; `None` means unthrottled.
     pub rate: Option<u64>,
+    /// Apply `rate` only to responses starting at or after this offset
+    /// (one slow part of the file, the rest fast).
+    pub slow_from: Option<u64>,
     /// `ETag` header value, if any.
     pub etag: Option<String>,
     /// `Last-Modified` header value, if any.
@@ -113,6 +116,7 @@ impl Default for ServerConfig {
         Self {
             accept_ranges: true,
             rate: None,
+            slow_from: None,
             etag: Some("\"v1\"".into()),
             last_modified: Some("Wed, 16 Dec 2026 10:00:00 GMT".into()),
             content_disposition: None,
@@ -370,8 +374,11 @@ async fn send_body(
     let generation = shared.generation.load(Ordering::Relaxed);
     let dropped = || shared.generation.load(Ordering::Relaxed) != generation;
     let reset = || std::io::Error::new(std::io::ErrorKind::ConnectionReset, "forced drop");
+    let rate = config
+        .rate
+        .filter(|_| config.slow_from.is_none_or(|from| start >= from));
     // Per-connection rate: 10 pieces per second. Global rate: 20 pieces per second.
-    let piece = match (config.rate, config.global_rate) {
+    let piece = match (rate, config.global_rate) {
         (Some(r), _) => (r / 10).max(1),
         (None, Some(g)) => (g / 20).max(1),
         (None, None) => 256 * 1024,
@@ -411,7 +418,7 @@ async fn send_body(
             .write_all(&content.slice(start + sent, n as usize))
             .await?;
         sent += n;
-        if config.rate.is_some() {
+        if rate.is_some() {
             stream.flush().await?;
             tokio::time::sleep(Duration::from_millis(100)).await;
         }

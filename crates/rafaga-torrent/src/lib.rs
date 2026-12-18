@@ -750,12 +750,6 @@ impl Inner {
             .ok_or_else(|| Error::Torrent("no metadata to seed".into()))?;
         let info = parse_torrent(&bytes)?;
         let size = info.selected_size(record.only_files.as_deref());
-        if record.seed.done || policy.reached(&record.seed, size) {
-            return Ok(());
-        }
-        if usage.as_ref().is_some_and(|u| u.over_cap()) {
-            return Ok(());
-        }
         let done = |state: SeedState| {
             report(SeedReport {
                 id,
@@ -768,6 +762,17 @@ impl Inner {
                 active: false,
             })
         };
+        if record.seed.done {
+            return Ok(());
+        }
+        // Limits lowered (or sharing turned off) while the app was closed.
+        if policy.reached(&record.seed, size) {
+            done(record.seed);
+            return Ok(());
+        }
+        if usage.as_ref().is_some_and(|u| u.over_cap()) {
+            return Ok(());
+        }
         let dir = file_path
             .parent()
             .ok_or_else(|| Error::Torrent("no download folder".into()))?

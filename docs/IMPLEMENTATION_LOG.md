@@ -5,9 +5,15 @@
 
 ## Current position
 
-- **Sprint:** 13 — Torrent polish (1.2), implemented 2026-12-18; its AC waits on the user (manual test §4d and the 1.1 → 1.2 updater release, which needs the Sprint 10 items). Stage A (Sprints 1–13) is therefore code-complete; every open AC from Sprint 5 on waits only on the user (see "Waiting on the user").
-- **Status:** Sprint 12 implemented (2633d09 … c835a08). Sprint 13: de3e3fb seeding + restart + wording + privacy, e6388ae review fixes (stop during the launch check, moved files, live upload view, test plan §4d), plus the log/notice commit after it.
-- **Next step:** Stage B starts with Sprint 14 (Telegram). Its first task is a spike (max 3 days) whose real-network parts need a Telegram account and the user's own `api_id`/`api_hash` (my.telegram.org): do the offline parts of the spike (crate choice, grammers API survey, license check, `docs/telegram.md` skeleton) and put the account items under "Waiting on the user". Do not log in to Telegram or use the user's phone number without them. Do not mark Sprints 5–13 as passed.
+- **Sprint:** 14 — Telegram login and single-file downloads, **spike in progress**. The offline part is done (`docs/telegram.md`, 2026-12-18). Sprints 5–13 are implemented, and their ACs wait only on the user (see "Waiting on the user").
+- **Status:** Sprint 13 implemented (de3e3fb, e6388ae, 83711b4). Sprint 14 offline spike: 3e31979, plus the verification commit after it.
+- **Next step:**
+  - Plan gate: grammers has no MTProxy, so the user must choose between SOCKS5-only with grammers and evaluating TDLib (see "Waiting on the user"). Until then, build nothing on grammers APIs.
+  - Library-independent work goes ahead in `rafaga-telegram` and core: `t.me` link parsing, the protected-content rule on plain data, the per-account FLOOD_WAIT pause, the 512 KiB block plan over segments, and a `TelegramRunner`-style seam in core.
+  - Small Sprint 13 leftovers (from review):
+    - Raise "Stopped sharing" only when a seeder was active.
+    - `resume_seeding` should record `done` when the policy is already reached.
+    - The launch-check stop test cannot force the window; the branch is covered by reading the code.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -38,6 +44,8 @@
   2. Notarization credentials, stored only in your keychain: create an app-specific password at appleid.apple.com, then run `xcrun notarytool store-credentials rafaga-notary --apple-id <your Apple ID> --team-id <TEAMID>` and paste the password when asked. (Or an App Store Connect API key — needed anyway for CI in January.)
   3. Tell me "listo": I run `./scripts/release-mac.sh`, then you test the `.dmg` on another Mac/user account (AC: installs and opens with no Gatekeeper warning).
   4. In January, for CI: add repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` (see `.github/workflows/release.yml`). Never commit the .p12 or .p8.
+- **Telegram: MTProxy decision (blocks Sprint 14 code on grammers; 1 word).** grammers 0.12 supports SOCKS5 proxies but not MTProxy. Options: (1) **SOCKS5 only for now, keep grammers (my recommendation)**, with MTProxy added later as our own transport; (2) evaluate TDLib now (has MTProxy and CDN, but is a large C++ library, harder to build for Android, and downloads on its own outside our queue and limits). Details in `docs/telegram.md`.
+- **Telegram account for the spike and the Sprint 14 AC.** (a) Create your own `api_id`/`api_hash` at my.telegram.org → API development tools (app name "Ráfaga"), and put them only in the git-ignored `.env` at the repo root as `TELEGRAM_API_ID=…` and `TELEGRAM_API_HASH=…`. Don't paste them in chat or commit them. (b) Later, one login on your Mac (code or QR) when I ask; the session stays in your Keychain. (c) A public channel with a ~1 GB file, and a channel with "Restrict saving content" turned on, for the tests.
 - **Sprint 13 manual test** (`docs/TEST_PLAN_MAC.md` §4d, after §4c): sharing until a 10 % ratio, quit and reopen while sharing (Sent continues), quit mid-download (progress does not drop to 0), Stop sharing holds after a restart, a moved file is not shared or recreated, sharing turned off, the word "torrent" everywhere.
 - **Sprint 13 release 1.2 through the updater** (blocks the Sprint 13 AC): needs the Sprint 10 items (repo, updater key, Developer ID) and an installed 1.1; then I bump the version and run `./scripts/release-mac.sh`, and you check that 1.1 offers 1.2 and torrents keep their state.
 - **Sprint 12 manual test** (`docs/TEST_PLAN_MAC.md` §4c): Ubuntu torrent via magnet in Chrome and Safari, `.torrent` via Open With, file selection, pause/resume/quit, shared limit with HTTP, cold start from a magnet link, delete with files, SHA256 of the ISO.

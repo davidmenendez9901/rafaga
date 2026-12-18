@@ -225,6 +225,24 @@ async fn deleted_files_are_not_shared_or_created_again() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn limits_reached_while_closed_end_seeding_at_launch() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let (m, id) = completed_then_closed(&seed, data.path(), out.path()).await;
+    let (m2, r2) = restart(&m, data.path(), &seed);
+    r2.set_seed_policy(SeedPolicy {
+        enabled: false,
+        ..Default::default()
+    });
+    resume(&m2, &r2, id).await.unwrap();
+    assert!(m2.engine().db().torrent(id).unwrap().unwrap().seed.done);
+    assert!(!m2.get(id).unwrap().seeding);
+}
+
+/// Usually the stop lands after the check (4 MB is re-checked at once), so
+/// this covers the result, not the check window itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stop_sharing_during_the_launch_check_holds() {
     let seed = seed().await;
     let data = tempfile::tempdir().unwrap();

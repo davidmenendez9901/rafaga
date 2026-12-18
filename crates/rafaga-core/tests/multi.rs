@@ -97,7 +97,17 @@ async fn uses_eight_distinct_connections() {
 #[tokio::test(flavor = "multi_thread")]
 async fn splits_dynamically_when_connections_finish() {
     let len = 8 * 1024 * 1024;
-    let server = TestServer::start(generated(len, 2), ServerConfig::default()).await;
+    // The last quarter is slow, so the other connections finish first and
+    // split it (unthrottled, all four could finish together on a busy machine).
+    let server = TestServer::start(
+        generated(len, 2),
+        ServerConfig {
+            rate: Some(2 * 1024 * 1024),
+            slow_from: Some(len * 3 / 4),
+            ..Default::default()
+        },
+    )
+    .await;
     let tmp = tempfile::tempdir().unwrap();
     let e = engine(4, 64 * 1024);
     let id = e

@@ -52,6 +52,8 @@ export function useDownloads() {
   const [unread, setUnread] = useState(0);
   const refreshTimer = useRef<number | null>(null);
   const namesRef = useRef<Record<number, string>>({});
+  // Torrents seen sharing in this session: only they get "Stopped sharing".
+  const sharingRef = useRef<Set<number>>(new Set());
 
   const refresh = useCallback(async () => {
     const list = await api.list();
@@ -120,6 +122,13 @@ export function useDownloads() {
       if (e.type === "queueFinished") {
         pushNotice({ at: Date.now(), id: 0, key: "queueFinished", name: "", counts: { completed: e.completed, failed: e.failed } });
         return;
+      }
+      if (e.type === "seeding") {
+        if (e.active) {
+          sharingRef.current.add(e.id);
+          return;
+        }
+        if (!sharingRef.current.delete(e.id)) return;
       }
       const key = noticeKey(e);
       if (key) {
