@@ -100,3 +100,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r run build
       - run: pnpm -r run test
+
+  netfault:
+    # Sprint 4 AC: 50 KB/s link, forced drop every minute, plus tc netem latency/loss.
+    name: network faults (toxiproxy + netem)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Toxiproxy
+        run: |
+          curl -sSfL -o toxiproxy.deb https://github.com/Shopify/toxiproxy/releases/download/v2.13.0/toxiproxy_2.13.0_linux_amd64.deb
+          sudo dpkg -i toxiproxy.deb
+      - name: In-process AC (50 KB/s, drop every 60 s)
+        run: cargo test -p rafaga-core --release --test unstable -- --ignored ac_real
+      - name: Toxiproxy + tc netem harness
+        env:
+          NETEM: "1"
+        run: ./scripts/netfault.sh
