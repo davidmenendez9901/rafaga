@@ -283,3 +283,44 @@ async fn http_errors_are_reported() {
     let err = e.add("not a url", &opts(tmp.path())).await.unwrap_err();
     assert!(matches!(err, Error::InvalidUrl(_)));
 }
+
+/// A login page served where a file was expected (Safari cannot hand over
+/// HttpOnly session cookies): refused before anything is written.
+#[tokio::test]
+async fn refuses_a_web_page_instead_of_the_file() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf).await;
+                let body = "<!doctype html><title>Sign in</title>";
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = s.write_all(resp.as_bytes()).await;
+            });
+        }
+    });
+    let tmp = tempfile::tempdir().unwrap();
+    let e = engine(Arc::new(FsBackend));
+    let err = e
+        .add(
+            &format!("http://{addr}/private/invoice.pdf"),
+            &opts(tmp.path()),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, Error::WebPageInsteadOfFile(n) if n == "invoice.pdf"),
+        "{err}"
+    );
+    assert!(e.db().list().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 0);
+}

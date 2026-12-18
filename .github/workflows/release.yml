@@ -9,6 +9,9 @@ name: Release (macOS)
 #   NOTARY_ISSUER           its Issuer ID
 #   TAURI_SIGNING_PRIVATE_KEY           updater signing key (minisign)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
+#   APP_PROFILE_BASE64      Developer ID provisioning profile, app.rafaga.desktop (base64)
+#   SAFARI_PROFILE_BASE64   same for app.rafaga.desktop.safari (Safari extension)
+# The runner's Xcode must open the Xcode 27 project format (apps/safari).
 # A tag v* publishes a draft GitHub Release with the .dmg, the update archive,
 # latest.json and SHA256SUMS; publishing the draft makes the update live.
 on:
@@ -65,8 +68,18 @@ jobs:
           echo "$KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           chmod 600 "$RUNNER_TEMP/notary.p8"
 
+      - name: Write provisioning profiles (App Group for Safari)
+        env:
+          APP_PROFILE: ${{ secrets.APP_PROFILE_BASE64 }}
+          SAFARI_PROFILE: ${{ secrets.SAFARI_PROFILE_BASE64 }}
+        run: |
+          echo "$APP_PROFILE" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"
+          echo "$SAFARI_PROFILE" | base64 --decode > "$RUNNER_TEMP/safari.provisionprofile"
+
       - name: Build, sign, notarize, staple
         env:
+          APP_PROFILE: ${{ runner.temp }}/app.provisionprofile
+          SAFARI_PROFILE: ${{ runner.temp }}/safari.provisionprofile
           NOTARY_KEY_PATH: ${{ runner.temp }}/notary.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}

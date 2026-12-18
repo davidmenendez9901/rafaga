@@ -248,6 +248,9 @@ impl Engine {
             .map(sanitize_file_name)
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| info.file_name.clone());
+        if info.is_web_page_instead_of(&name) {
+            return Err(Error::WebPageInsteadOfFile(name));
+        }
         let dir = Category::of(&name)
             .and_then(|c| opts.category_dirs.iter().find(|(k, _)| *k == c))
             .map_or(opts.dir.as_path(), |(_, d)| d.as_path());

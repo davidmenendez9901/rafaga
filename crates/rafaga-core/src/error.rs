@@ -44,6 +44,12 @@ pub enum Error {
     InvalidProxy(String),
     #[error("invalid URL: {0}")]
     InvalidUrl(String),
+    /// Typically a login page: the browser had a session Ráfaga cannot use
+    /// (e.g. HttpOnly cookies in Safari).
+    #[error(
+        "the server sent a web page instead of {0}; the site may need you to be logged in, so download it in the browser"
+    )]
+    WebPageInsteadOfFile(String),
     #[error("internal task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
 }

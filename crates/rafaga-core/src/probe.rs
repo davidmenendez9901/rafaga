@@ -32,6 +32,30 @@ pub struct RemoteInfo {
     pub last_modified: Option<String>,
     /// Sanitized file name from `Content-Disposition` or the URL.
     pub file_name: String,
+    /// `Content-Type` without parameters, lower case.
+    pub content_type: Option<String>,
+}
+
+impl RemoteInfo {
+    /// True when the server answered with an HTML page although `name`
+    /// says a file was expected (`report.pdf`, `setup.zip`): usually a login
+    /// or error page. A name without an extension, or an HTML one, is fine.
+    pub fn is_web_page_instead_of(&self, name: &str) -> bool {
+        let html = self
+            .content_type
+            .as_deref()
+            .is_some_and(|t| t == "text/html" || t == "application/xhtml+xml");
+        let ext = std::path::Path::new(name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase);
+        html && ext.is_some_and(|e| {
+            !matches!(
+                e.as_str(),
+                "html" | "htm" | "xhtml" | "shtml" | "php" | "asp" | "aspx" | "jsp"
+            )
+        })
+    }
 }
 
 /// Probes `url` with a one-byte range request.
@@ -65,6 +89,9 @@ pub async fn probe(client: &Client, url: &str, opts: &RequestOptions) -> Result<
         etag: header_str(headers, header::ETAG),
         last_modified: header_str(headers, header::LAST_MODIFIED),
         file_name,
+        content_type: header_str(headers, header::CONTENT_TYPE)
+            .and_then(|v| v.split(';').next().map(|t| t.trim().to_ascii_lowercase()))
+            .filter(|t| !t.is_empty()),
     })
 }
 
@@ -173,6 +200,26 @@ pub fn sanitize_file_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn web_page_instead_of_a_file() {
+        let info = |ct: Option<&str>| RemoteInfo {
+            final_url: String::new(),
+            total_size: None,
+            accepts_ranges: false,
+            etag: None,
+            last_modified: None,
+            file_name: String::new(),
+            content_type: ct.map(str::to_string),
+        };
+        let html = info(Some("text/html"));
+        assert!(html.is_web_page_instead_of("invoice.PDF"));
+        assert!(html.is_web_page_instead_of("setup.zip"));
+        assert!(!html.is_web_page_instead_of("page.html"));
+        assert!(!html.is_web_page_instead_of("download"));
+        assert!(!info(Some("application/pdf")).is_web_page_instead_of("invoice.pdf"));
+        assert!(!info(None).is_web_page_instead_of("invoice.pdf"));
+    }
+
     use super::*;
 
     #[test]
