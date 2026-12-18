@@ -73,7 +73,14 @@
       - `deliver` queues torrents in `PENDING` and emits links.
     - **Limitation:** a web link passed at a cold start could be emitted before the webview listens. That cannot happen with the registered types (magnet and `.torrent` go through `PENDING`), only if someone runs the exe with an http URL.
     - **Pending, needs Windows:** clicking a magnet in Chrome with no torrent app installed / with qBittorrent installed (Ráfaga listed but not default); double-clicking a `.torrent` via "Open with"; the MSI uninstaller removing the keys.
-  - **Next (Sprint 17, offline):** what is left Windows-specific in the desktop app: the tray (menu-bar wording "Closing the window keeps downloads running in the menu bar" → "notification area"), `safari.rs` hidden on Windows, the Settings sections that only make sense on macOS. Then the Flutter/Android skeleton (Sprint 18).
+  - **Desktop UI on Windows (offline):**
+    - Tray: Tauri ignores "template" outside macOS, and the black glyph would vanish on a dark taskbar. Windows/Linux use the colour `icons/32x32.png`; on errors, `badged()` paints a red dot with a white ring. `badged` is cross-platform and tested on macOS, which caught that `Image::rgba` needs a non-`'static` borrow.
+    - The tooltip shows the failed count, since Windows has no app badge (`set_badge_count` is macOS/Linux only).
+    - The hint "it can stay in the menu bar" became "closing its window is enough" in both languages.
+    - Checked and already fine: the Safari section only shows when the appex is in the bundle (`safari::embedded`), "Allow in System Settings" only when `requiresApproval` (never on Windows), and the Automation message only for the macOS `notAllowed` error.
+    - **Pending, needs Windows:** how the icon looks at 100/150/200 % scaling (a 32 px source may look soft; a dedicated `.ico` with 16/20/24/32 px sizes can come with the MSI work).
+  - **Sprint 17 offline work is done.** What is left needs Windows, a Firefox profile or store accounts: build the MSI (`pnpm tauri build` on Windows), `web-ext lint` (new dev dependency), AMO and Edge Add-ons listings, and every "Pending, needs Windows" item above. Sprint 17 stays open.
+  - **Next:** Sprint 18 (Android skeleton), offline parts. Read plan.md §Sprint 18 first; check that Flutter and the Android SDK are installed (`flutter doctor`). If they are not, note it under "Waiting on the user" instead of installing toolchains without asking.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

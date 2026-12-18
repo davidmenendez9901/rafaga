@@ -60,7 +60,7 @@ const en = {
   schedule: {
     title: "Schedule", none: "No schedules.", add: "Add schedule", remove: "Remove", enabled: "On", action: "Action", time: "Time",
     start: "Start the queue", pause: "Pause everything",
-    hint: "“Start” queues every paused download; “Pause” pauses all of them. Ráfaga must be running (it can stay in the menu bar).",
+    hint: "“Start” queues every paused download; “Pause” pauses all of them. Ráfaga must be running (closing its window is enough: it keeps running).",
   },
   power: {
     onQueueFinish: "When the queue finishes", nothing: "Do nothing", sleep: "Sleep the computer", shutdown: "Shut down the computer",
@@ -142,7 +142,7 @@ const es: typeof en = {
   schedule: {
     title: "Horario", none: "Sin horarios.", add: "Añadir horario", remove: "Quitar", enabled: "Activo", action: "Acción", time: "Hora",
     start: "Iniciar la cola", pause: "Pausar todo",
-    hint: "“Iniciar” pone en cola todas las descargas en pausa; “Pausar” las pausa todas. Ráfaga debe estar abierta (puede quedarse en la barra de menús).",
+    hint: "“Iniciar” pone en cola todas las descargas en pausa; “Pausar” las pausa todas. Ráfaga debe estar abierta (basta con cerrar su ventana: sigue funcionando).",
   },
   power: {
     onQueueFinish: "Al terminar la cola", nothing: "No hacer nada", sleep: "Suspender el equipo", shutdown: "Apagar el equipo",
