@@ -270,10 +270,23 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
             });
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        // Windows named pipe: Sprint 17.
-        let _ = (app, manager);
+        let Some(pipe) = rafaga_ipc::default_socket_path() else {
+            tracing::warn!("no user name: IPC endpoint disabled");
+            return;
+        };
+        tauri::async_runtime::spawn(async move {
+            let name = pipe.to_string_lossy().into_owned();
+            tracing::info!(pipe = %name, "IPC endpoint listening");
+            if let Err(e) = ipc::serve_pipe(&name, move |cmd| {
+                handle_ipc(app.clone(), manager.clone(), cmd)
+            })
+            .await
+            {
+                tracing::warn!(error = %e, pipe = %name, "IPC endpoint disabled");
+            }
+        });
     }
 }
 
@@ -291,7 +304,7 @@ fn group_socket() -> Option<std::path::PathBuf> {
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 async fn handle_ipc(
     app: tauri::AppHandle,
     manager: Arc<Manager>,

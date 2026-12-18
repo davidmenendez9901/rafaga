@@ -42,8 +42,16 @@
     - `rafaga_ipc::host_manifest` now holds `manifest_json(host, Family)`, shared with macOS.
     - It writes `app.rafaga.host.chromium.json` and `.firefox.json` to `<app data>\native-host`, and points per-user registry keys (`HKCU\Software\{Google\Chrome, Microsoft\Edge, Chromium, BraveSoftware\Brave-Browser, Mozilla}\NativeMessagingHosts\app.rafaga.host`) at them on each launch, repairing them if the app moved. It uses `windows-registry` 0.101, already in the lockfile via Tauri.
     - `cargo clippy --target x86_64-pc-windows-msvc -p rafaga-ipc -p rafaga-host` passes. The desktop call site (`cfg(windows)` in `lib.rs`) cannot be compiled here.
-    - **Pending, needs Windows:** a real run; the MSI uninstaller removing the keys and files; the named pipe for IPC (`rafaga-ipc` is still Unix sockets only, so `rafaga-host` and the app cannot talk on Windows yet).
-  - **Next (Sprint 17, offline):** the Windows named-pipe transport in `rafaga-ipc` (`tokio::net::windows::named_pipe` for the app, `std` file I/O on `\\.\pipe\…` for the host), with an ACL limited to the current user. It is type-checked for Windows here and tested for real only on Windows/CI.
+    - **Pending, needs Windows:** a real run; the MSI uninstaller removing the keys and files.
+  - **Windows IPC over a named pipe (offline, type-checked only):**
+    - The server moved from the desktop app to `rafaga_ipc::server` (feature `server`, tokio), so it can be checked for Windows. Unix keeps `bind`/`serve`; Windows adds `serve_pipe`.
+    - Pipe `\\.\pipe\app.rafaga.desktop.ipc.<USERNAME>` (`pipe_path`, sanitized; `RAFAGA_IPC_SOCKET` still overrides). Options: `first_pipe_instance` (nobody can take the name before the app), `reject_remote_clients`, 16 instances.
+    - Security: the default pipe ACL (write only for this user, administrators and SYSTEM; others read-only). No hand-written ACL, because that needs `unsafe` and the workspace denies it. Review on Windows whether that is enough.
+    - Client: `client::exchange` is shared; on Windows `send` opens the pipe as a file and retries `ERROR_PIPE_BUSY` until the timeout. A pipe has no read timeout; the app answers within its own 10 s limit.
+    - `rafaga-host` and the desktop handler now build on Windows. `cargo clippy --target x86_64-pc-windows-msvc -p rafaga-ipc -p rafaga-host --all-features --all-targets` passes; the macOS round-trip test still passes.
+    - **Deviation:** `SocketApp::launch` still returns false on Windows: the host cannot start a closed app yet. It needs the install path, which the MSI decides.
+    - **Pending, needs Windows:** a real round trip host → pipe → app, and a second user on the same machine being refused.
+  - **Next (Sprint 17, offline):** launching the app from `rafaga-host` on Windows (the MSI writes the install path; the host reads it from `HKCU\Software\Ráfaga` or uses the folder next to `rafaga-host.exe`), then the Windows bits of the desktop (tray, notifications, single instance already come from Tauri). After that, the Flutter/Android skeleton (Sprint 18) if nothing in 17 is left offline.
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).

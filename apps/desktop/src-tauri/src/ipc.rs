@@ -1,78 +1,9 @@
 //! Server side of the local IPC endpoint (protocol in `rafaga-ipc`).
 
-use std::future::Future;
-use std::path::Path;
-
-use rafaga_ipc::{Command, Response, parse_request};
-
+#[cfg(windows)]
+pub use rafaga_ipc::server::serve_pipe;
 #[cfg(unix)]
-pub use unix::{bind, serve};
-
-#[cfg(unix)]
-mod unix {
-    use std::io;
-    use std::os::unix::fs::PermissionsExt;
-
-    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-    use tokio::net::UnixListener;
-
-    use super::*;
-
-    /// Creates the socket (removing a stale one) readable only by this user.
-    pub fn bind(path: &Path) -> io::Result<UnixListener> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        if path.exists() {
-            // A live app would answer; the single-instance plugin already
-            // guarantees there is none, so this is a leftover from a crash.
-            std::fs::remove_file(path)?;
-        }
-        let listener = UnixListener::bind(path)?;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-        Ok(listener)
-    }
-
-    /// Answers requests until the listener fails. One request per connection.
-    pub async fn serve<F, Fut>(listener: UnixListener, handle: F)
-    where
-        F: Fn(Command) -> Fut + Clone + Send + 'static,
-        Fut: Future<Output = Response> + Send,
-    {
-        loop {
-            let (stream, _) = match listener.accept().await {
-                Ok(s) => s,
-                Err(e) => {
-                    tracing::warn!(error = %e, "IPC accept failed");
-                    continue;
-                }
-            };
-            let handle = handle.clone();
-            tokio::spawn(async move {
-                let (read, mut write) = stream.into_split();
-                // Bound the read so a client cannot make us buffer forever.
-                let mut reader = BufReader::new(read.take(rafaga_ipc::MAX_LINE as u64 + 2));
-                let mut line = String::new();
-                let reply = match tokio::time::timeout(
-                    std::time::Duration::from_secs(10),
-                    reader.read_line(&mut line),
-                )
-                .await
-                {
-                    Ok(Ok(_)) => match parse_request(line.trim_end()) {
-                        Ok(req) => handle(req.cmd).await,
-                        Err(e) => Response::error(e),
-                    },
-                    Ok(Err(e)) => Response::error(format!("read failed: {e}")),
-                    Err(_) => Response::error("timed out"),
-                };
-                let mut out = serde_json::to_string(&reply).unwrap_or_default();
-                out.push('\n');
-                let _ = write.write_all(out.as_bytes()).await;
-            });
-        }
-    }
-}
+pub use rafaga_ipc::server::{bind, serve};
 
 /// Checks a captured link before it reaches the engine.
 pub fn validate_add(url: &str) -> Result<String, String> {
@@ -85,6 +16,8 @@ mod tests {
     use std::time::Duration;
 
     use rafaga_ipc::client;
+
+    use rafaga_ipc::{Command, Response};
 
     use super::*;
 

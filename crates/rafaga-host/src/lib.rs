@@ -63,11 +63,11 @@ pub struct SocketApp<'a> {
 
 impl App for SocketApp<'_> {
     fn send(&self, cmd: Command) -> io::Result<Response> {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             rafaga_ipc::client::send(self.socket, cmd, self.timeout)
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = cmd;
             Err(io::Error::other("not supported on this platform yet"))
