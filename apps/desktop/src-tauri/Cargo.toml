@@ -28,6 +28,7 @@ rafaga-core.workspace = true
 rafaga-telegram.workspace = true
 rafaga-torrent = { workspace = true, optional = true }
 rafaga-ipc = { workspace = true, features = ["server"] }
+rafaga-winsys.workspace = true
 tauri.workspace = true
 tauri-plugin-notification.workspace = true
 tauri-plugin-dialog.workspace = true

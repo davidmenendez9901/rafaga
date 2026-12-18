@@ -1,0 +1,15 @@
+[package]
+name = "rafaga-winsys"
+description = "Windows system integration for the Ráfaga desktop app (open at login), in plain Rust so it can be checked from any OS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"
+
+[lints]
+workspace = true

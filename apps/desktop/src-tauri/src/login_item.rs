@@ -6,7 +6,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginItem {
-    /// False on platforms without support yet (Windows: Sprint 17).
+    /// False on platforms without support (Linux).
     pub supported: bool,
     pub enabled: bool,
     /// The user must allow it in System Settings › General › Login Items.
@@ -62,7 +62,32 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod imp {
+    use rafaga_winsys::login;
+
+    use super::LoginItem;
+
+    pub fn get() -> LoginItem {
+        LoginItem {
+            supported: true,
+            enabled: login::enabled(),
+            requires_approval: false,
+        }
+    }
+
+    pub fn set(enabled: bool) -> Result<LoginItem, String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        login::set(&exe, enabled).map_err(|e| e.to_string())?;
+        Ok(get())
+    }
+
+    pub fn open_settings() {
+        login::open_settings();
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod imp {
     use super::LoginItem;
 
@@ -91,6 +116,6 @@ mod tests {
     #[test]
     fn status_reads() {
         let item = get();
-        assert_eq!(item.supported, cfg!(target_os = "macos"));
+        assert_eq!(item.supported, cfg!(any(target_os = "macos", windows)));
     }
 }

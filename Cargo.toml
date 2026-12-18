@@ -17,6 +17,7 @@ librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] 
 rafaga-telegram = { path = "crates/rafaga-telegram" }
 rafaga-testkit = { path = "crates/rafaga-testkit" }
 rafaga-ipc = { path = "crates/rafaga-ipc" }
+rafaga-winsys = { path = "crates/rafaga-winsys" }
 tokio = { version = "1", default-features = false }
 tokio-util = { version = "0.7", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "socks"] }

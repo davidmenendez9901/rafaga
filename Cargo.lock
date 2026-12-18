@@ -4352,6 +4352,7 @@ dependencies = [
  "rafaga-ipc",
  "rafaga-telegram",
  "rafaga-torrent",
+ "rafaga-winsys",
  "serde",
  "serde_json",
  "sys-locale",
@@ -4420,6 +4421,13 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "rafaga-winsys"
+version = "0.1.0"
+dependencies = [
+ "windows-registry",
 ]
 
 [[package]]

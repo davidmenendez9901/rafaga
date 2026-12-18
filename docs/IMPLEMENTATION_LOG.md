@@ -52,7 +52,13 @@
     - Launching a closed app on Windows (no longer a deviation): `rafaga-host` looks for the app's exe in its own folder, where Tauri installs the host, trying `WINDOWS_APP_EXES` = `Ráfaga.exe`, then `rafaga-desktop.exe`, because the exe name depends on the bundler. It starts the exe with `DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB` so the browser closing the host does not kill the app, and retries without breakaway if the browser's job forbids it.
     - **Pending, needs Windows:** confirm the installed exe name, and that the app survives Chrome closing the host.
     - **Pending, needs Windows:** a real round trip host → pipe → app, and a second user on the same machine being refused.
-  - **Next (Sprint 17, offline):** "Open at login" on Windows (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Ráfaga` = quoted exe path), today `supported: false` in `login_item.rs`. It goes in a small pure-Rust crate or module that can be checked for Windows. Then, if nothing in 17 is left offline, the Flutter/Android skeleton (Sprint 18).
+  - **Open at login on Windows (offline, type-checked only):**
+    - New crate `rafaga-winsys`, pure Rust with `windows-registry` as a Windows-only dependency, so it can be checked from the Mac. `login`: `HKCU\…\CurrentVersion\Run` value `Ráfaga` = quoted exe path.
+    - It is on when the value exists and Task Manager has not turned it off (`Explorer\StartupApproved\Run`, odd first byte = off).
+    - Turning it on here also clears Task Manager's "off" record. "Open settings" opens `ms-settings:startupapps`.
+    - `login_item.rs` has a Windows `imp`. `cargo clippy --target x86_64-pc-windows-msvc -p rafaga-winsys --all-targets` passes.
+    - **Pending, needs Windows:** the toggle in Settings, and its agreement with Task Manager's Startup tab.
+  - **Next (Sprint 17, offline):** Windows wording and behaviour for "when done: sleep / shut down" (`power.rs` is macOS-only; Windows: `shutdown /s /t 60` and `rundll32 powrprof.dll,SetSuspendState`, or the `SetSuspendState` API), plus the i18n strings that name the Mac. Then the Flutter/Android skeleton (Sprint 18).
   - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
