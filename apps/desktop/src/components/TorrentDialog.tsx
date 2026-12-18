@@ -135,6 +135,7 @@ export function TorrentDialog(props: {
           <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
           {t("add.startNow")}
         </label>
+        <p className="muted small">{t("torrent.privacy")}</p>
         {error && <p className="error-text">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={props.onCancel}>

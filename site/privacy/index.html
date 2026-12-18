@@ -27,6 +27,8 @@
 <tr><td>Each download's link, file name and folder, size, progress, status and last error</td><td>To show the list, resume and retry</td><td>Until you remove the download</td></tr>
 <tr><td>Referer, user agent and cookies sent with a download</td><td>Some sites only serve a file to a logged-in browser</td><td><strong>Cookies are erased as soon as the download completes</strong>, or when you remove it. Paused or failed downloads keep them so they can resume.</td></tr>
 <tr><td>Bytes downloaded per day</td><td>Data saver caps (daily and monthly)</td><td>Kept as one number per day</td></tr>
+<tr><td>Each torrent's <code>.torrent</code> data or magnet link and the files you picked</td><td>To resume it</td><td>Until you remove the torrent</td></tr>
+<tr><td>Known DHT nodes (<code>torrent/dht.json</code>)</td><td>To find peers faster next time</td><td>Replaced as the network changes</td></tr>
 <tr><td>Settings (folders, limits, schedules, theme, language, notifications)</td><td>Your preferences</td><td>Until you change them</td></tr>
 <tr><td>Log files (<code>logs/</code>)</td><td>Troubleshooting</td><td>The last 7 days. Logs record the site and path of each download but <strong>not</strong> query strings or passwords in links, and never cookies</td></tr>
 </tbody></table>
@@ -35,6 +37,7 @@
 <ul>
 <li><strong>The servers you download from.</strong> Ráfaga connects to the link you add (or the browser extension hands over), with the cookies and headers that came with it, and to nothing else for that download.</li>
 <li><strong>Update checks</strong> (turn off &quot;Check for updates automatically&quot; in Settings). Once a day, Ráfaga fetches a small file describing the latest release from GitHub Releases, and downloads the update if you accept it. Updates are signed; Ráfaga refuses an update whose signature does not match. GitHub sees the request like any web visit (your IP address); Ráfaga sends no identifier.</li>
+<li><strong>Torrents</strong> (only once you add one). BitTorrent is peer-to-peer: <strong>other people downloading the same torrent see your IP address and which pieces you have</strong>, and so can trackers and the DHT network. Ráfaga contacts the torrent's trackers, the DHT and the peers they list, and sends pieces of the files you download to other peers while the torrent is active. It does not open ports in your router (UPnP is off) and does not look for peers on your local network. A VPN hides your IP address from peers if you need that.</li>
 </ul>
 <p>Nothing else leaves your device. There is no telemetry. If usage statistics are ever added, they will be off by default and only sent if you turn them on.</p>
 <h2 id="the-browser-extension">The browser extension</h2>
@@ -65,6 +68,8 @@
 <tr><td>Enlace, nombre y carpeta del archivo, tamaño, progreso, estado y último error de cada descarga</td><td>Mostrar la lista, reanudar y reintentar</td><td>Hasta que quites la descarga</td></tr>
 <tr><td>Referer, user agent y cookies enviados con una descarga</td><td>Algunos sitios solo entregan el archivo a un navegador con sesión iniciada</td><td><strong>Las cookies se borran en cuanto termina la descarga</strong>, o al quitarla. Las descargas en pausa o con error las conservan para poder reanudar.</td></tr>
 <tr><td>Bytes descargados por día</td><td>Límites del ahorro de datos (diario y mensual)</td><td>Un número por día</td></tr>
+<tr><td>Los datos <code>.torrent</code> o el enlace magnet de cada torrent y los archivos que elegiste</td><td>Para reanudarlo</td><td>Hasta que quites el torrent</td></tr>
+<tr><td>Nodos DHT conocidos (<code>torrent/dht.json</code>)</td><td>Para encontrar participantes antes la próxima vez</td><td>Se renuevan según cambia la red</td></tr>
 <tr><td>Ajustes (carpetas, límites, horarios, tema, idioma, notificaciones)</td><td>Tus preferencias</td><td>Hasta que los cambies</td></tr>
 <tr><td>Archivos de registro (<code>logs/</code>)</td><td>Diagnosticar problemas</td><td>Los últimos 7 días. Registran el sitio y la ruta de cada descarga, <strong>no</strong> los parámetros ni contraseñas de los enlaces, y nunca las cookies</td></tr>
 </tbody></table>
@@ -73,6 +78,7 @@
 <ul>
 <li><strong>Los servidores de los que descargas.</strong> Ráfaga se conecta al enlace que añades (o que le pasa la extensión del navegador), con las cookies y cabeceras que lo acompañan, y a nada más para esa descarga.</li>
 <li><strong>Búsqueda de actualizaciones</strong> (desactiva &quot;Buscar actualizaciones automáticamente&quot; en Ajustes). Una vez al día, Ráfaga consulta en GitHub Releases un pequeño archivo con la última versión y descarga la actualización si la aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no coincida. GitHub ve la petición como cualquier visita web (tu dirección IP); Ráfaga no envía ningún identificador.</li>
+<li><strong>Torrents</strong> (solo cuando añades uno). BitTorrent es de igual a igual: <strong>las demás personas que descargan el mismo torrent ven tu dirección IP y qué partes tienes</strong>, y también los trackers y la red DHT. Ráfaga contacta con los trackers del torrent, la DHT y los participantes que indican, y envía a otros participantes partes de los archivos que descargas mientras el torrent está activo. No abre puertos en tu router (UPnP desactivado) ni busca participantes en tu red local. Una VPN oculta tu IP a los demás participantes si lo necesitas.</li>
 </ul>
 <p>Nada más sale de tu equipo. No hay telemetría. Si algún día se añaden estadísticas de uso, vendrán desactivadas y solo se enviarán si las activas.</p>
 <h2 id="la-extensión-del-navegador">La extensión del navegador</h2>

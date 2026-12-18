@@ -17,6 +17,8 @@ folders:
 | Each download's link, file name and folder, size, progress, status and last error | To show the list, resume and retry | Until you remove the download |
 | Referer, user agent and cookies sent with a download | Some sites only serve a file to a logged-in browser | **Cookies are erased as soon as the download completes**, or when you remove it. Paused or failed downloads keep them so they can resume. |
 | Bytes downloaded per day | Data saver caps (daily and monthly) | Kept as one number per day |
+| Each torrent's `.torrent` data or magnet link and the files you picked | To resume it | Until you remove the torrent |
+| Known DHT nodes (`torrent/dht.json`) | To find peers faster next time | Replaced as the network changes |
 | Settings (folders, limits, schedules, theme, language, notifications) | Your preferences | Until you change them |
 | Log files (`logs/`) | Troubleshooting | The last 7 days. Logs record the site and path of each download but **not** query strings or passwords in links, and never cookies |
 
@@ -32,6 +34,14 @@ The files you download are written only where you choose.
   Releases, and downloads the update if you accept it. Updates are signed;
   Ráfaga refuses an update whose signature does not match. GitHub sees the
   request like any web visit (your IP address); Ráfaga sends no identifier.
+- **Torrents** (only once you add one). BitTorrent is peer-to-peer:
+  **other people downloading the same torrent see your IP address and
+  which pieces you have**, and so can trackers and the DHT network. Ráfaga
+  contacts the torrent's trackers, the DHT and the peers they list, and
+  sends pieces of the files you download to other peers while the torrent
+  is active. It does not open ports in your router (UPnP is off) and does
+  not look for peers on your local network. A VPN hides your IP address
+  from peers if you need that.
 
 Nothing else leaves your device. There is no telemetry. If usage statistics
 are ever added, they will be off by default and only sent if you turn them
@@ -87,6 +97,8 @@ descarga:
 | Enlace, nombre y carpeta del archivo, tamaño, progreso, estado y último error de cada descarga | Mostrar la lista, reanudar y reintentar | Hasta que quites la descarga |
 | Referer, user agent y cookies enviados con una descarga | Algunos sitios solo entregan el archivo a un navegador con sesión iniciada | **Las cookies se borran en cuanto termina la descarga**, o al quitarla. Las descargas en pausa o con error las conservan para poder reanudar. |
 | Bytes descargados por día | Límites del ahorro de datos (diario y mensual) | Un número por día |
+| Los datos `.torrent` o el enlace magnet de cada torrent y los archivos que elegiste | Para reanudarlo | Hasta que quites el torrent |
+| Nodos DHT conocidos (`torrent/dht.json`) | Para encontrar participantes antes la próxima vez | Se renuevan según cambia la red |
 | Ajustes (carpetas, límites, horarios, tema, idioma, notificaciones) | Tus preferencias | Hasta que los cambies |
 | Archivos de registro (`logs/`) | Diagnosticar problemas | Los últimos 7 días. Registran el sitio y la ruta de cada descarga, **no** los parámetros ni contraseñas de los enlaces, y nunca las cookies |
 
@@ -103,6 +115,14 @@ Los archivos que descargas se escriben solo donde tú eliges.
   aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no
   coincida. GitHub ve la petición como cualquier visita web (tu dirección
   IP); Ráfaga no envía ningún identificador.
+- **Torrents** (solo cuando añades uno). BitTorrent es de igual a igual:
+  **las demás personas que descargan el mismo torrent ven tu dirección IP y
+  qué partes tienes**, y también los trackers y la red DHT. Ráfaga contacta
+  con los trackers del torrent, la DHT y los participantes que indican, y
+  envía a otros participantes partes de los archivos que descargas mientras
+  el torrent está activo. No abre puertos en tu router (UPnP desactivado) ni
+  busca participantes en tu red local. Una VPN oculta tu IP a los demás
+  participantes si lo necesitas.
 
 Nada más sale de tu equipo. No hay telemetría. Si algún día se añaden
 estadísticas de uso, vendrán desactivadas y solo se enviarán si las activas.

@@ -75,6 +75,21 @@ server that supports ranges, plus one small file (≤ 5 MB).
       link and downloads it itself. Note which sites work fully.
 - [ ] Console.app, process "Rafaga Safari": no errors about the App Group.
 
+## 4c. Torrents (Sprint 12 AC)
+
+Use the official Ubuntu Desktop torrent (ubuntu.com → Download → "BitTorrent"); it is legal and well seeded.
+
+- [ ] In Chrome, right-click the magnet link (or the `.torrent` link's magnet) → **Download with Ráfaga**: Ráfaga comes forward with the torrent dialog. The file list appears within a minute ("Getting the file list…" before that); the privacy line is shown.
+- [ ] Same in Safari (context menu) — and clicking a `magnet:` link in either browser offers to open Ráfaga.
+- [ ] Download the `.torrent` file instead, then Finder → right-click → Open With → Ráfaga: the dialog lists the files without waiting.
+- [ ] Untick a file (multi-file torrent) or keep the single ISO; pick a folder; Add. It shows under **Torrents** with progress, speed and peers; only the chosen files complete.
+- [ ] Pause and resume: it continues where it was (no restart from 0). Quit Ráfaga mid-download, reopen, resume: it re-checks and continues.
+- [ ] Set a global limit of 2 MB/s while an HTTP download also runs: together they stay around 2 MB/s.
+- [ ] Set the torrent's own limit, then remove it: the speed follows within a few seconds.
+- [ ] Data saver: today's usage grows with the torrent's traffic.
+- [ ] Remove the torrent with "delete file": its files are gone, other files in the folder stay.
+- [ ] The finished ISO's SHA256 matches the one published by Ubuntu.
+
 ## 5. Queue (Sprint 8)
 
 - [ ] Settings → max downloads at once = 2; add 6 small/medium links: only 2
