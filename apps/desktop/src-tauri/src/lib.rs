@@ -223,6 +223,11 @@ pub fn run() {
             {
                 let _ = std::fs::remove_file(p);
             }
+            // The host then knows the app is closed and starts it.
+            #[cfg(windows)]
+            if let Some(f) = rafaga_ipc::pipe_file() {
+                let _ = std::fs::remove_file(f);
+            }
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => tray::show_main(handle),
@@ -271,19 +276,32 @@ fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
     }
     #[cfg(windows)]
     {
-        let Some(pipe) = rafaga_ipc::default_socket_path() else {
-            tracing::warn!("no user name: IPC endpoint disabled");
+        let Some(file) = rafaga_ipc::pipe_file() else {
+            tracing::warn!("no data directory: IPC endpoint disabled");
             return;
         };
+        // A fresh random name each launch, published in the profile only
+        // once the pipe exists (see rafaga_ipc::PIPE_FILE).
+        let name = rafaga_ipc::new_pipe_name();
+        let first = match ipc::bind_pipe(&name) {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(error = %e, "IPC endpoint disabled");
+                return;
+            }
+        };
+        if let Err(e) = rafaga_ipc::write_pipe_file(&file, &name) {
+            tracing::warn!(error = %e, "could not publish the IPC pipe; endpoint disabled");
+            return;
+        }
         tauri::async_runtime::spawn(async move {
-            let name = pipe.to_string_lossy().into_owned();
-            tracing::info!(pipe = %name, "IPC endpoint listening");
-            if let Err(e) = ipc::serve_pipe(&name, move |cmd| {
+            tracing::info!("IPC endpoint listening");
+            if let Err(e) = ipc::serve_pipe(&name, first, move |cmd| {
                 handle_ipc(app.clone(), manager.clone(), cmd)
             })
             .await
             {
-                tracing::warn!(error = %e, pipe = %name, "IPC endpoint disabled");
+                tracing::warn!(error = %e, "IPC endpoint stopped");
             }
         });
     }

@@ -2,7 +2,7 @@
 //!
 //! Transport: a Unix domain socket (mode 0600) carrying one JSON object per
 //! line in each direction: a [`Request`], then a [`Response`]. On Windows
-//! the same lines go over a named pipe (`\\.\pipe\…`), see [`pipe_path`].
+//! the same lines go over a named pipe (`\\.\pipe\…`), see [`PIPE_FILE`].
 //!
 //! Location: inside the app's data folder for now. The Safari appex is
 //! sandboxed and can only reach a shared App Group container; the path moves
@@ -40,16 +40,16 @@ pub const ALLOWED_EXTENSION_ORIGINS: &[&str] =
 /// extension's `browser_specific_settings.gecko.id`).
 pub const ALLOWED_FIREFOX_IDS: &[&str] = &["rafaga@davidmenendez.dev"];
 
-/// Where the desktop app listens: a socket file (Unix) or a named pipe
-/// (Windows). `RAFAGA_IPC_SOCKET` overrides it (tests).
+/// Where the desktop app listens: a socket file (Unix) or the named pipe
+/// the running app recorded in [`pipe_file`] (Windows; `None` when the app
+/// is not running). `RAFAGA_IPC_SOCKET` overrides it (tests).
 pub fn default_socket_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("RAFAGA_IPC_SOCKET") {
         return Some(PathBuf::from(p));
     }
     #[cfg(windows)]
     {
-        let user = std::env::var("USERNAME").ok()?;
-        Some(PathBuf::from(pipe_path(&user)))
+        read_pipe_file(&pipe_file()?)
     }
     #[cfg(not(windows))]
     {
@@ -57,21 +57,64 @@ pub fn default_socket_path() -> Option<PathBuf> {
     }
 }
 
-/// The Windows pipe for `user`. Pipe names are shared by every user of the
-/// machine, so the user name is part of it; characters outside
-/// `[A-Za-z0-9._-]` become `_`.
-pub fn pipe_path(user: &str) -> String {
-    let user: String = user
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    format!(r"\\.\pipe\{APP_ID}.ipc.{user}")
+/// Windows: the file in the app's data folder (inside the user's profile,
+/// which other users cannot read or write) naming the running app's pipe.
+///
+/// Pipe names are visible to every user of the machine and anyone may
+/// create one, so a fixed name could be taken first by another user who
+/// would then receive our links and cookies. A random name per launch,
+/// published only in the profile, means `rafaga-host` only ever talks to
+/// the pipe the app made.
+pub const PIPE_FILE: &str = "ipc-pipe.txt";
+
+pub fn pipe_file() -> Option<PathBuf> {
+    Some(dirs::data_dir()?.join(APP_ID).join(PIPE_FILE))
+}
+
+const PIPE_PREFIX: &str = r"\\.\pipe\app.rafaga.desktop.ipc.";
+
+/// A fresh, unguessable pipe name (128 bits from the OS-seeded hasher keys).
+pub fn new_pipe_name() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut words = [0u64; 2];
+    for (i, w) in words.iter_mut().enumerate() {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_usize(i);
+        h.write_u32(std::process::id());
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or_default(),
+        );
+        *w = h.finish();
+    }
+    format!("{PIPE_PREFIX}{:016x}{:016x}", words[0], words[1])
+}
+
+/// Whether `name` is one of ours: the prefix and 32 lowercase hex digits.
+/// Anything else in the pipe file (a path, a stale format) is ignored.
+pub fn valid_pipe_name(name: &str) -> bool {
+    name.strip_prefix(PIPE_PREFIX).is_some_and(|id| {
+        id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    })
+}
+
+/// The pipe named in `file`, if it holds a valid one.
+pub fn read_pipe_file(file: &std::path::Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let name = text.trim();
+    valid_pipe_name(name).then(|| PathBuf::from(name))
+}
+
+/// Records `name` in `file` atomically (temporary file, then rename).
+pub fn write_pipe_file(file: &std::path::Path, name: &str) -> std::io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = file.with_extension("tmp");
+    std::fs::write(&tmp, name)?;
+    std::fs::rename(&tmp, file)
 }
 
 /// App Group shared by the desktop app and the sandboxed Safari extension
@@ -223,13 +266,19 @@ pub mod client {
     /// app answers or closes within its own 10 s limit.
     #[cfg(windows)]
     pub fn send(socket: &Path, cmd: Command, timeout: Duration) -> std::io::Result<Response> {
+        use std::os::windows::fs::OpenOptionsExt;
         /// All pipe instances are taken: wait for one to free up.
         const ERROR_PIPE_BUSY: i32 = 231;
+        /// `SecurityIdentification << 16`; std adds `SECURITY_SQOS_PRESENT`.
+        const SECURITY_IDENTIFICATION: u32 = 0x0001_0000;
         let start = std::time::Instant::now();
         let pipe = loop {
+            // Identification level only: the pipe's server can learn who
+            // we are but cannot act as us.
             match std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
+                .security_qos_flags(SECURITY_IDENTIFICATION)
                 .open(socket)
             {
                 Ok(p) => break p,
@@ -249,13 +298,28 @@ pub mod client {
 mod tests {
 
     #[test]
-    fn pipe_names_are_per_user_and_safe() {
-        assert_eq!(pipe_path("Ana"), r"\\.\pipe\app.rafaga.desktop.ipc.Ana");
-        assert_eq!(
-            pipe_path(r"a b\c"),
-            r"\\.\pipe\app.rafaga.desktop.ipc.a_b_c"
-        );
-        assert_ne!(pipe_path("ana"), pipe_path("luis"));
+    fn pipe_names_are_random_and_validated() {
+        let a = new_pipe_name();
+        let b = new_pipe_name();
+        assert_ne!(a, b);
+        assert!(valid_pipe_name(&a) && valid_pipe_name(&b), "{a}");
+        assert!(a.starts_with(r"\\.\pipe\app.rafaga.desktop.ipc."));
+        assert!(!valid_pipe_name(r"\\.\pipe\app.rafaga.desktop.ipc.Ana"));
+        assert!(!valid_pipe_name(r"C:\Users\x\evil"));
+        assert!(!valid_pipe_name(&format!("{a}0")));
+        assert!(!valid_pipe_name(&a.to_uppercase()));
+    }
+
+    #[test]
+    fn the_pipe_file_round_trips_and_rejects_junk() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sub").join(PIPE_FILE);
+        assert_eq!(read_pipe_file(&file), None);
+        let name = new_pipe_name();
+        write_pipe_file(&file, &name).unwrap();
+        assert_eq!(read_pipe_file(&file), Some(PathBuf::from(&name)));
+        std::fs::write(&file, "not a pipe\n").unwrap();
+        assert_eq!(read_pipe_file(&file), None);
     }
 
     #[test]

@@ -106,6 +106,25 @@ pub fn magnet_fallback(exe: &Path) -> Vec<Entry> {
     ]
 }
 
+/// Whether to point the bare `magnet` scheme at us, given its current
+/// open command: yes when nothing handles it, or when the handler is a
+/// Ráfaga (ours from an earlier install path, e.g. after the app moved).
+pub fn should_claim_magnet(existing: Option<&str>) -> bool {
+    match existing.map(str::trim) {
+        None | Some("") => true,
+        Some(cmd) => {
+            let exe = cmd
+                .trim_start_matches('"')
+                .split('"')
+                .next()
+                .unwrap_or_default();
+            let name = exe.rsplit(['\\', '/']).next().unwrap_or_default();
+            name.eq_ignore_ascii_case("Ráfaga.exe")
+                || name.eq_ignore_ascii_case("rafaga-desktop.exe")
+        }
+    }
+}
+
 /// Writes the entries (only those that changed). Returns how many.
 #[cfg(windows)]
 pub fn register(exe: &Path) -> std::io::Result<usize> {
@@ -113,11 +132,11 @@ pub fn register(exe: &Path) -> std::io::Result<usize> {
     use windows_registry::{CLASSES_ROOT, CURRENT_USER};
     let mut all = entries(exe);
     // CLASSES_ROOT merges this user's and the machine's handlers.
-    let magnet_handled = CLASSES_ROOT
+    let current = CLASSES_ROOT
         .open(r"magnet\shell\open\command")
         .and_then(|k| k.get_string(""))
-        .is_ok_and(|c| !c.trim().is_empty());
-    if !magnet_handled {
+        .ok();
+    if should_claim_magnet(current.as_deref()) {
         all.extend(magnet_fallback(exe));
     }
     let mut written = 0;
@@ -167,6 +186,22 @@ mod tests {
                 .iter()
                 .any(|e| e.name == "URL Protocol")
         );
+    }
+
+    #[test]
+    fn magnet_is_claimed_only_when_free_or_already_ours() {
+        assert!(should_claim_magnet(None));
+        assert!(should_claim_magnet(Some("  ")));
+        assert!(should_claim_magnet(Some(
+            r#""C:\Old Place\Ráfaga\Ráfaga.exe" "%1""#
+        )));
+        assert!(should_claim_magnet(Some(
+            r#""D:\dev\rafaga-desktop.exe" "%1""#
+        )));
+        assert!(!should_claim_magnet(Some(
+            r#""C:\Program Files\qBittorrent\qbittorrent.exe" "%1""#
+        )));
+        assert!(!should_claim_magnet(Some(r"C:\Tools\other.exe %1")));
     }
 
     #[test]

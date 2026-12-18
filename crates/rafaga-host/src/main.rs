@@ -13,12 +13,8 @@ fn main() -> ExitCode {
         eprintln!("rafaga-host: caller {args:?} is not an allowed extension");
         return ExitCode::from(2);
     }
-    let Some(socket) = rafaga_ipc::default_socket_path() else {
-        eprintln!("rafaga-host: no data directory");
-        return ExitCode::from(1);
-    };
     let app = SocketApp {
-        socket: &socket,
+        endpoint: rafaga_ipc::default_socket_path,
         timeout: Duration::from_secs(30),
     };
     match run(

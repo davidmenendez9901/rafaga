@@ -4,7 +4,7 @@
 //! IPC socket, and the app's `Response` goes back to the browser.
 
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rafaga_ipc::{Command, Response};
@@ -55,21 +55,27 @@ pub trait App {
     fn launch(&self) -> bool;
 }
 
-/// The real app behind the IPC socket.
-pub struct SocketApp<'a> {
-    pub socket: &'a Path,
+/// The real app behind the IPC socket or pipe.
+pub struct SocketApp {
+    /// Where the app listens, looked up on every send: on Windows the pipe
+    /// name changes each time the app starts (see `rafaga_ipc::PIPE_FILE`),
+    /// and `None` means it is not running.
+    pub endpoint: fn() -> Option<PathBuf>,
     pub timeout: Duration,
 }
 
-impl App for SocketApp<'_> {
+impl App for SocketApp {
     fn send(&self, cmd: Command) -> io::Result<Response> {
+        let Some(endpoint) = (self.endpoint)() else {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "app not running"));
+        };
         #[cfg(any(unix, windows))]
         {
-            rafaga_ipc::client::send(self.socket, cmd, self.timeout)
+            rafaga_ipc::client::send(&endpoint, cmd, self.timeout)
         }
         #[cfg(not(any(unix, windows)))]
         {
-            let _ = cmd;
+            let _ = (endpoint, cmd);
             Err(io::Error::other("not supported on this platform yet"))
         }
     }
@@ -106,7 +112,7 @@ impl App for SocketApp<'_> {
 pub const WINDOWS_APP_EXES: &[&str] = &["Ráfaga.exe", "rafaga-desktop.exe"];
 
 /// The app's exe in the host's folder, if one is there.
-pub fn app_beside(host: &Path, exists: impl Fn(&Path) -> bool) -> Option<std::path::PathBuf> {
+pub fn app_beside(host: &Path, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     let dir = host.parent()?;
     WINDOWS_APP_EXES
         .iter()

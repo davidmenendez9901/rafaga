@@ -1,9 +1,9 @@
 //! Server side of the local IPC endpoint (protocol in `rafaga-ipc`).
 
-#[cfg(windows)]
-pub use rafaga_ipc::server::serve_pipe;
 #[cfg(unix)]
 pub use rafaga_ipc::server::{bind, serve};
+#[cfg(windows)]
+pub use rafaga_ipc::server::{bind_pipe, serve_pipe};
 
 /// Checks a captured link before it reaches the engine.
 pub fn validate_add(url: &str) -> Result<String, String> {

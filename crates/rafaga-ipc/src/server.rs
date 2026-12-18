@@ -80,7 +80,7 @@ mod unix {
 }
 
 #[cfg(windows)]
-pub use windows::serve_pipe;
+pub use windows::{bind_pipe, serve_pipe};
 
 #[cfg(windows)]
 mod windows {
@@ -101,14 +101,20 @@ mod windows {
             .create(name)
     }
 
-    /// Answers requests on `name` (see [`crate::default_socket_path`]).
-    /// Returns only if the pipe cannot be created.
-    pub async fn serve_pipe<F, Fut>(name: &str, handle: F) -> io::Result<()>
+    /// Creates the first instance of `name` (see [`crate::new_pipe_name`]).
+    /// Publish the name in [`crate::pipe_file`] only after this succeeds.
+    pub fn bind_pipe(name: &str) -> io::Result<NamedPipeServer> {
+        create(name, true)
+    }
+
+    /// Answers requests on `first` and further instances of `name`.
+    /// Returns only if a new instance cannot be created.
+    pub async fn serve_pipe<F, Fut>(name: &str, first: NamedPipeServer, handle: F) -> io::Result<()>
     where
         F: Fn(Command) -> Fut + Clone + Send + 'static,
         Fut: Future<Output = Response> + Send + 'static,
     {
-        let mut server = create(name, true)?;
+        let mut server = first;
         loop {
             if let Err(e) = server.connect().await {
                 tracing::warn!(error = %e, "IPC pipe connect failed");
