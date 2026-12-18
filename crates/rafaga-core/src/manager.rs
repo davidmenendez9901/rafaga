@@ -11,7 +11,7 @@ use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Download, Priority, Status};
+use crate::db::{Download, Kind, NewTorrent, Priority, Status};
 use crate::engine::{AddOptions, Engine, RunOutcome};
 use crate::error::{Error, Result};
 use crate::events::Event;
@@ -36,6 +36,7 @@ pub struct DownloadView {
     pub priority: Priority,
     /// Own speed limit in bytes per second; 0 = none.
     pub speed_limit: u64,
+    pub kind: Kind,
     /// Segment map for the inspector.
     pub segments: Vec<SegmentView>,
 }
@@ -136,6 +137,20 @@ impl Manager {
         if start {
             self.start(id)?;
         } else {
+            self.engine.set_status(id, Status::Paused, None)?;
+        }
+        Ok(id)
+    }
+
+    /// Registers a torrent (or finds it by info hash) and queues it unless
+    /// `start` is false. It takes a queue slot like any download until its
+    /// files are complete.
+    pub fn add_torrent(self: &Arc<Self>, t: &NewTorrent, start: bool) -> Result<i64> {
+        let existed = self.engine.db().torrent_by_hash(&t.info_hash)?.is_some();
+        let id = self.engine.add_torrent(t)?;
+        if start {
+            self.start(id)?;
+        } else if !existed {
             self.engine.set_status(id, Status::Paused, None)?;
         }
         Ok(id)
@@ -279,7 +294,7 @@ impl Manager {
     /// Removes a download (stopping it first), optionally deleting the file.
     pub async fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
         self.pause(id).await?;
-        self.engine.remove(id, delete_file)
+        self.engine.remove(id, delete_file).await
     }
 
     /// Continues a failed or paused download from a new link.
@@ -389,6 +404,7 @@ impl Manager {
             error: d.error,
             priority: d.priority,
             speed_limit: d.speed_limit,
+            kind: d.kind,
             segments,
         })
     }

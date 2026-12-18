@@ -69,6 +69,7 @@ export interface DownloadView {
   priority: Priority;
   /** Bytes per second; 0 = none. */
   speedLimit: number;
+  kind: "http" | "torrent";
   segments: SegmentView[];
 }
 

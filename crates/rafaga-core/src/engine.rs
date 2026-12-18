@@ -11,13 +11,14 @@ use tokio_util::sync::CancellationToken;
 
 use crate::categories::Category;
 use crate::datasaver::Usage;
-use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
+use crate::db::{Checksum, Db, Download, Kind, NewDownload, NewTorrent, RequestOptions, Status};
 use crate::error::{Error, Result};
 use crate::events::{Event, FailureKind};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
 use crate::ratelimit::{Limits, RateLimiter};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
+use crate::torrent::{TorrentProgress, TorrentRun, TorrentRunner};
 
 /// Error text of downloads held back by the data saver.
 pub const DATA_CAP_MESSAGE: &str = "data cap reached";
@@ -142,6 +143,8 @@ pub struct Engine {
     usage: Arc<Usage>,
     /// Own limiters of running downloads, so a change applies immediately.
     own_limits: std::sync::Mutex<std::collections::HashMap<i64, Arc<RateLimiter>>>,
+    /// Downloads of kind torrent; `None` in builds without torrent support.
+    torrent_runner: std::sync::RwLock<Option<Arc<dyn TorrentRunner>>>,
 }
 
 impl Engine {
@@ -168,6 +171,7 @@ impl Engine {
             global_limit: Arc::new(RateLimiter::unlimited()),
             usage,
             own_limits: Default::default(),
+            torrent_runner: Default::default(),
         })
     }
 
@@ -212,6 +216,51 @@ impl Engine {
         Ok(())
     }
 
+    /// Installs the torrent engine (builds with the `torrent` feature).
+    pub fn set_torrent_runner(&self, runner: Arc<dyn TorrentRunner>) {
+        *self.torrent_runner.write().unwrap() = Some(runner);
+    }
+
+    pub fn torrent_runner(&self) -> Option<Arc<dyn TorrentRunner>> {
+        self.torrent_runner.read().unwrap().clone()
+    }
+
+    async fn run_torrent(
+        &self,
+        d: &Download,
+        cancel: &CancellationToken,
+        limits: &Limits,
+    ) -> Result<RunOutcome> {
+        let runner = self.torrent_runner().ok_or(Error::NoTorrentSupport)?;
+        let record = self.db.torrent(d.id)?.ok_or(Error::NotFound(d.id))?;
+        let db = self.db.clone();
+        let events = self.events.clone();
+        let id = d.id;
+        let progress = Arc::new(move |p: TorrentProgress| {
+            if let Err(e) = db.set_torrent_progress(id, p.downloaded) {
+                tracing::warn!(id, error = %e, "torrent progress not saved");
+            }
+            let _ = events.send(Event::Progress {
+                id,
+                downloaded: p.downloaded,
+                total: p.total,
+                speed: p.speed,
+                connections: p.peers,
+            });
+        });
+        runner
+            .run(TorrentRun {
+                id,
+                record,
+                folder: d.file_path.clone(),
+                limits: limits.clone(),
+                cancel: cancel.clone(),
+                db: self.db.clone(),
+                progress,
+            })
+            .await
+    }
+
     /// Stores a status and emits [`Event::StatusChanged`].
     pub fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> Result<()> {
         self.db.set_status(id, status, error)?;
@@ -237,6 +286,18 @@ impl Engine {
 
     pub fn connections(&self) -> usize {
         self.connections.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Registers a queued torrent. Does not start it. If the same torrent
+    /// (info hash) is already in the list, returns that download instead.
+    pub fn add_torrent(&self, t: &NewTorrent) -> Result<i64> {
+        if let Some(id) = self.db.torrent_by_hash(&t.info_hash)? {
+            return Ok(id);
+        }
+        let id = self.db.insert_torrent(t)?;
+        tracing::info!(id, info_hash = %t.info_hash, "torrent added");
+        self.emit(Event::Added { id });
+        Ok(id)
     }
 
     /// Probes `url` and registers a queued download. Does not start it.
@@ -288,6 +349,9 @@ impl Engine {
     /// links report them.
     pub async fn refresh_url(&self, id: i64, new_url: &str) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
+        if d.kind == Kind::Torrent {
+            return Err(Error::Torrent("not available for torrents".into()));
+        }
         let info = probe(&self.client, new_url, &d.request).await?;
         if d.total_size.is_some() && info.total_size != d.total_size {
             return Err(Error::DifferentFile(format!(
@@ -315,6 +379,9 @@ impl Engine {
     /// (the answer to "file changed on server").
     pub async fn restart(&self, id: i64) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
+        if d.kind == Kind::Torrent {
+            return Err(Error::Torrent("not available for torrents".into()));
+        }
         let info = probe(&self.client, &d.url, &d.request)
             .await
             .map_err(|e| match e {
@@ -338,10 +405,20 @@ impl Engine {
     }
 
     /// Deletes a download, optionally with its file.
-    pub fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
+    pub async fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
-        if delete_file {
-            self.backend.remove(&d.file_path)?;
+        match d.kind {
+            Kind::Http => {
+                if delete_file {
+                    self.backend.remove(&d.file_path)?;
+                }
+            }
+            // The runner stops seeding and knows which files are the torrent's.
+            Kind::Torrent => {
+                if let (Some(runner), Some(t)) = (self.torrent_runner(), self.db.torrent(id)?) {
+                    runner.remove(id, t.info_hash, delete_file).await?;
+                }
+            }
         }
         self.db.delete(id)?;
         self.emit(Event::Removed { id });
@@ -411,7 +488,10 @@ impl Engine {
             .lock()
             .unwrap()
             .insert(id, limits.own.clone());
-        let result = self.run_inner(&d, &cancel, &limits, &emit).await;
+        let result = match d.kind {
+            Kind::Http => self.run_inner(&d, &cancel, &limits, &emit).await,
+            Kind::Torrent => self.run_torrent(&d, &cancel, &limits).await,
+        };
         self.own_limits.lock().unwrap().remove(&id);
         watcher.abort();
         self.usage.flush();

@@ -50,6 +50,10 @@ pub enum Error {
         "the server sent a web page instead of {0}; the site may need you to be logged in, so download it in the browser"
     )]
     WebPageInsteadOfFile(String),
+    #[error("this build of Ráfaga does not include torrent support")]
+    NoTorrentSupport,
+    #[error("torrent error: {0}")]
+    Torrent(String),
     #[error("internal task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
 }

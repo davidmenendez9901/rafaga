@@ -210,7 +210,7 @@ async fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Rm { id, delete_file } => {
-            engine.remove(id, delete_file)?;
+            engine.remove(id, delete_file).await?;
             println!("removed {id}");
             Ok(ExitCode::SUCCESS)
         }

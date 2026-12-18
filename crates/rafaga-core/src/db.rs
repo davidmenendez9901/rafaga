@@ -53,7 +53,71 @@ const MIGRATIONS: &[&str] = &[
         day    TEXT PRIMARY KEY,
         bytes  INTEGER NOT NULL
     );",
+    // 7 — torrents: a download of kind 'torrent' plus what is needed to
+    // resume it (the .torrent bytes, or the magnet until metadata arrives).
+    // Progress uses the download's single segment.
+    "ALTER TABLE downloads ADD COLUMN kind TEXT NOT NULL DEFAULT 'http';
+     CREATE TABLE torrents (
+        download_id  INTEGER PRIMARY KEY REFERENCES downloads(id) ON DELETE CASCADE,
+        info_hash    TEXT NOT NULL,
+        metainfo     BLOB,
+        magnet       TEXT,
+        only_files   TEXT
+     );",
 ];
+
+/// What protocol a download uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    #[default]
+    Http,
+    Torrent,
+}
+
+impl Kind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Http => "http",
+            Kind::Torrent => "torrent",
+        }
+    }
+
+    fn parse(s: &str) -> Self {
+        if s == "torrent" {
+            Kind::Torrent
+        } else {
+            Kind::Http
+        }
+    }
+}
+
+/// A new torrent: the download row is created from these.
+#[derive(Debug, Clone)]
+pub struct NewTorrent {
+    /// Magnet link, or a description of the .torrent source (shown as the URL).
+    pub url: String,
+    /// Folder the torrent's files go into.
+    pub folder: PathBuf,
+    pub info_hash: String,
+    /// `.torrent` contents; `None` for a magnet whose metadata is not known yet.
+    pub metainfo: Option<Vec<u8>>,
+    pub magnet: Option<String>,
+    /// Total size of the selected files, when known.
+    pub total_size: Option<u64>,
+    /// Selected file indices; `None` = all.
+    pub only_files: Option<Vec<usize>>,
+}
+
+/// What `rafaga-torrent` needs to resume a torrent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TorrentRecord {
+    pub download_id: i64,
+    pub info_hash: String,
+    pub metainfo: Option<Vec<u8>>,
+    pub magnet: Option<String>,
+    pub only_files: Option<Vec<usize>>,
+}
 
 /// Queue priority. Higher runs first; ties keep the user's order.
 #[derive(
@@ -155,6 +219,7 @@ pub struct Download {
     pub position: i64,
     /// Own speed limit in bytes per second; 0 = none.
     pub speed_limit: u64,
+    pub kind: Kind,
 }
 
 /// Per-download request headers. Cookies may hold a login session: they stay
@@ -296,6 +361,108 @@ impl Db {
         )?;
         tx.commit()?;
         Ok(id)
+    }
+
+    /// Inserts a torrent (download row, one progress segment, torrent row).
+    pub fn insert_torrent(&self, t: &NewTorrent) -> rusqlite::Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let now = now();
+        tx.execute(
+            "INSERT INTO downloads (url, file_path, total_size, accepts_ranges, status,
+                 created_at, updated_at, kind, position)
+             VALUES (?1, ?2, ?3, 0, ?4, ?5, ?5, 'torrent',
+                 (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads))",
+            params![
+                t.url,
+                t.folder.to_string_lossy(),
+                t.total_size.map(to_i64),
+                Status::Queued.as_str(),
+                now,
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO segments (download_id, start, end, downloaded) VALUES (?1, 0, ?2, 0)",
+            params![id, t.total_size.and_then(|s| s.checked_sub(1)).map(to_i64)],
+        )?;
+        tx.execute(
+            "INSERT INTO torrents (download_id, info_hash, metainfo, magnet, only_files)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id,
+                t.info_hash.to_ascii_lowercase(),
+                t.metainfo,
+                t.magnet,
+                t.only_files.as_ref().map(|f| join_ids(f)),
+            ],
+        )?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn torrent(&self, download_id: i64) -> rusqlite::Result<Option<TorrentRecord>> {
+        self.conn()
+            .query_row(
+                "SELECT download_id, info_hash, metainfo, magnet, only_files
+                 FROM torrents WHERE download_id = ?1",
+                [download_id],
+                |r| {
+                    Ok(TorrentRecord {
+                        download_id: r.get(0)?,
+                        info_hash: r.get(1)?,
+                        metainfo: r.get(2)?,
+                        magnet: r.get(3)?,
+                        only_files: r.get::<_, Option<String>>(4)?.map(|s| split_ids(&s)),
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// The download already in the list for this info hash, if any.
+    pub fn torrent_by_hash(&self, info_hash: &str) -> rusqlite::Result<Option<i64>> {
+        self.conn()
+            .query_row(
+                "SELECT download_id FROM torrents WHERE info_hash = ?1",
+                [info_hash.to_ascii_lowercase()],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// Metadata arrived (magnet) or the size is known: stores it and sizes
+    /// the progress segment.
+    pub fn set_torrent_metainfo(
+        &self,
+        download_id: i64,
+        metainfo: &[u8],
+        total_size: u64,
+    ) -> rusqlite::Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE torrents SET metainfo = ?2 WHERE download_id = ?1",
+            params![download_id, metainfo],
+        )?;
+        tx.execute(
+            "UPDATE downloads SET total_size = ?2, updated_at = ?3 WHERE id = ?1",
+            params![download_id, to_i64(total_size), now()],
+        )?;
+        tx.execute(
+            "UPDATE segments SET end = ?2 WHERE download_id = ?1",
+            params![download_id, total_size.checked_sub(1).map(to_i64)],
+        )?;
+        tx.commit()
+    }
+
+    /// Torrent progress (bytes of the selected files that are verified).
+    pub fn set_torrent_progress(&self, download_id: i64, bytes: u64) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE segments SET downloaded = ?2 WHERE download_id = ?1",
+            params![download_id, to_i64(bytes)],
+        )?;
+        Ok(())
     }
 
     pub fn get(&self, id: i64) -> rusqlite::Result<Option<Download>> {
@@ -562,7 +729,7 @@ impl Db {
 
 const DOWNLOAD_COLS: &str = "id, url, file_path, total_size, accepts_ranges, etag, \
      last_modified, status, error, checksum_algo, checksum_hex, referer, user_agent, cookies, \
-     priority, position, speed_limit";
+     priority, position, speed_limit, kind";
 
 fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
     Ok(Download {
@@ -592,7 +759,19 @@ fn row_to_download(r: &rusqlite::Row<'_>) -> rusqlite::Result<Download> {
         priority: Priority::from_i64(r.get(14)?),
         position: r.get(15)?,
         speed_limit: from_i64(r.get(16)?),
+        kind: Kind::parse(&r.get::<_, String>(17)?),
     })
+}
+
+fn join_ids(ids: &[usize]) -> String {
+    ids.iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn split_ids(s: &str) -> Vec<usize> {
+    s.split(',').filter_map(|x| x.trim().parse().ok()).collect()
 }
 
 fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

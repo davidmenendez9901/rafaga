@@ -18,6 +18,7 @@ pub mod retry;
 pub mod schedule;
 mod single;
 pub mod storage;
+pub mod torrent;
 mod verify;
 
 pub use categories::Category;
