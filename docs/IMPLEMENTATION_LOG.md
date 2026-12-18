@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 4 — Slow and unstable networks
-- **Status:** in progress. Done: retries/backoff/Retry-After, stall detection, testkit faults (drops, stalls, failing responses, global link rate, forbidden path, header recording), per-download referer/UA/cookies (cookies erased on completion), link refresh (`Engine::refresh_url`, CLI `refresh`), slow preset (256 KB blocks), adaptive connections (AIMD, sheds workers), CLI flags.
-- **Next step:** proxy support (HTTP + SOCKS5: reqwest `socks` feature, `EngineConfig.proxy`, testkit SOCKS5 server for tests), then the AC test (50 KB/s link, forced drop every minute; `#[ignore]` long version + short always-on version) and the CI fault harness (Linux job: Toxiproxy bandwidth/reset toxics + `tc netem`, script in `scripts/`).
+- **Sprint:** 5 — Tauri shell and core UI (macOS)
+- **Status:** not started
+- **Next step:** scaffold `apps/desktop` with Tauri 2 + React + Vite + TypeScript (pnpm), embed `rafaga-core`, expose commands (add/pause/resume/remove/list/refresh) and a progress event stream; design tokens CSS; reset stale `downloading` rows to `paused` at startup (Sprint 2 follow-up).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -28,6 +28,7 @@
 
 (ACs verified locally that still need a real GitHub Actions run.)
 
+- Sprint 4 AC: CI job `netfault` (Toxiproxy + `tc netem`) has never run; verify in January.
 - Sprint 3 1 GB AC test is `#[ignore]` (writes 1 GB). Decide in January whether CI runs it (e.g. nightly on macOS) or keeps it manual.
 - Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.
 - Sprint 1 AC: run `.github/workflows/ci.yml` for real (macOS + Linux tests, Windows build, cargo-deny, gitleaks, pnpm). Locally `./scripts/check.sh` passes and `cargo check --target x86_64-pc-windows-msvc` passes; workflows validated with actionlint.
@@ -35,6 +36,22 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 4 — Slow and unstable networks (done 2026-12-18, AC pending CI)
+
+- `retry.rs`: `RetryPolicy { max_retries (None = forever), base_delay, max_delay }`, exponential backoff with ±20 % jitter, `Retry-After` (seconds) honored, retryable-error classification. The consecutive-failure count resets whenever an attempt made progress, so a long download with periodic drops never runs out of retries.
+- Multi-connection workers retry their own segment (from the last written byte); 429/503 → `Error::Throttled`, handled by the coordinator (fewer connections; if even the last one is refused, wait and retry with one). Single-connection path and the resume probe are wrapped in the same retry loop. Pausing during a backoff is immediate.
+- Stall detection: `EngineConfig.stall_timeout` (30 s; 20 s in slow mode) → `Error::Stalled` → reconnect.
+- Adaptive connections (`EngineConfig.adaptive`): AIMD-style — one connection fewer per second with errors (a worker is actively stopped and its segment requeued), one more after 10 quiet seconds, up to the configured maximum. Bandwidth-based growth beyond that is not attempted.
+- Slow mode: `EngineConfig::slow()` — 4 connections, 256 KB blocks and splits, infinite retries, 0.5–10 s backoff.
+- Expired links: 401/403/404/410 during a download → `Error::LinkExpired`; `Engine::refresh_url` accepts a new URL if the size matches (validators updated), keeps progress and sets the download back to `paused`. CLI `rafaga refresh <id> <url>`.
+- Per-download headers: DB migration 3 (`referer`, `user_agent`, `cookies`); `RequestOptions` sent on every request; cookies are erased from the DB when the download completes.
+- Proxies: `EngineConfig.proxy` (`http`, `https`, `socks5`, `socks5h`, with optional `user:pass@`); environment proxies are ignored (`no_proxy()`), so behavior is explicit. reqwest `socks` feature (built in, no new crates).
+- CLI: `--slow`, `--infinite-retries`, `--proxy` (or `RAFAGA_PROXY`), `--referer`, `--user-agent`, `--cookie`, `--cookie-file`, `refresh`.
+- testkit: forced drops (`drop_every`), stalls (`stall_after`), `fail_next(n, status)` with `Retry-After: 1`, global link rate, `forbidden_path`, request-header recording, a SOCKS5 proxy, and the `rafaga-testserver` binary.
+- Fault harness: `scripts/netfault.sh` (Toxiproxy bandwidth toxic + link toggled down for 3 s every 60 s; `NETEM=1` adds `tc netem` 50±10 ms delay and 0.5 % loss on Linux) and a new CI job `netfault`.
+- AC: in-process `tests/unstable.rs::ac_real_50kbps_drop_every_minute` (ignored by default; 4 MiB at 50 KB/s with a drop at 60 s) passed locally in 82.7 s; a time-compressed version runs always. Toxiproxy harness `scripts/netfault.sh` with real parameters passed locally: 4 MiB in 99 s through a 50 KB/s link down 3 s every 60 s, SHA-256 matches. `tc netem` only runs in CI (Linux).
+- Not done / deferred: "system proxy" setting (use macOS proxy settings) → decide in Sprint 5 settings; network-change detection (we rely on retries; the UI event "waiting for network" lands with the event bus in Sprint 5).
 
 ### Sprint 3 — Multi-connection and dynamic splitting (done 2026-12-18)
 
