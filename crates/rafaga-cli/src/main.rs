@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use rafaga_core::db::{Db, Download};
+use rafaga_core::db::{Checksum, ChecksumAlgo, Db, Download};
 use rafaga_core::storage::FsBackend;
-use rafaga_core::{AddOptions, Engine, Progress, RunOutcome};
+use rafaga_core::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
 use tokio_util::sync::CancellationToken;
 
 #[derive(Parser)]
@@ -18,6 +18,10 @@ struct Cli {
     /// Directory for the state database and logs.
     #[arg(long, env = "RAFAGA_DATA_DIR", global = true)]
     data_dir: Option<PathBuf>,
+    /// Connections per download (1-16).
+    #[arg(short = 'n', long, global = true, default_value_t = 8,
+          value_parser = clap::value_parser!(u8).range(1..=MAX_CONNECTIONS as i64))]
+    connections: u8,
     #[command(subcommand)]
     command: Command,
 }
@@ -36,6 +40,12 @@ enum Command {
         /// Only register the download.
         #[arg(long)]
         no_start: bool,
+        /// Expected SHA-256 (hex), verified after download.
+        #[arg(long, conflicts_with = "md5")]
+        sha256: Option<String>,
+        /// Expected MD5 (hex), verified after download.
+        #[arg(long)]
+        md5: Option<String>,
     },
     /// Resume (or start) a download in the foreground.
     Resume { id: i64 },
@@ -73,7 +83,11 @@ async fn run() -> Result<ExitCode> {
     };
     let _log_guard = rafaga_core::logging::init(&data_dir.join("logs"), "warn")?;
     let db = Arc::new(Db::open(&data_dir.join("state.db")).context("cannot open state database")?);
-    let engine = Engine::new(db, Arc::new(FsBackend))?;
+    let config = EngineConfig {
+        connections: cli.connections.into(),
+        ..EngineConfig::default()
+    };
+    let engine = Engine::with_config(db, Arc::new(FsBackend), config)?;
 
     match cli.command {
         Command::Add {
@@ -81,7 +95,20 @@ async fn run() -> Result<ExitCode> {
             dir,
             name,
             no_start,
+            sha256,
+            md5,
         } => {
+            let checksum = match (sha256, md5) {
+                (Some(hex), _) => Some(Checksum {
+                    algo: ChecksumAlgo::Sha256,
+                    hex,
+                }),
+                (_, Some(hex)) => Some(Checksum {
+                    algo: ChecksumAlgo::Md5,
+                    hex,
+                }),
+                _ => None,
+            };
             let dir = match dir {
                 Some(d) => d,
                 None => dirs::download_dir()
@@ -94,6 +121,7 @@ async fn run() -> Result<ExitCode> {
                     &AddOptions {
                         dir,
                         file_name: name,
+                        checksum,
                     },
                 )
                 .await?;

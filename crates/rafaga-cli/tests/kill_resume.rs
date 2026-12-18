@@ -1,5 +1,5 @@
-//! Sprint 2 AC: kill the process mid-download, resume, and the file matches
-//! the original byte for byte.
+//! Sprint 2/3 AC at the process level: kill the CLI (SIGKILL) mid-download
+//! with 8 connections, resume, and the file matches the original byte for byte.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -28,19 +28,22 @@ async fn kill_after(mut child: Child, secs: f64) {
 }
 
 fn progress(data_dir: &Path) -> u64 {
-    Db::open(&data_dir.join("state.db"))
-        .unwrap()
-        .downloaded(1)
-        .unwrap()
+    let db = Db::open(&data_dir.join("state.db")).unwrap();
+    assert!(
+        db.segments(1).unwrap().len() > 1,
+        "expected several segments"
+    );
+    db.downloaded(1).unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn killed_twice_resumes_and_matches_byte_for_byte() {
-    let content = test_content(8 * 1024 * 1024 + 123, 42);
+    let content = test_content(40 * 1024 * 1024 + 123, 42);
     let server = TestServer::start(
         content.clone(),
         ServerConfig {
-            rate: Some(1024 * 1024),
+            // 8 connections × 512 KiB/s ≈ 4 MiB/s: about 10 s for the whole file.
+            rate: Some(512 * 1024),
             ..Default::default()
         },
     )
@@ -52,14 +55,16 @@ async fn killed_twice_resumes_and_matches_byte_for_byte() {
     let url = server.url("big.bin");
 
     // 1st run, killed.
-    let child = rafaga(&data, &["add", &url, "-o", out_s]).spawn().unwrap();
-    kill_after(child, 2.5).await;
+    let child = rafaga(&data, &["-n", "8", "add", &url, "-o", out_s])
+        .spawn()
+        .unwrap();
+    kill_after(child, 3.0).await;
     let p1 = progress(&data);
     assert!(p1 > 0, "progress must be persisted before the kill");
 
     // 2nd run resumes, killed again.
-    let child = rafaga(&data, &["resume", "1"]).spawn().unwrap();
-    kill_after(child, 2.5).await;
+    let child = rafaga(&data, &["-n", "8", "resume", "1"]).spawn().unwrap();
+    kill_after(child, 3.0).await;
     let p2 = progress(&data);
     assert!(
         p2 > p1,
