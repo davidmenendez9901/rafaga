@@ -146,3 +146,4 @@ dd { margin: 0; }
 .row[draggable="true"] { cursor: default; }
 .category-dirs .input-row { align-items: center; gap: 8px; margin-bottom: 6px; }
 .category-dirs .cat-name { width: 92px; flex: none; }
+input.narrow { width: 7em; }

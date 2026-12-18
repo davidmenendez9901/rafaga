@@ -134,6 +134,17 @@ pub fn open_automation_settings(app: tauri::AppHandle) -> CmdResult<()> {
         .map_err(err)
 }
 
+/// A download's own speed limit in KiB/s (0 = none); applies at once.
+#[tauri::command]
+pub fn set_download_limit(state: State<'_, AppState>, id: i64, kib: u64) -> CmdResult<()> {
+    let kib = kib.min(crate::settings::MAX_LIMIT_KIB);
+    state
+        .manager
+        .engine()
+        .set_download_limit(id, kib * 1024)
+        .map_err(err)
+}
+
 /// Drag-to-reorder: `ids` go first, in this order.
 #[tauri::command]
 pub fn reorder(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<()> {
@@ -161,6 +172,10 @@ pub fn set_settings(
     s.save(state.manager.engine().db()).map_err(err)?;
     state.manager.engine().set_connections(s.connections);
     state.manager.set_max_concurrent(s.max_concurrent);
+    state
+        .manager
+        .engine()
+        .set_global_limit(s.speed_limit_kib * 1024);
     let lang = crate::tray::language(&s);
     crate::tray::set_language(&app, lang);
     crate::notify::register_actions(&app, lang);

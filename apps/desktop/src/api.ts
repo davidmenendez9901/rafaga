@@ -41,6 +41,8 @@ export interface DownloadView {
   status: Status;
   error: string | null;
   priority: Priority;
+  /** Bytes per second; 0 = none. */
+  speedLimit: number;
   segments: SegmentView[];
 }
 
@@ -75,6 +77,8 @@ export interface Settings {
   downloadDir: string;
   connections: number;
   maxConcurrent: number;
+  /** KiB/s; 0 = none. */
+  speedLimitKib: number;
   theme: "system" | "light" | "dark";
   language: "" | "es" | "en";
   notifications: boolean;
@@ -104,6 +108,7 @@ export const api = {
   start: (id: number) => invoke<void>("start", { id }),
   pause: (id: number) => invoke<void>("pause", { id }),
   setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
+  setDownloadLimit: (id: number, kib: number) => invoke<void>("set_download_limit", { id, kib }),
   reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
   cancelPowerAction: () => invoke<boolean>("cancel_power_action"),
   openAutomationSettings: () => invoke<void>("open_automation_settings"),

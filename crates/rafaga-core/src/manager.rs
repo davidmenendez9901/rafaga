@@ -33,6 +33,8 @@ pub struct DownloadView {
     pub status: Status,
     pub error: Option<String>,
     pub priority: Priority,
+    /// Own speed limit in bytes per second; 0 = none.
+    pub speed_limit: u64,
     /// Segment map for the inspector.
     pub segments: Vec<SegmentView>,
 }
@@ -355,6 +357,7 @@ impl Manager {
             status: d.status,
             error: d.error,
             priority: d.priority,
+            speed_limit: d.speed_limit,
             segments,
         })
     }

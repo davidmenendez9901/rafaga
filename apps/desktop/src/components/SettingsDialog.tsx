@@ -102,6 +102,20 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
           </label>
         )}
         <label>
+          {t("settings.speedLimit")}
+          <div className="input-row">
+            <input
+              type="number"
+              min={0}
+              step={64}
+              className="narrow"
+              value={s.speedLimitKib}
+              onChange={(e) => set("speedLimitKib", Math.max(0, Math.round(Number(e.target.value) || 0)))}
+            />
+            <span className="muted small">{t("settings.speedLimitHint")}</span>
+          </div>
+        </label>
+        <label>
           {t("power.onQueueFinish")}
           <select value={s.onQueueFinish} onChange={(e) => set("onQueueFinish", e.target.value as Settings["onQueueFinish"])}>
             <option value="nothing">{t("power.nothing")}</option>

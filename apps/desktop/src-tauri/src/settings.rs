@@ -14,6 +14,8 @@ pub struct Settings {
     pub connections: usize,
     /// Downloads running at the same time (the rest wait in the queue).
     pub max_concurrent: usize,
+    /// Global speed limit in KiB/s; 0 = none.
+    pub speed_limit_kib: u64,
     /// "system", "light" or "dark".
     pub theme: String,
     /// "es" or "en"; empty means follow the system language.
@@ -83,6 +85,9 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
+/// Upper bound for speed limits (10 GiB/s): anything above means "none".
+pub const MAX_LIMIT_KIB: u64 = 10 * 1024 * 1024;
+
 /// Upper bound for the "downloads at once" setting.
 pub const MAX_CONCURRENT: usize = 10;
 
@@ -92,6 +97,7 @@ impl Default for Settings {
             download_dir: default_download_dir(),
             connections: 8,
             max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
+            speed_limit_kib: 0,
             theme: "system".into(),
             language: String::new(),
             notifications: true,
@@ -149,6 +155,7 @@ impl Settings {
     pub fn sanitized(mut self) -> Self {
         self.connections = self.connections.clamp(1, rafaga_core::MAX_CONNECTIONS);
         self.max_concurrent = self.max_concurrent.clamp(1, MAX_CONCURRENT);
+        self.speed_limit_kib = self.speed_limit_kib.min(MAX_LIMIT_KIB);
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
         }

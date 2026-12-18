@@ -15,6 +15,7 @@ export function Inspector(props: {
   onRestart: (id: number) => void;
   onNewLink: (d: DownloadView) => void;
   onPriority: (id: number, p: Priority) => void;
+  onLimit: (id: number, kib: number) => void;
 }) {
   const { t } = useTranslation();
   const d = props.download;
@@ -81,6 +82,25 @@ export function Inspector(props: {
                 <option value="normal">{t("priority.normal")}</option>
                 <option value="low">{t("priority.low")}</option>
               </select>
+            </dd>
+            <dt>
+              <label htmlFor="limit">{t("inspector.limit")}</label>
+            </dt>
+            <dd>
+              <input
+                id="limit"
+                key={`${d.id}-${d.speedLimit}`}
+                type="number"
+                min={0}
+                step={64}
+                className="narrow"
+                defaultValue={Math.round(d.speedLimit / 1024)}
+                onBlur={(e) => {
+                  const kib = Math.max(0, Math.round(Number(e.target.value) || 0));
+                  if (kib * 1024 !== d.speedLimit) props.onLimit(d.id, kib);
+                }}
+              />{" "}
+              <span className="muted small">{t("inspector.limitHint")}</span>
             </dd>
           </>
         )}
