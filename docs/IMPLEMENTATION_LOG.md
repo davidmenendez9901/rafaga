@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 9 — Schedules, speed limits and data saver (in progress; Sprint 8 AC waits only for the manual "sleep on finish" check, Sprint 7 for the manual Chrome test, Sprint 6 for the Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** core AC parts pass in `crates/rafaga-core/tests/limits.rs` (schedule starts/pauses on time under the global limit; queue stops at the data cap and continues when allowed). Done: speed limits (a46c615, UI 46d3058), schedules (c91797a), data saver core (d3b10ed).
-- **Next step:** desktop data saver: settings (enabled, daily/monthly MB, warn above N MB, "one download at a time on very slow connections"), `engine.usage().set_cap` on startup/save, scheduler tick also calls `manager.pump()` (resumes cap-held downloads after midnight / new month), `DataCapReached` → §6b notice + native notification, usage shown in Settings; Add dialog warns before large downloads (probe size first; > threshold or > remaining cap → confirm); low-bandwidth mode = effective max concurrent 1 when total speed stays < 64 KiB/s (core `Manager` override + detection from progress). Then Sprint 10.
+- **Sprint:** 10 — Mac release (starting; Sprint 9 done; Sprint 8 AC waits only for the manual "sleep on finish" check, Sprint 7 for the manual Chrome test, Sprint 6 for the Developer ID certificate, Sprint 5 for the manual UI check)
+- **Status:** Sprint 9 done (AC automated in `crates/rafaga-core/tests/limits.rs`; desktop data saver 544c650).
+- **Next step:** Sprint 10 parts that do not need the user: `tauri-plugin-updater` behind a desktop cargo feature `self-update` (default on) — check at launch + every 24 h, §6b "App update available" notification + in-app banner "Install and restart"; endpoint and public key in `tauri.conf.json` (key/endpoint values wait for the user, see "Waiting on the user"); release workflow builds updater artifacts (`.app.tar.gz` + `.sig`) and `latest.json` and attaches them with checksums to the GitHub Release; `docs/PRIVACY.md` (en/es); static project site in `site/`; `docs/TEST_PLAN_MAC.md` (full manual pass of Stage A features).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -51,10 +51,11 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 9 — Schedules, speed limits and data saver (in progress)
+### Sprint 9 — Schedules, speed limits and data saver (done 2026-12-18)
 
 - Speed limits (a46c615, 46d3058): `ratelimit::RateLimiter` token bucket (burst 250 ms, min 16 KiB, debt-based fair queueing), `Limits {global, own, usage}`; readers wait after every received chunk (the last one too — otherwise each connection's final chunk escaped the limit). Per-download limit stored (migration 5) and changeable while running. `single`/`multi` take a `RunCtx` (clippy arg count). UI: global KiB/s in Settings, per-download field in the inspector.
 - Schedules (c91797a): pure `schedule::due(entries, last, now)` on minute-of-week; catches up after sleep but never replays more than one day; `Manager::apply_schedule` (Start = queue every paused download, Pause = pause all). Desktop 15 s ticker (nothing fires for the launch minute); editor in Settings (action, time, weekdays). Ráfaga must be running (menu bar is enough).
+- Desktop data saver (544c650): settings (caps in MiB, "ask before downloads over N MB", one-at-a-time on slow links), usage shown in Settings, Add dialog probes the link and warns when it is large or bigger than what is left of the cap (frontend test), `SlowDetector` with hysteresis (< 64 KiB/s for 10 s → `Manager::set_low_bandwidth(true)`, > 128 KiB/s for 10 s → off; tested), "data cap reached" notification + notice, scheduler tick calls `pump()` so cap-held downloads resume after midnight/new month.
 - Data saver core (d3b10ed): `datasaver::Usage` counts bytes per local day (migration 6, `jiff` date, injectable clock for tests), flushes every 1 MiB and at run end; caps cancel a shared stop token, so every running transfer stops at once and goes back to `Queued` with error "data cap reached"; `pump` starts nothing while over the cap; `DataCapReached` emitted once per crossing. Overshoot is bounded by one read chunk per connection (localhost chunks are large; measured < 4 MiB with 8 connections).
 
 ### Sprint 8 — Queue control (implemented 2026-12-18; AC waits for the manual "sleep on finish" check)
