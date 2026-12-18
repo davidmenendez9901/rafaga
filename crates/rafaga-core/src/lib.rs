@@ -25,7 +25,9 @@ mod verify;
 
 pub use categories::Category;
 pub use db::Priority;
-pub use engine::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
+pub use engine::{
+    AddOptions, DEFAULT_CONNECTIONS, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome,
+};
 pub use error::{Error, Result};
 pub use events::{Event, FailureKind};
 pub use manager::{DownloadView, Manager, SegmentView};

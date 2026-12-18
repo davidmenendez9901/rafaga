@@ -12,7 +12,7 @@ abstract class AppSettings with _$AppSettings {
     Locale? locale,
 
     /// Connections per download (same range as the desktop: 1–16).
-    @Default(8) int connections,
+    @Default(16) int connections,
 
     /// Downloads running at the same time.
     @Default(3) int maxConcurrent,

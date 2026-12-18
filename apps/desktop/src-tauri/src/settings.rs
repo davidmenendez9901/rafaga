@@ -166,7 +166,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             download_dir: default_download_dir(),
-            connections: 8,
+            connections: rafaga_core::DEFAULT_CONNECTIONS,
             max_concurrent: rafaga_core::manager::DEFAULT_MAX_CONCURRENT,
             speed_limit_kib: 0,
             data_saver: DataSaverPrefs::default(),

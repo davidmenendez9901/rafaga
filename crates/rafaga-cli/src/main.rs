@@ -10,7 +10,9 @@ use clap::{Parser, Subcommand};
 use rafaga_core::db::{Checksum, ChecksumAlgo, Db, Download, RequestOptions};
 use rafaga_core::retry::RetryPolicy;
 use rafaga_core::storage::FsBackend;
-use rafaga_core::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
+use rafaga_core::{
+    AddOptions, DEFAULT_CONNECTIONS, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome,
+};
 use tokio_util::sync::CancellationToken;
 
 #[derive(Parser)]
@@ -20,7 +22,7 @@ struct Cli {
     #[arg(long, env = "RAFAGA_DATA_DIR", global = true)]
     data_dir: Option<PathBuf>,
     /// Connections per download (1-16).
-    #[arg(short = 'n', long, global = true, default_value_t = 8,
+    #[arg(short = 'n', long, global = true, default_value_t = DEFAULT_CONNECTIONS as u8,
           value_parser = clap::value_parser!(u8).range(1..=MAX_CONNECTIONS as i64))]
     connections: u8,
     /// Slow-connection mode: 256 KB blocks, quick reconnects, retry forever.
@@ -112,7 +114,7 @@ async fn run() -> Result<ExitCode> {
     } else {
         EngineConfig::default()
     };
-    if !cli.slow || cli.connections != 8 {
+    if !cli.slow || usize::from(cli.connections) != DEFAULT_CONNECTIONS {
         config.connections = cli.connections.into();
     }
     config.proxy = cli.proxy.clone();

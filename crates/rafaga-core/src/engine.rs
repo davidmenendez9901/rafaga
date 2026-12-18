@@ -29,6 +29,9 @@ pub(crate) const PERSIST_INTERVAL: Duration = Duration::from_secs(1);
 /// Maximum connections per download.
 pub const MAX_CONNECTIONS: usize = 16;
 
+/// Connections per download unless the user picks another number.
+pub const DEFAULT_CONNECTIONS: usize = MAX_CONNECTIONS;
+
 /// Engine tuning.
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
@@ -52,7 +55,7 @@ pub struct EngineConfig {
 impl Default for EngineConfig {
     fn default() -> Self {
         Self {
-            connections: 8,
+            connections: DEFAULT_CONNECTIONS,
             min_split: 1024 * 1024,
             retry: RetryPolicy::default(),
             stall_timeout: Duration::from_secs(30),

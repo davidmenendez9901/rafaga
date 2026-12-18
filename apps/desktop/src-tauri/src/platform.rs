@@ -89,12 +89,18 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn sleep_assertion_visible_in_pmset() {
+        // Only this process's assertions: a running Ráfaga holds its own.
+        let me = format!("pid {}(", std::process::id());
         let pmset = || {
             let out = std::process::Command::new("pmset")
                 .args(["-g", "assertions"])
                 .output()
                 .unwrap();
-            String::from_utf8_lossy(&out.stdout).into_owned()
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .filter(|l| l.contains(&me))
+                .collect::<Vec<_>>()
+                .join("\n")
         };
         let mut g = SleepGuard::default();
         g.set(true);

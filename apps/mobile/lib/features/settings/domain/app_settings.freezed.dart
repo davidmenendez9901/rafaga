@@ -218,7 +218,7 @@ return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurre
 
 
 class _AppSettings implements AppSettings {
-  const _AppSettings({this.themeMode = ThemeMode.system, this.locale, this.connections = 8, this.maxConcurrent = 3});
+  const _AppSettings({this.themeMode = ThemeMode.system, this.locale, this.connections = 16, this.maxConcurrent = 3});
   
 
 @override@JsonKey() final  ThemeMode themeMode;
