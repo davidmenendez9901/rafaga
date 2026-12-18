@@ -19,8 +19,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::db::RequestOptions;
 use crate::db::{Db, Download, Status};
-use crate::engine::{EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, blocking, status_error};
+use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
+use crate::events::Event;
 use crate::probe::with_headers;
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::Storage;
@@ -96,7 +97,7 @@ pub(crate) async fn run(
     d: &Download,
     config: &EngineConfig,
     cancel: &CancellationToken,
-    on_progress: &impl Fn(Progress),
+    emit: &impl Fn(Event),
 ) -> Result<RunOutcome> {
     let total = d.total_size.ok_or(Error::SizeMismatch {
         expected: 0,
@@ -135,7 +136,7 @@ pub(crate) async fn run(
         errors: Arc::new(AtomicU64::new(0)),
         tokens: Arc::new(Mutex::new(HashMap::new())),
     };
-    co.drive(total, cancel, on_progress).await
+    co.drive(total, cancel, emit).await
 }
 
 impl Coordinator<'_> {
@@ -143,7 +144,7 @@ impl Coordinator<'_> {
         &self,
         total: u64,
         cancel: &CancellationToken,
-        on_progress: &impl Fn(Progress),
+        emit: &impl Fn(Event),
     ) -> Result<RunOutcome> {
         let workers_cancel = cancel.child_token();
         let mut set: Workers = JoinSet::new();
@@ -161,6 +162,7 @@ impl Coordinator<'_> {
         let mut max = self.config.connections;
         let mut throttled = 0;
         let (mut seen_errors, mut quiet_ticks) = (0u64, 0u32);
+        let (mut waiting, mut waiting_errors) = (false, 0u64);
         self.fill(&mut set, &mut pending, max, &workers_cancel)?;
 
         let mut ticker = tokio::time::interval(PERSIST_INTERVAL);
@@ -205,7 +207,17 @@ impl Coordinator<'_> {
                         seen_errors = errors;
                     }
                     let done = self.persist().await?;
-                    self.report(&mut last, done, total, set.len(), on_progress);
+                    // No bytes and failing connections: tell the user we are waiting.
+                    let errors_now = self.errors.load(Ordering::Relaxed);
+                    if done == last.1 && errors_now > waiting_errors && !waiting {
+                        waiting = true;
+                        emit(Event::WaitingForNetwork { id: self.download.id });
+                    } else if waiting && done > last.1 {
+                        waiting = false;
+                        emit(Event::NetworkRestored { id: self.download.id });
+                    }
+                    waiting_errors = errors_now;
+                    self.report(&mut last, done, total, set.len(), emit);
                     if self.db.status(self.download.id)? == Some(Status::Paused) {
                         break Ok(RunOutcome::Paused);
                     }
@@ -262,7 +274,12 @@ impl Coordinator<'_> {
             }
         }
         let done = self.persist().await?;
-        self.report(&mut last, done, total, 0, on_progress);
+        if waiting && done > last.1 {
+            emit(Event::NetworkRestored {
+                id: self.download.id,
+            });
+        }
+        self.report(&mut last, done, total, 0, emit);
 
         if matches!(outcome, Ok(RunOutcome::Completed)) && done != total {
             return Err(Error::SizeMismatch {
@@ -386,10 +403,10 @@ impl Coordinator<'_> {
         done: u64,
         total: u64,
         connections: usize,
-        on_progress: &impl Fn(Progress),
+        emit: &impl Fn(Event),
     ) {
         let elapsed = last.0.elapsed().as_secs_f64().max(1e-3);
-        on_progress(Progress {
+        emit(Event::Progress {
             id: self.download.id,
             downloaded: done,
             total: Some(total),

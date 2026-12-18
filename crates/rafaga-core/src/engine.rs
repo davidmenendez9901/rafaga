@@ -6,10 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Client;
+use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Checksum, Db, Download, NewDownload, RequestOptions, Status};
 use crate::error::{Error, Result};
+use crate::events::{Event, FailureKind};
 use crate::probe::{RemoteInfo, probe, sanitize_file_name};
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
 use crate::storage::StorageBackend;
@@ -113,6 +115,7 @@ pub struct Engine {
     backend: Arc<dyn StorageBackend>,
     client: Client,
     config: EngineConfig,
+    events: broadcast::Sender<Event>,
 }
 
 impl Engine {
@@ -133,7 +136,25 @@ impl Engine {
             backend,
             client: http_client(config.proxy.as_deref())?,
             config,
+            events: broadcast::channel(1024).0,
         })
+    }
+
+    /// Receives every [`Event`] the engine emits. Slow receivers may miss
+    /// events (`RecvError::Lagged`); progress events are periodic anyway.
+    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+        self.events.subscribe()
+    }
+
+    /// Publishes an event (no receivers is fine).
+    pub fn emit(&self, event: Event) {
+        let _ = self.events.send(event);
+    }
+
+    fn set_status(&self, id: i64, status: Status, error: Option<&str>) -> Result<()> {
+        self.db.set_status(id, status, error)?;
+        self.emit(Event::StatusChanged { id, status });
+        Ok(())
     }
 
     pub fn db(&self) -> &Db {
@@ -168,6 +189,7 @@ impl Engine {
             request: opts.request.clone(),
         })?;
         tracing::info!(id, url, "download added");
+        self.emit(Event::Added { id });
         Ok(id)
     }
 
@@ -177,7 +199,7 @@ impl Engine {
         match self.db.status(id)? {
             None => Err(Error::NotFound(id)),
             Some(Status::Completed) => Ok(()),
-            Some(_) => Ok(self.db.set_status(id, Status::Paused, None)?),
+            Some(_) => self.set_status(id, Status::Paused, None),
         }
     }
 
@@ -203,7 +225,7 @@ impl Engine {
             info.last_modified.as_deref(),
         )?;
         if d.status == Status::Failed {
-            self.db.set_status(id, Status::Paused, None)?;
+            self.set_status(id, Status::Paused, None)?;
         }
         tracing::info!(id, "link refreshed");
         Ok(())
@@ -216,6 +238,7 @@ impl Engine {
             self.backend.remove(&d.file_path)?;
         }
         self.db.delete(id)?;
+        self.emit(Event::Removed { id });
         Ok(())
     }
 
@@ -231,18 +254,45 @@ impl Engine {
         if d.status == Status::Completed {
             return Ok(RunOutcome::Completed);
         }
-        self.db.set_status(id, Status::Downloading, None)?;
-        let result = self.run_inner(&d, &cancel, &on_progress).await;
+        self.set_status(id, Status::Downloading, None)?;
+        let emit = |ev: Event| {
+            if let Event::Progress {
+                id,
+                downloaded,
+                total,
+                speed,
+                connections,
+            } = ev
+            {
+                on_progress(Progress {
+                    id,
+                    downloaded,
+                    total,
+                    speed,
+                    connections,
+                });
+            }
+            self.emit(ev);
+        };
+        let result = self.run_inner(&d, &cancel, &emit).await;
         match &result {
             Ok(RunOutcome::Completed) => {
-                self.db.set_status(id, Status::Completed, None)?;
+                self.set_status(id, Status::Completed, None)?;
                 self.db.clear_cookies(id)?;
+                self.emit(Event::Completed {
+                    id,
+                    file_path: d.file_path.clone(),
+                });
             }
-            Ok(RunOutcome::Paused) => self.db.set_status(id, Status::Paused, None)?,
+            Ok(RunOutcome::Paused) => self.set_status(id, Status::Paused, None)?,
             Err(e) => {
                 tracing::warn!(id, error = %e, "download failed");
-                self.db
-                    .set_status(id, Status::Failed, Some(&e.to_string()))?;
+                self.set_status(id, Status::Failed, Some(&e.to_string()))?;
+                self.emit(Event::Failed {
+                    id,
+                    kind: FailureKind::of(e),
+                    message: e.to_string(),
+                });
             }
         }
         result
@@ -252,12 +302,18 @@ impl Engine {
         &self,
         d: &Download,
         cancel: &CancellationToken,
-        on_progress: &impl Fn(Progress),
+        emit: &impl Fn(Event),
     ) -> Result<RunOutcome> {
         let mut d = d.clone();
         if self.db.downloaded(d.id)? > 0 {
             let Some(info) = self
-                .retrying(cancel, || probe(&self.client, &d.url, &d.request), || false)
+                .retrying(
+                    d.id,
+                    cancel,
+                    emit,
+                    || probe(&self.client, &d.url, &d.request),
+                    || false,
+                )
                 .await
                 .map_err(|e| match e {
                     Error::Status(c @ (401 | 403 | 404 | 410)) => Error::LinkExpired(c),
@@ -289,7 +345,7 @@ impl Engine {
                     &d,
                     &self.config,
                     cancel,
-                    on_progress,
+                    emit,
                 )
                 .await?
             }
@@ -298,14 +354,17 @@ impl Engine {
                     self.db.reset_progress(d.id)?;
                 }
                 // Reset the failure count whenever an attempt made progress.
-                let last = std::cell::Cell::new(self.db.downloaded(d.id)?);
+                // Atomic (not Cell) so the future stays `Send` for spawned tasks.
+                let last = std::sync::atomic::AtomicU64::new(self.db.downloaded(d.id)?);
                 let progressed = || {
                     let now = self.db.downloaded(d.id).unwrap_or(0);
-                    now > last.replace(now)
+                    now > last.swap(now, std::sync::atomic::Ordering::Relaxed)
                 };
                 let run = self
                     .retrying(
+                        d.id,
                         cancel,
+                        emit,
                         || {
                             crate::single::run(
                                 &self.db,
@@ -314,7 +373,7 @@ impl Engine {
                                 &d,
                                 &self.config,
                                 cancel,
-                                on_progress,
+                                emit,
                             )
                         },
                         progressed,
@@ -340,7 +399,9 @@ impl Engine {
     /// (returns `None`). `progressed` resets the consecutive-failure count.
     async fn retrying<T, Fut>(
         &self,
+        id: i64,
         cancel: &CancellationToken,
+        emit: &impl Fn(Event),
         mut attempt: impl FnMut() -> Fut,
         mut progressed: impl FnMut() -> bool,
     ) -> Result<Option<T>>
@@ -349,12 +410,23 @@ impl Engine {
     {
         let policy = &self.config.retry;
         let mut failures = 0;
+        let mut waiting = false;
         loop {
-            match attempt().await {
+            let result = attempt().await;
+            let made_progress = progressed();
+            if waiting && (result.is_ok() || made_progress) {
+                waiting = false;
+                emit(Event::NetworkRestored { id });
+            }
+            match result {
                 Ok(v) => return Ok(Some(v)),
                 Err(e) if is_retryable(&e) => {
-                    if progressed() {
+                    if made_progress {
                         failures = 0;
+                    }
+                    if matches!(e, Error::Http(_) | Error::Stalled(_)) && !waiting {
+                        waiting = true;
+                        emit(Event::WaitingForNetwork { id });
                     }
                     failures += 1;
                     if !policy.allows(failures) {

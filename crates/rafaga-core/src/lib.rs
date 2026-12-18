@@ -5,7 +5,9 @@
 pub mod db;
 pub mod engine;
 pub mod error;
+pub mod events;
 pub mod logging;
+pub mod manager;
 mod multi;
 pub mod probe;
 pub mod retry;
@@ -15,6 +17,8 @@ mod verify;
 
 pub use engine::{AddOptions, Engine, EngineConfig, MAX_CONNECTIONS, Progress, RunOutcome};
 pub use error::{Error, Result};
+pub use events::{Event, FailureKind};
+pub use manager::{DownloadView, Manager, SegmentView};
 
 #[cfg(feature = "self-update")]
 pub mod self_update;

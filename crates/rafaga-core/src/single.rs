@@ -10,8 +10,9 @@ use reqwest::{Client, StatusCode};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, Download, Status};
-use crate::engine::{EngineConfig, PERSIST_INTERVAL, Progress, RunOutcome, blocking, status_error};
+use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking, status_error};
 use crate::error::{Error, Result};
+use crate::events::Event;
 use crate::probe::with_headers;
 use crate::storage::Storage;
 
@@ -22,7 +23,7 @@ pub(crate) async fn run(
     d: &Download,
     config: &EngineConfig,
     cancel: &CancellationToken,
-    on_progress: &impl Fn(Progress),
+    emit: &impl Fn(Event),
 ) -> Result<RunOutcome> {
     let segment = db.segments(d.id)?[0];
     let mut offset = segment.downloaded;
@@ -64,7 +65,7 @@ pub(crate) async fn run(
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
-                w.persist(on_progress).await?;
+                w.persist(emit).await?;
                 return Ok(RunOutcome::Paused);
             }
             next = tokio::time::timeout(stall_timeout, stream.next()) => match next {
@@ -75,7 +76,7 @@ pub(crate) async fn run(
         match next {
             None => break,
             Some(Err(e)) => {
-                w.persist(on_progress).await?;
+                w.persist(emit).await?;
                 return Err(e);
             }
             Some(Ok(bytes)) => {
@@ -84,7 +85,7 @@ pub(crate) async fn run(
                     w.write_buffer().await?;
                 }
                 if w.last_persist.elapsed() >= PERSIST_INTERVAL {
-                    w.persist(on_progress).await?;
+                    w.persist(emit).await?;
                     if db.status(d.id)? == Some(Status::Paused) {
                         return Ok(RunOutcome::Paused);
                     }
@@ -92,7 +93,7 @@ pub(crate) async fn run(
             }
         }
     }
-    w.persist(on_progress).await?;
+    w.persist(emit).await?;
     let got = w.written;
     if let Some(expected) = total
         && got != expected
@@ -141,14 +142,14 @@ impl Writer<'_> {
         Ok(())
     }
 
-    async fn persist(&mut self, on_progress: &impl Fn(Progress)) -> Result<()> {
+    async fn persist(&mut self, emit: &impl Fn(Event)) -> Result<()> {
         self.write_buffer().await?;
         let storage = self.storage.clone();
         blocking(move || storage.sync()).await?;
         self.db
             .set_segment_progress(self.segment_id, self.written)?;
         let elapsed = self.last_persist.elapsed().as_secs_f64().max(1e-3);
-        on_progress(Progress {
+        emit(Event::Progress {
             id: self.id,
             downloaded: self.written,
             total: self.total,

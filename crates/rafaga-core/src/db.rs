@@ -45,7 +45,8 @@ const MIGRATIONS: &[&str] = &[
 ];
 
 /// Lifecycle state of a download.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Status {
     Queued,
     Downloading,
