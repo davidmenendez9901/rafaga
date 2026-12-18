@@ -59,6 +59,7 @@ pub fn mark_quarantined(path: &Path) {
 }
 
 /// `flags;hex-timestamp;agent;uuid` (0x0081: downloaded, user approval needed).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn quarantine_value(unix_secs: u64) -> String {
     format!("0081;{unix_secs:08x};Ráfaga;")
 }

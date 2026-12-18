@@ -5,6 +5,7 @@
 use serde::Serialize;
 
 /// Bundle ID of the extension (`apps/safari`, release-mac.sh embeds it).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const EXTENSION_ID: &str = "app.rafaga.desktop.safari";
 const APPEX: &str = "Rafaga Safari.appex";
 

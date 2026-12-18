@@ -1,6 +1,8 @@
 //! The bridge API against the local test server, with storage through file
 //! descriptors the way Kotlin will hand them over.
 
+#![cfg(unix)]
+
 use std::fs::OpenOptions;
 use std::io;
 use std::os::fd::OwnedFd;

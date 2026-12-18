@@ -7,6 +7,7 @@
 //! ([`global`]), owned by Rust rather than by the Flutter isolate, so a
 //! background job (Sprint 19) keeps it running with no UI.
 
+#[cfg(unix)]
 pub mod fd;
 pub mod mobile;
 
