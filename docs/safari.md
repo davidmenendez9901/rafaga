@@ -13,6 +13,30 @@
 | Developer ID + notarized app outside the Mac App Store | Supported **since Safari 18.4**: users enable it in Safari → Settings → Extensions with no "Allow unsigned extensions". Older Safari needs the developer setting. Safari 18.4+ runs on macOS 13+, our minimum. | Apple documentation "Distributing your Safari web extension" and forum threads 782005 / 675233. To confirm with the first notarized build. |
 | Sandboxed `.appex` → app IPC | The current socket in `~/Library/Application Support/app.rafaga.desktop/` is **denied** ("Operation not permitted"). A socket in the **App Group container** `~/Library/Group Containers/QK8UL8V9R2.app.rafaga/` **works**, with no prompt. | Experiment: a sandboxed client and a non-sandboxed server, both with `com.apple.security.application-groups = [QK8UL8V9R2.app.rafaga]`, signed without a provisioning profile. The client connected, sent and received through the group socket; the same client was refused on the Application Support socket. |
 
+## Follow-up finding (same day): the app needs a provisioning profile
+
+With the real app signed (Apple Development identity, hardened runtime,
+`com.apple.security.application-groups = [QK8UL8V9R2.app.rafaga]`, no
+provisioning profile):
+
+- launched from a terminal, it binds `<group container>/rafaga.sock` and a
+  sandboxed client talks to it (the terminal is the "responsible" process);
+- launched normally (Finder, `open`), `bind` fails with "Operation not
+  permitted": macOS does not trust the App Group claim on its own. The spike's
+  server only worked because it, too, ran from a terminal.
+- Sandbox exceptions do not help the other way round: a sandboxed client with
+  `temporary-exception.files.home-relative-path` / `absolute-path` (with or
+  without `network.client`) is still refused on the Application Support
+  socket. The group container is the only socket location the extension can
+  reach.
+
+So the app and the `.appex` need **Developer ID provisioning profiles** with
+the App Groups capability (Apple adds `TEAMID.*` groups to Mac profiles),
+embedded as `Contents/embedded.provisionprofile`. Creating them registers the
+bundle IDs in the developer account, so it waits for the user (and for the
+bundle ID confirmation). Until then the group socket fails with a logged
+warning and everything else works as before.
+
 ## Design for Sprint 11
 
 - **Message path:** `extension (Safari)` → `browser.runtime.sendNativeMessage` →

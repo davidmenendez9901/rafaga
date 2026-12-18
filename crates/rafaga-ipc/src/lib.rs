@@ -40,6 +40,34 @@ pub fn default_socket_path() -> Option<PathBuf> {
     Some(dirs::data_dir()?.join(APP_ID).join(SOCKET_NAME))
 }
 
+/// App Group shared by the desktop app and the sandboxed Safari extension
+/// (Team ID prefix, required for Developer ID apps; see docs/safari.md).
+pub const APP_GROUP: &str = "QK8UL8V9R2.app.rafaga";
+
+/// Longest Unix socket path macOS accepts (`sun_path` is 104 bytes with the
+/// terminating NUL).
+pub const MAX_SOCKET_PATH: usize = 103;
+
+/// Where the desktop app listens for the Safari extension: inside the App
+/// Group container, the only place the extension's sandbox can reach.
+/// `RAFAGA_IPC_GROUP_SOCKET` overrides it (tests).
+pub fn group_socket_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("RAFAGA_IPC_GROUP_SOCKET") {
+        return Some(PathBuf::from(p));
+    }
+    Some(
+        dirs::home_dir()?
+            .join("Library/Group Containers")
+            .join(APP_GROUP)
+            .join(SOCKET_NAME),
+    )
+}
+
+/// Whether `path` fits in a Unix socket address.
+pub fn socket_path_fits(path: &std::path::Path) -> bool {
+    path.as_os_str().len() <= MAX_SOCKET_PATH
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
@@ -193,5 +221,19 @@ mod tests {
         // Only checks the default shape; the override is used by tests.
         let p = default_socket_path().unwrap();
         assert!(p.ends_with(SOCKET_NAME));
+    }
+
+    #[test]
+    fn group_socket_is_in_the_app_group_container() {
+        let p = group_socket_path().unwrap();
+        assert!(p.ends_with(format!(
+            "Library/Group Containers/{APP_GROUP}/{SOCKET_NAME}"
+        )));
+        // A typical home folder fits; a very long one does not.
+        assert!(socket_path_fits(std::path::Path::new(
+            "/Users/someone/Library/Group Containers/QK8UL8V9R2.app.rafaga/rafaga.sock"
+        )));
+        let long = format!("/Users/{}/x.sock", "a".repeat(100));
+        assert!(!socket_path_fits(std::path::Path::new(&long)));
     }
 }

@@ -150,7 +150,10 @@ pub fn run() {
             let manager = handle.state::<AppState>().manager.clone();
             tauri::async_runtime::block_on(manager.shutdown());
             #[cfg(unix)]
-            if let Some(p) = rafaga_ipc::default_socket_path() {
+            for p in [rafaga_ipc::default_socket_path(), group_socket()]
+                .into_iter()
+                .flatten()
+            {
                 let _ = std::fs::remove_file(p);
             }
         }
@@ -176,82 +179,114 @@ pub fn run() {
     });
 }
 
-/// Listens for links from `rafaga-host` (and later the Safari appex).
+/// Listens for links from `rafaga-host` and the CLI, and (signed release
+/// builds on macOS) from the Safari extension through the App Group socket.
 fn start_ipc(app: tauri::AppHandle, manager: Arc<Manager>) {
     #[cfg(unix)]
     {
-        use rafaga_ipc::{Command, Response};
-        let Some(path) = rafaga_ipc::default_socket_path() else {
-            tracing::warn!("no data directory: IPC endpoint disabled");
-            return;
-        };
-        tauri::async_runtime::spawn(async move {
-            let listener = match ipc::bind(&path) {
-                Ok(l) => l,
-                Err(e) => {
-                    tracing::warn!(error = %e, path = %path.display(), "IPC endpoint disabled");
-                    return;
-                }
-            };
-            tracing::info!(path = %path.display(), "IPC endpoint listening");
-            ipc::serve(listener, move |cmd| {
-                let app = app.clone();
-                let manager = manager.clone();
-                async move {
-                    match cmd {
-                        Command::Ping => Response {
-                            version: Some(rafaga_core::VERSION.to_owned()),
-                            ..Response::ok()
-                        },
-                        Command::Show => {
-                            tray::show_main(&app);
-                            Response::ok()
-                        }
-                        Command::Add {
-                            url,
-                            file_name,
-                            referer,
-                            user_agent,
-                            cookies,
-                        } => {
-                            let url = match ipc::validate_add(&url) {
-                                Ok(u) => u,
-                                Err(e) => return Response::error(e),
-                            };
-                            let settings = Settings::load(manager.engine().db());
-                            let opts = rafaga_core::AddOptions {
-                                category_dirs: settings.category_dirs(),
-                                dir: settings.download_dir,
-                                file_name: file_name.and_then(|n| crate::links::clean_name(&n)),
-                                request: rafaga_core::db::RequestOptions {
-                                    referer,
-                                    user_agent,
-                                    cookies,
-                                },
-                                ..Default::default()
-                            };
-                            match manager.add(&url, &opts, true).await {
-                                Ok(id) => {
-                                    // §6b "Extension captured a download" (in-app only).
-                                    let _ = app.emit(CAPTURED_EVENT, id);
-                                    Response {
-                                        id: Some(id),
-                                        ..Response::ok()
-                                    }
-                                }
-                                Err(e) => Response::error(e.to_string()),
-                            }
-                        }
+        let mut paths = Vec::new();
+        match rafaga_ipc::default_socket_path() {
+            Some(p) => paths.push(p),
+            None => tracing::warn!("no data directory: IPC endpoint disabled"),
+        }
+        if let Some(p) = group_socket() {
+            paths.push(p);
+        }
+        for path in paths {
+            if !rafaga_ipc::socket_path_fits(&path) {
+                tracing::warn!(path = %path.display(), "IPC socket path too long; endpoint disabled");
+                continue;
+            }
+            let app = app.clone();
+            let manager = manager.clone();
+            tauri::async_runtime::spawn(async move {
+                let listener = match ipc::bind(&path) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        tracing::warn!(error = %e, path = %path.display(), "IPC endpoint disabled");
+                        return;
                     }
-                }
-            })
-            .await;
-        });
+                };
+                tracing::info!(path = %path.display(), "IPC endpoint listening");
+                ipc::serve(listener, move |cmd| {
+                    handle_ipc(app.clone(), manager.clone(), cmd)
+                })
+                .await;
+            });
+        }
     }
     #[cfg(not(unix))]
     {
         // Windows named pipe: Sprint 17.
         let _ = (app, manager);
+    }
+}
+
+/// The Safari extension's socket. Only signed release builds carry the App
+/// Group entitlement; an unsigned dev build touching another group
+/// container would make macOS ask the user, so it is skipped there unless
+/// `RAFAGA_IPC_GROUP_SOCKET` is set.
+#[cfg(unix)]
+fn group_socket() -> Option<std::path::PathBuf> {
+    let forced = std::env::var_os("RAFAGA_IPC_GROUP_SOCKET").is_some();
+    if cfg!(all(target_os = "macos", not(debug_assertions))) || forced {
+        rafaga_ipc::group_socket_path()
+    } else {
+        None
+    }
+}
+
+#[cfg(unix)]
+async fn handle_ipc(
+    app: tauri::AppHandle,
+    manager: Arc<Manager>,
+    cmd: rafaga_ipc::Command,
+) -> rafaga_ipc::Response {
+    use rafaga_ipc::{Command, Response};
+    match cmd {
+        Command::Ping => Response {
+            version: Some(rafaga_core::VERSION.to_owned()),
+            ..Response::ok()
+        },
+        Command::Show => {
+            tray::show_main(&app);
+            Response::ok()
+        }
+        Command::Add {
+            url,
+            file_name,
+            referer,
+            user_agent,
+            cookies,
+        } => {
+            let url = match ipc::validate_add(&url) {
+                Ok(u) => u,
+                Err(e) => return Response::error(e),
+            };
+            let settings = Settings::load(manager.engine().db());
+            let opts = rafaga_core::AddOptions {
+                category_dirs: settings.category_dirs(),
+                dir: settings.download_dir,
+                file_name: file_name.and_then(|n| crate::links::clean_name(&n)),
+                request: rafaga_core::db::RequestOptions {
+                    referer,
+                    user_agent,
+                    cookies,
+                },
+                ..Default::default()
+            };
+            match manager.add(&url, &opts, true).await {
+                Ok(id) => {
+                    // §6b "Extension captured a download" (in-app only).
+                    let _ = app.emit(CAPTURED_EVENT, id);
+                    Response {
+                        id: Some(id),
+                        ..Response::ok()
+                    }
+                }
+                Err(e) => Response::error(e.to_string()),
+            }
+        }
     }
 }
 

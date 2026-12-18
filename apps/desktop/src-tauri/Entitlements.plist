@@ -6,5 +6,12 @@
        down" when the queue finishes). The user still approves it once. -->
   <key>com.apple.security.automation.apple-events</key>
   <true/>
+  <!-- App Group shared with the sandboxed Safari extension: the app listens
+       on a socket in this group's container (docs/safari.md). The Team ID
+       prefix lets Developer ID builds use it without a provisioning profile. -->
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>QK8UL8V9R2.app.rafaga</string>
+  </array>
 </dict>
 </plist>

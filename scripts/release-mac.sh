@@ -114,6 +114,7 @@ if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
     ' "$OUT/latest.json"
 fi
 
-(cd "$OUT" && shasum -a 256 ./*.dmg ./*.tar.gz 2>/dev/null | sed 's| \./| |' > SHA256SUMS)
+# The update archive exists only when TAURI_SIGNING_PRIVATE_KEY was set.
+(cd "$OUT" && shopt -s nullglob && shasum -a 256 ./*.dmg ./*.tar.gz | sed 's| \./| |' > SHA256SUMS)
 cat "$OUT/SHA256SUMS"
 echo "OK: $DMG"
