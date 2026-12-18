@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 5 — Tauri shell and core UI (macOS)
-- **Status:** implementation done; AC verified locally except the manual UI walk-through (see "Waiting on the user"). Commits e5e4071, 7ac4839 and the pmset test.
-- **Next step:** Sprint 6 work that does not need the user — tray/menu bar icon with error badge, launch at login (`SMAppService`), notification settings (per event, quiet hours, grouping), clipboard detection, drag and drop of links, local IPC endpoint for `rafaga-host`. Signing/notarization waits for the user's certificates. (Deviation: starting Sprint 6 before the manual Sprint 5 check, because the user asked to keep working on everything that doesn't need them; if the manual test finds problems, fix them first.)
+- **Sprint:** 6 — macOS integration and signed builds (started while Sprint 5's manual UI check waits for the user)
+- **Status:** in progress. Done: tray icon + error badge (8f9fad1), notification settings/actions + restart (e491af2).
+- **Next step:** launch at login (`SMAppService`, macOS 13+), clipboard URL detection while the app is focused, drag and drop of links onto the window and the Dock icon, local IPC endpoint (Unix socket) for `rafaga-host`. Then signing/notarization (needs the user's certificate).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -39,6 +39,14 @@
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 6 — macOS integration and signed builds (in progress)
+
+- Menu bar icon (template PNGs `icons/tray.png`, `tray-error.png` from SVG in the scratchpad), menu Show / Pause all / Resume all / Quit in es/en (follows the app language, `sys-locale` for "system"). Dock badge = number of failed downloads. Closing the window hides it; Dock click shows it again; Quit saves progress.
+- Notifications: `NotifyPrefs` in settings (serde defaults keep old JSON loadable): per §6b row, network (off by default), only in background, group completions (4 s window → one summary), quiet hours (HH:MM, wraps midnight). Action buttons via tauri-plugin-notification action types (desktop supports them; macOS shows 2+ actions in an "Options" menu). A click emits `rafaga://focus` so the UI selects the download (and opens "paste new link" when asked). The in-app center shows the same actions.
+- Core: `Engine::restart` / `Manager::restart` (re-probe, reset progress, delete partial file) for "file changed on server"; test `restart_after_file_changed_on_server`.
+- Deviation: chrono rejected by cargo-deny (RUSTSEC-2026-0543 unmaintained) → `jiff` 1.x.
+- Manual check for the user (add to the Sprint 5 walk-through): native notification buttons and quiet hours.
 
 ### Sprint 5 — Tauri shell and core UI (done 2026-12-18 except manual UI check; Windows build pending CI)
 
