@@ -8,7 +8,7 @@ const en = {
   status: { queued: "Queued", downloading: "Downloading", paused: "Paused", completed: "Completed", failed: "Failed" },
   list: { empty: "No downloads yet. Press Add to paste a link.", name: "Name", size: "Size", progress: "Progress", speed: "Speed", eta: "Time left", status: "Status" },
   actions: { start: "Resume", pause: "Pause", remove: "Remove", removeWithFile: "Remove and delete file", open: "Open", show: "Show in folder", showInFolder: "Show in folder", newLink: "Paste new link", retry: "Retry", restart: "Start over", delete: "Delete", cancel: "Cancel", save: "Save", close: "Close", choose: "Choose…" },
-  add: { title: "Add download", url: "Link", folder: "Save to", name: "File name (optional)", startNow: "Start now", invalid: "Enter an http or https link, or a magnet link.", openTorrent: "Open .torrent file…" },
+  add: { title: "Add download", url: "Link", folder: "Save to", name: "File name (optional)", startNow: "Start now", invalid: "Enter an http or https link, or a magnet link.", telegramSoon: "Telegram links are not supported in this version yet.", openTorrent: "Open .torrent file…" },
   torrent: {
     title: "Add torrent",
     seeding: "Sharing",
@@ -90,7 +90,7 @@ const es: typeof en = {
   status: { queued: "En cola", downloading: "Descargando", paused: "En pausa", completed: "Completada", failed: "Error" },
   list: { empty: "Aún no hay descargas. Pulsa Añadir para pegar un enlace.", name: "Nombre", size: "Tamaño", progress: "Progreso", speed: "Velocidad", eta: "Restante", status: "Estado" },
   actions: { start: "Reanudar", pause: "Pausar", remove: "Quitar", removeWithFile: "Quitar y borrar el archivo", open: "Abrir", show: "Mostrar en carpeta", showInFolder: "Mostrar en carpeta", newLink: "Pegar enlace nuevo", retry: "Reintentar", restart: "Empezar de nuevo", delete: "Borrar", cancel: "Cancelar", save: "Guardar", close: "Cerrar", choose: "Elegir…" },
-  add: { title: "Añadir descarga", url: "Enlace", folder: "Guardar en", name: "Nombre del archivo (opcional)", startNow: "Empezar ya", invalid: "Escribe un enlace http, https o magnet.", openTorrent: "Abrir archivo .torrent…" },
+  add: { title: "Añadir descarga", url: "Enlace", folder: "Guardar en", name: "Nombre del archivo (opcional)", startNow: "Empezar ya", invalid: "Escribe un enlace http, https o magnet.", telegramSoon: "Esta versión aún no descarga enlaces de Telegram.", openTorrent: "Abrir archivo .torrent…" },
   torrent: {
     title: "Añadir torrent",
     seeding: "Compartiendo",

@@ -21,6 +21,9 @@ pub fn list(state: State<'_, AppState>) -> CmdResult<Vec<DownloadView>> {
     state.manager.list().map_err(err)
 }
 
+/// Until Telegram support lands (plan Sprint 14).
+pub const TELEGRAM_NOT_YET: &str = "Telegram links are not supported in this version yet";
+
 #[tauri::command]
 pub async fn add(
     state: State<'_, AppState>,
@@ -32,6 +35,10 @@ pub async fn add(
     let url = url.trim();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("only http and https links are supported".into());
+    }
+    // Over HTTP it would save Telegram's web page, not the file.
+    if rafaga_telegram::parse_link(url).is_some() {
+        return Err(TELEGRAM_NOT_YET.into());
     }
     let settings = Settings::load(state.manager.engine().db());
     // A folder picked in the dialog wins over sorting by type.

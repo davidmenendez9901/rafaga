@@ -233,6 +233,13 @@ export function onAddTorrent(cb: () => void): Promise<UnlistenFn> {
   return listen<null>("rafaga://add-torrent", () => cb());
 }
 
+/** A Telegram message link (`t.me/…/123`, `tg://…`): not an HTTP download. */
+export function isTelegramLink(text: string): boolean {
+  const s = text.trim();
+  if (/^tg:\/\/(resolve|privatepost)\?/i.test(s)) return true;
+  return /^(https?:\/\/)?(www\.)?(t\.me|telegram\.me|telegram\.dog)\/(c\/\d+|[a-z][a-z0-9_]{3,31})(\/\d+){1,2}\/?([?#].*)?$/i.test(s);
+}
+
 /** Magnet links are handed to the torrent dialog instead of the add dialog. */
 export function magnetSource(text: string): TorrentSource | null {
   const s = text.trim();

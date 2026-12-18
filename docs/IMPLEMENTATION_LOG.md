@@ -21,10 +21,11 @@
     - `Kind::Telegram`, with `Engine/Manager::add_telegram` (size required, ranges always on). Runs go through the same queue, resume, dynamic splits, limits and data saver as HTTP. Telegram downloads get Restart but not "new link".
     - New errors: `Error::Protected` (failure kind `protected`: native and in-app notice, no Retry), `NoTelegramSupport`, and a retryable `Network` for non-HTTP sources.
     - Tests in `tests/telegram_dispatch.rs`: aligned segments plus retry, resume without starting over, a protected file fails without writing anything, no provider / no new link / no size.
-  - Next, still library-independent:
-    - the `t.me` paste path in the desktop app: detect, then "Telegram is not set up yet" until login exists;
-    - the Telegram sidebar entry (hidden until a provider is installed);
-    - a settings section placeholder for the `api_id` source.
+  - Done: `t.me`/`tg://` message links are no longer added as HTTP downloads, which would save Telegram's web page.
+    - The Add dialog shows "not supported in this version yet".
+    - The `add` command and the browser extension's IPC refuse them, using `rafaga_telegram::parse_link`; the desktop app now depends on `rafaga-telegram`, which has no MTProto library yet.
+    - The TS `isTelegramLink` mirrors the Rust parser and has tests.
+  - Next, once a provider exists: the Telegram sidebar entry, the Settings section (`api_id` source, proxy), login, and the add flow that resolves the link (size, name, protection) before `add_telegram`. Nothing else is library-independent and worth doing before the decision.
   - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 

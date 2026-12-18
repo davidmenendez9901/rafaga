@@ -307,6 +307,9 @@ async fn handle_ipc(
                 torrents::offer(&app, t);
                 return Response::ok();
             }
+            if rafaga_telegram::parse_link(&url).is_some() {
+                return Response::error(commands::TELEGRAM_NOT_YET);
+            }
             let url = match ipc::validate_add(&url) {
                 Ok(u) => u,
                 Err(e) => return Response::error(e),

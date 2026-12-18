@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, magnetSource, type DataSaverPrefs, type TorrentSource } from "../api";
+import { api, isTelegramLink, magnetSource, type DataSaverPrefs, type TorrentSource } from "../api";
 import { formatBytes } from "../format";
 import { Modal } from "./Modal";
 
@@ -68,6 +68,10 @@ export function AddDialog(props: {
     const magnet = magnetSource(url);
     if (magnet) {
       props.onTorrent(magnet);
+      return;
+    }
+    if (isTelegramLink(url)) {
+      setError(t("add.telegramSoon"));
       return;
     }
     if (!isHttpUrl(url)) {

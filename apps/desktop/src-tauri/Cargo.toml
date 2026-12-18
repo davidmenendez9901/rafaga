@@ -25,6 +25,7 @@ tauri-build.workspace = true
 [dependencies]
 tokio-util.workspace = true
 rafaga-core.workspace = true
+rafaga-telegram.workspace = true
 rafaga-torrent = { workspace = true, optional = true }
 rafaga-ipc.workspace = true
 tauri.workspace = true
