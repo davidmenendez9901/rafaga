@@ -5,8 +5,8 @@
 
 ## Current position
 
-- **Sprint:** 12 — Torrents (1.2), starting. Sprint 11 (Safari) is implemented; its AC waits on the user (provisioning profiles, bundle ID confirmation, manual Safari test). Sprint 10 AC waits on the user (repo, updater key, Developer ID, Chrome Web Store, DNS, clean-Mac test). Earlier: Sprint 8 "sleep on finish", Sprint 7 Chrome test, Sprint 6 Developer ID, Sprint 5 UI check.
-- **Status:** Sprint 11 implemented 2026-12-18 (e37659e spike, bd77357 group socket, 0133e7c Safari build of the extension, d226464 `apps/safari` appex + release embedding, 4002aac web-page-instead-of-file + CI profiles, 67f609b onboarding). Sprint 12 spike done (2633d09, `docs/torrent.md`).
+- **Sprint:** 13 — Torrents part 2 (1.2), starting. Sprint 12 (torrents) is implemented; its AC waits on the user (manual test §4c). Sprint 11 (Safari) is implemented; its AC waits on the user (provisioning profiles, bundle ID confirmation, manual Safari test). Sprint 10 AC waits on the user (repo, updater key, Developer ID, Chrome Web Store, DNS, clean-Mac test). Earlier: Sprint 8 "sleep on finish", Sprint 7 Chrome test, Sprint 6 Developer ID, Sprint 5 UI check.
+- **Status:** Sprint 11 implemented 2026-12-18 (e37659e spike, bd77357 group socket, 0133e7c Safari build of the extension, d226464 `apps/safari` appex + release embedding, 4002aac web-page-instead-of-file + CI profiles, 67f609b onboarding). Sprint 12 implemented 2026-12-18 (2633d09 spike, dd3216a core seam, 7a24bae librqbit runner, 1b6a44e shared limit, eeaff3f desktop, 1399b33 privacy, c835a08 review fixes).
 - **Next step:** Sprint 12 is implemented; its AC (Ubuntu magnet in Chrome and Safari, `docs/TEST_PLAN_MAC.md` §4c) waits for the user. Continue with Sprint 13 (seeding with ratio/time limits — finished torrents are paused until then —, persistence across restarts, auto-resume of torrents, 1.2 release via the updater) without marking Sprint 12 as passed.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
