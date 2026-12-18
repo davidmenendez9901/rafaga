@@ -54,6 +54,16 @@ pub enum Error {
     NoTorrentSupport,
     #[error("torrent error: {0}")]
     Torrent(String),
+    #[error("this build of Ráfaga does not include Telegram support")]
+    NoTelegramSupport,
+    /// Hard rule 1: the owner turned on "Restrict saving content".
+    #[error("the owner of this file does not allow saving it")]
+    Protected,
+    #[error("Telegram error: {0}")]
+    Telegram(String),
+    /// A dropped or failed connection of a non-HTTP source (retried).
+    #[error("network error: {0}")]
+    Network(String),
     #[error("internal task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
 }

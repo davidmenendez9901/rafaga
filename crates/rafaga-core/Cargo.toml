@@ -20,6 +20,7 @@ jiff.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 futures-util.workspace = true
+bytes.workspace = true
 percent-encoding.workspace = true
 fs4.workspace = true
 sha2.workspace = true

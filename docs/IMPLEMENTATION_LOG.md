@@ -15,10 +15,17 @@
     - `flood`: per-account `FloodGate` (hard rule 2; reports waits over 60 s) and `Pacer`.
     - `parts`: 512 KiB `upload.getFile` plan that meets Telegram's offset/limit rules for unaligned segments, plus `align` for split points.
     - 11 unit tests.
-  - Next: the core seam, in the style of `TorrentRunner`:
-    - `Kind::Telegram` and a `telegram` table holding the link, chat/message ids and the account;
-    - a runner trait with no library types;
-    - segment splits aligned to `parts::PART`.
+  - Done, core seam, library-independent:
+    - `source::RangeSource` is the trait that segment downloads read from. HTTP is `HttpSource` (a `Range` GET); the multi-connection engine no longer depends on reqwest. `alignment()` makes splits land on part boundaries.
+    - `telegram::TelegramProvider` turns a stored download into a source, checking protection first.
+    - `Kind::Telegram`, with `Engine/Manager::add_telegram` (size required, ranges always on). Runs go through the same queue, resume, dynamic splits, limits and data saver as HTTP. Telegram downloads get Restart but not "new link".
+    - New errors: `Error::Protected` (failure kind `protected`: native and in-app notice, no Retry), `NoTelegramSupport`, and a retryable `Network` for non-HTTP sources.
+    - Tests in `tests/telegram_dispatch.rs`: aligned segments plus retry, resume without starting over, a protected file fails without writing anything, no provider / no new link / no size.
+  - Next, still library-independent:
+    - the `t.me` paste path in the desktop app: detect, then "Telegram is not set up yet" until login exists;
+    - the Telegram sidebar entry (hidden until a provider is installed);
+    - a settings section placeholder for the `api_id` source.
+  - The provider itself (grammers or TDLib) waits on the MTProxy decision and the user's `api_id`.
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user

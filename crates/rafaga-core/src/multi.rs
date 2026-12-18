@@ -12,20 +12,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use futures_util::StreamExt;
-use reqwest::header;
-use reqwest::{Client, StatusCode};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::RequestOptions;
 use crate::db::{Db, Download, Status};
 use crate::engine::RunCtx;
-use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking, status_error};
+use crate::engine::{EngineConfig, PERSIST_INTERVAL, RunOutcome, blocking};
 use crate::error::{Error, Result};
 use crate::events::Event;
-use crate::probe::with_headers;
 use crate::ratelimit::Limits;
 use crate::retry::{RetryPolicy, is_retryable, retry_after, sleep_or_cancel};
+use crate::source::RangeSource;
 use crate::storage::Storage;
 
 /// In-memory state of one segment, shared with its worker.
@@ -66,13 +63,11 @@ fn is_throttle(e: &Error) -> bool {
 /// What every worker needs, cheap to clone.
 #[derive(Clone)]
 struct WorkerCtx {
-    client: Client,
-    url: String,
+    source: Arc<dyn RangeSource>,
     storage: Arc<dyn Storage>,
     retry: RetryPolicy,
     stall_timeout: std::time::Duration,
     block_size: usize,
-    request: RequestOptions,
     /// Shared counter of failed attempts, read by the adaptive logic.
     errors: Arc<AtomicU64>,
     limits: Limits,
@@ -80,7 +75,7 @@ struct WorkerCtx {
 
 struct Coordinator<'a> {
     db: &'a Db,
-    client: &'a Client,
+    source: Arc<dyn RangeSource>,
     storage: Arc<dyn Storage>,
     download: &'a Download,
     config: &'a EngineConfig,
@@ -96,6 +91,7 @@ const QUIET_TICKS_TO_GROW: u32 = 10;
 
 pub(crate) async fn run(
     ctx: &RunCtx<'_>,
+    source: Arc<dyn RangeSource>,
     storage: Arc<dyn Storage>,
     d: &Download,
     cancel: &CancellationToken,
@@ -103,7 +99,7 @@ pub(crate) async fn run(
 ) -> Result<RunOutcome> {
     let RunCtx {
         db,
-        client,
+        client: _,
         config,
         limits,
     } = *ctx;
@@ -136,7 +132,7 @@ pub(crate) async fn run(
         .collect::<Vec<_>>();
     let co = Coordinator {
         db,
-        client,
+        source,
         storage,
         download: d,
         config,
@@ -334,13 +330,11 @@ impl Coordinator<'_> {
 
     fn spawn(&self, set: &mut Workers, seg: Arc<Seg>, cancel: &CancellationToken) {
         let ctx = WorkerCtx {
-            client: self.client.clone(),
-            url: self.download.url.clone(),
+            source: self.source.clone(),
             storage: self.storage.clone(),
             retry: self.config.retry.clone(),
             stall_timeout: self.config.stall_timeout,
             block_size: self.config.block_size,
-            request: self.download.request.clone(),
             errors: self.errors.clone(),
             limits: self.limits.clone(),
         };
@@ -366,7 +360,12 @@ impl Coordinator<'_> {
         }
         let old_end = victim.end.load(Ordering::Acquire);
         let pos = victim.start + victim.received.load(Ordering::Acquire);
+        let align = self.source.alignment().max(1);
         let mid = pos + remaining / 2;
+        let mid = mid - mid % align;
+        if mid <= pos || mid > old_end {
+            return Ok(None);
+        }
         let id = self
             .db
             .split_segment(self.download.id, victim.id, mid - 1, old_end)?;
@@ -457,7 +456,7 @@ async fn worker(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) -> 
     }
 }
 
-/// One request for the rest of the segment.
+/// One request (to the source) for the rest of the segment.
 async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) -> Result<()> {
     let storage = &ctx.storage;
     let written = seg.written.load(Ordering::Acquire);
@@ -468,22 +467,14 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
     if from > end {
         return Ok(());
     }
-    let resp = tokio::select! {
+    let mut stream = tokio::select! {
         _ = cancel.cancelled() => return Ok(()),
-        r = with_headers(ctx.client.get(&ctx.url), &ctx.request)
-            .header(header::RANGE, format!("bytes={from}-{end}"))
-            .send() => r?,
+        r = ctx.source.open(from, end) => r?,
     };
-    match resp.status() {
-        StatusCode::PARTIAL_CONTENT => {}
-        s if s.is_success() => return Err(Error::RangeNotHonored),
-        _ => return Err(status_error(&resp)),
-    }
 
     let mut buf: Vec<u8> = Vec::with_capacity(ctx.block_size);
     let mut buf_start = from;
     let mut last_flush = Instant::now();
-    let mut stream = resp.bytes_stream();
     let flush = |buf: Vec<u8>, at: u64| {
         let storage = storage.clone();
         let seg = seg.clone();
@@ -504,7 +495,7 @@ async fn attempt(ctx: &WorkerCtx, seg: &Arc<Seg>, cancel: &CancellationToken) ->
             biased;
             _ = cancel.cancelled() => None,
             next = tokio::time::timeout(ctx.stall_timeout, stream.next()) => Some(match next {
-                Ok(n) => n.map(|r| r.map_err(Error::from)),
+                Ok(n) => n,
                 Err(_) => Some(Err(Error::Stalled(ctx.stall_timeout))),
             }),
         };

@@ -49,7 +49,7 @@ export interface UpdateInfo {
   notes: string | null;
 }
 export type Priority = "low" | "normal" | "high";
-export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace";
+export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace" | "protected";
 
 export interface SegmentView {
   start: number;
@@ -69,7 +69,7 @@ export interface DownloadView {
   priority: Priority;
   /** Bytes per second; 0 = none. */
   speedLimit: number;
-  kind: "http" | "torrent";
+  kind: "http" | "torrent" | "telegram";
   /** Torrents: bytes sent to other peers after completion. */
   uploaded: number;
   /** A completed torrent still sharing with other peers. */

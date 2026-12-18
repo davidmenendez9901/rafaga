@@ -145,6 +145,7 @@ pub struct Engine {
     own_limits: std::sync::Mutex<std::collections::HashMap<i64, Arc<RateLimiter>>>,
     /// Downloads of kind torrent; `None` in builds without torrent support.
     torrent_runner: std::sync::RwLock<Option<Arc<dyn TorrentRunner>>>,
+    telegram: std::sync::RwLock<Option<Arc<dyn crate::telegram::TelegramProvider>>>,
 }
 
 impl Engine {
@@ -172,6 +173,7 @@ impl Engine {
             usage,
             own_limits: Default::default(),
             torrent_runner: Default::default(),
+            telegram: Default::default(),
         })
     }
 
@@ -214,6 +216,31 @@ impl Engine {
             l.set_rate(bytes_per_sec);
         }
         Ok(())
+    }
+
+    /// Installs Telegram support (builds with the `telegram` feature).
+    pub fn set_telegram_provider(&self, p: Arc<dyn crate::telegram::TelegramProvider>) {
+        *self.telegram.write().unwrap() = Some(p);
+    }
+
+    fn telegram_provider(&self) -> Option<Arc<dyn crate::telegram::TelegramProvider>> {
+        self.telegram.read().unwrap().clone()
+    }
+
+    /// Registers a queued Telegram file (already resolved: size known,
+    /// not protected). Does not start it.
+    pub fn add_telegram(&self, d: &NewDownload) -> Result<i64> {
+        if d.total_size.is_none() {
+            return Err(Error::Telegram("file size unknown".into()));
+        }
+        // Parts can always be fetched from any offset.
+        let d = NewDownload {
+            accepts_ranges: true,
+            ..d.clone()
+        };
+        let id = self.db.insert_download_of(Kind::Telegram, &d)?;
+        self.emit(Event::Added { id });
+        Ok(id)
     }
 
     /// Installs the torrent engine (builds with the `torrent` feature).
@@ -378,8 +405,12 @@ impl Engine {
     /// links report them.
     pub async fn refresh_url(&self, id: i64, new_url: &str) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
-        if d.kind == Kind::Torrent {
-            return Err(Error::Torrent("not available for torrents".into()));
+        match d.kind {
+            Kind::Http => {}
+            Kind::Torrent => return Err(Error::Torrent("not available for torrents".into())),
+            // The link names the message; its file reference is refreshed
+            // by the provider.
+            Kind::Telegram => return Err(Error::Telegram("not available for Telegram".into())),
         }
         let info = probe(&self.client, new_url, &d.request).await?;
         if d.total_size.is_some() && info.total_size != d.total_size {
@@ -411,6 +442,14 @@ impl Engine {
         if d.kind == Kind::Torrent {
             return Err(Error::Torrent("not available for torrents".into()));
         }
+        if d.kind == Kind::Telegram {
+            self.db.reset_progress(id)?;
+            if self.backend.exists(&d.file_path) {
+                self.backend.remove(&d.file_path)?;
+            }
+            self.set_status(id, Status::Paused, None)?;
+            return Ok(());
+        }
         let info = probe(&self.client, &d.url, &d.request)
             .await
             .map_err(|e| match e {
@@ -437,7 +476,7 @@ impl Engine {
     pub async fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
         let d = self.db.get(id)?.ok_or(Error::NotFound(id))?;
         match d.kind {
-            Kind::Http => {
+            Kind::Http | Kind::Telegram => {
                 if delete_file {
                     self.backend.remove(&d.file_path)?;
                 }
@@ -518,7 +557,7 @@ impl Engine {
             .unwrap()
             .insert(id, limits.own.clone());
         let result = match d.kind {
-            Kind::Http => self.run_inner(&d, &cancel, &limits, &emit).await,
+            Kind::Http | Kind::Telegram => self.run_inner(&d, &cancel, &limits, &emit).await,
             Kind::Torrent => self.run_torrent(&d, &cancel, &limits).await,
         };
         self.own_limits.lock().unwrap().remove(&id);
@@ -537,7 +576,7 @@ impl Engine {
                 self.db.clear_cookies(id)?;
                 // A torrent's real root is only known once its metadata is.
                 let file_path = match d.kind {
-                    Kind::Http => d.file_path.clone(),
+                    Kind::Http | Kind::Telegram => d.file_path.clone(),
                     Kind::Torrent => self
                         .db
                         .get(id)?
@@ -571,7 +610,8 @@ impl Engine {
             ..self.config.clone()
         };
         let mut d = d.clone();
-        if self.db.downloaded(d.id)? > 0 {
+        let telegram = d.kind == Kind::Telegram;
+        if !telegram && self.db.downloaded(d.id)? > 0 {
             let Some(info) = self
                 .retrying(
                     d.id,
@@ -595,6 +635,16 @@ impl Engine {
                 d.accepts_ranges = false;
             }
         }
+        // Checked before the file is created: a protected file leaves nothing.
+        let telegram_source = if telegram {
+            let provider = self.telegram_provider().ok_or(Error::NoTelegramSupport)?;
+            Some(tokio::select! {
+                _ = cancel.cancelled() => return Ok(RunOutcome::Paused),
+                s = provider.open(d.clone()) => s?,
+            })
+        } else {
+            None
+        };
         let done = self.db.downloaded(d.id)?;
         if let Some(t) = d.total_size {
             let dir = d.file_path.parent().unwrap_or(Path::new("."));
@@ -609,8 +659,16 @@ impl Engine {
             limits,
         };
         let outcome = match d.total_size {
+            _ if let Some(source) = telegram_source => {
+                crate::multi::run(&ctx, source, storage.clone(), &d, cancel, emit).await?
+            }
             Some(total) if d.accepts_ranges && total > 0 => {
-                crate::multi::run(&ctx, storage.clone(), &d, cancel, emit).await?
+                let source = Arc::new(crate::source::HttpSource {
+                    client: self.client.clone(),
+                    url: d.url.clone(),
+                    request: d.request.clone(),
+                });
+                crate::multi::run(&ctx, source, storage.clone(), &d, cancel, emit).await?
             }
             _ => {
                 if self.db.segments(d.id)?.len() > 1 {

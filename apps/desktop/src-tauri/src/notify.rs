@@ -48,7 +48,7 @@ impl Kind {
             Kind::QueueFinished => p.queue_finished,
             Kind::DataCap => p.data_cap,
             Kind::Update => p.update,
-            Kind::Failed(FailureKind::Generic) => p.failed,
+            Kind::Failed(FailureKind::Generic | FailureKind::Protected) => p.failed,
             Kind::Failed(FailureKind::LinkExpired) => p.link_expired,
             Kind::Failed(FailureKind::FileChanged) => p.file_changed,
             Kind::Failed(FailureKind::ChecksumMismatch) => p.checksum_mismatch,
@@ -63,6 +63,7 @@ impl Kind {
             Kind::Failed(FailureKind::LinkExpired) => Some("linkExpired"),
             Kind::Failed(FailureKind::FileChanged) => Some("fileChanged"),
             Kind::Failed(FailureKind::LowDiskSpace) => Some("lowDisk"),
+            Kind::Failed(FailureKind::Protected) => None,
             Kind::Network => None,
             Kind::QueueFinished => Some("queueFinished"),
             Kind::DataCap | Kind::Update => None,
@@ -107,6 +108,7 @@ struct Texts {
     file_changed: &'static str,
     checksum: &'static str,
     low_disk: &'static str,
+    protected: &'static str,
     waiting: &'static str,
     restored: &'static str,
     queue_finished: &'static str,
@@ -135,6 +137,7 @@ fn texts(lang: &str) -> Texts {
             file_changed: "El archivo cambió en el servidor",
             checksum: "La suma de verificación no coincide",
             low_disk: "Poco espacio en disco",
+            protected: "Archivo protegido: no se puede guardar",
             waiting: "Esperando a la red…",
             restored: "Red restablecida",
             queue_finished: "Cola terminada",
@@ -164,6 +167,7 @@ fn texts(lang: &str) -> Texts {
             file_changed: "File changed on the server",
             checksum: "Checksum mismatch",
             low_disk: "Low disk space",
+            protected: "Protected file: it cannot be saved",
             waiting: "Waiting for network…",
             restored: "Network restored",
             queue_finished: "Queue finished",
@@ -352,6 +356,7 @@ impl Notifier {
                     FailureKind::FileChanged => t.file_changed,
                     FailureKind::ChecksumMismatch => t.checksum,
                     FailureKind::LowDiskSpace => t.low_disk,
+                    FailureKind::Protected => t.protected,
                 };
                 self.send(*id, kind, title, &format!("{}\n{message}", name(*id)));
             }

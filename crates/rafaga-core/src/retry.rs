@@ -62,7 +62,10 @@ pub fn is_retryable(e: &Error) -> bool {
     match e {
         Error::Http(e) => !e.is_builder() && !e.is_redirect(),
         Error::Status(code) => matches!(code, 408 | 425 | 500 | 502 | 504),
-        Error::Throttled { .. } | Error::Stalled(_) | Error::IncompleteSegment => true,
+        Error::Throttled { .. }
+        | Error::Stalled(_)
+        | Error::IncompleteSegment
+        | Error::Network(_) => true,
         _ => false,
     }
 }

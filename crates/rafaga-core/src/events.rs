@@ -81,6 +81,9 @@ pub enum FailureKind {
     ChecksumMismatch,
     /// "Low disk space (download paused)" → Show in folder.
     LowDiskSpace,
+    /// Telegram: the owner does not allow saving the file (hard rule 1);
+    /// nothing to retry.
+    Protected,
 }
 
 impl FailureKind {
@@ -90,6 +93,7 @@ impl FailureKind {
             Error::ResumeBlocked(_) => FailureKind::FileChanged,
             Error::ChecksumMismatch { .. } => FailureKind::ChecksumMismatch,
             Error::InsufficientSpace { .. } => FailureKind::LowDiskSpace,
+            Error::Protected => FailureKind::Protected,
             Error::Io(io) if io.kind() == std::io::ErrorKind::StorageFull => {
                 FailureKind::LowDiskSpace
             }

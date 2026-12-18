@@ -160,6 +160,17 @@ impl Manager {
         Ok(id)
     }
 
+    /// Adds a resolved Telegram file; queued if `start`, else paused.
+    pub fn add_telegram(self: &Arc<Self>, d: &crate::db::NewDownload, start: bool) -> Result<i64> {
+        let id = self.engine.add_telegram(d)?;
+        if start {
+            self.start(id)?;
+        } else {
+            self.engine.set_status(id, Status::Paused, None)?;
+        }
+        Ok(id)
+    }
+
     /// Queues a download; it runs as soon as a slot is free. No-op if it is
     /// running, queued or completed.
     pub fn start(self: &Arc<Self>, id: i64) -> Result<()> {
@@ -389,7 +400,7 @@ impl Manager {
                 .torrent(d.id)?
                 .map(|t| t.seed)
                 .unwrap_or_default(),
-            Kind::Http => Default::default(),
+            Kind::Http | Kind::Telegram => Default::default(),
         };
         let segments: Vec<SegmentView> = self
             .engine

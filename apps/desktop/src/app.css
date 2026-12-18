@@ -115,7 +115,7 @@ dd { margin: 0; }
 .notice { padding: var(--space-2); border-radius: var(--radius-sm); cursor: pointer; border-left: 3px solid var(--accent); margin-bottom: var(--space-2); }
 .notice:hover { background: var(--bg-hover); }
 .notice-completed, .notice-restored { border-left-color: var(--success); }
-.notice-failed, .notice-linkExpired, .notice-fileChanged, .notice-checksumMismatch, .notice-lowDiskSpace { border-left-color: var(--danger); }
+.notice-failed, .notice-linkExpired, .notice-fileChanged, .notice-checksumMismatch, .notice-lowDiskSpace, .notice-protected { border-left-color: var(--danger); }
 .notice-waiting { border-left-color: var(--warning); }
 .notice-title { font-weight: 600; }
 .notice-name, .notice-detail { font-size: var(--text-sm); word-break: break-all; }

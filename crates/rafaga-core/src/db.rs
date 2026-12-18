@@ -78,6 +78,7 @@ pub enum Kind {
     #[default]
     Http,
     Torrent,
+    Telegram,
 }
 
 impl Kind {
@@ -85,14 +86,15 @@ impl Kind {
         match self {
             Kind::Http => "http",
             Kind::Torrent => "torrent",
+            Kind::Telegram => "telegram",
         }
     }
 
     fn parse(s: &str) -> Self {
-        if s == "torrent" {
-            Kind::Torrent
-        } else {
-            Kind::Http
+        match s {
+            "torrent" => Kind::Torrent,
+            "telegram" => Kind::Telegram,
+            _ => Kind::Http,
         }
     }
 }
@@ -346,6 +348,17 @@ impl Db {
     }
 
     /// Inserts a download with a single segment covering the whole file.
+    /// Inserts a download of another protocol that still uses segments
+    /// (Telegram): same as [`Db::insert_download`] plus its kind.
+    pub fn insert_download_of(&self, kind: Kind, d: &NewDownload) -> rusqlite::Result<i64> {
+        let id = self.insert_download(d)?;
+        self.conn().execute(
+            "UPDATE downloads SET kind = ?2 WHERE id = ?1",
+            params![id, kind.as_str()],
+        )?;
+        Ok(id)
+    }
+
     pub fn insert_download(&self, d: &NewDownload) -> rusqlite::Result<i64> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;

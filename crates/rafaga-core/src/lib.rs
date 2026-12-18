@@ -17,7 +17,9 @@ pub mod ratelimit;
 pub mod retry;
 pub mod schedule;
 mod single;
+pub mod source;
 pub mod storage;
+pub mod telegram;
 pub mod torrent;
 mod verify;
 
