@@ -152,6 +152,7 @@ pub fn run() {
             commands::open_safari_settings,
             commands::set_safari_onboarded,
             commands::torrent_support,
+            commands::take_pending_torrents,
             commands::inspect_torrent,
             commands::add_torrent,
         ])
@@ -192,9 +193,8 @@ pub fn run() {
                     _ => None,
                 })
                 .collect();
-            for t in &torrents {
-                tray::show_main(handle);
-                let _ = handle.emit(torrents::ADD_TORRENT_EVENT, t);
+            for t in torrents {
+                torrents::offer(handle, t);
             }
             let found: Vec<String> = urls
                 .iter()
@@ -297,8 +297,7 @@ async fn handle_ipc(
             if let Some(t @ torrents::TorrentSource::Magnet { .. }) =
                 torrents::TorrentSource::detect(&url)
             {
-                tray::show_main(&app);
-                let _ = app.emit(torrents::ADD_TORRENT_EVENT, t);
+                torrents::offer(&app, t);
                 return Response::ok();
             }
             let url = match ipc::validate_add(&url) {

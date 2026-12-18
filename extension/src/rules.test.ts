@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, cookieHeader, extOf, filterLinks, isMagnet, parseList, shouldCapture, siteMatches } from "./rules";
+import { DEFAULT_PREFS, addRequest, cookieHeader, extOf, filterLinks, isMagnet, parseList, shouldCapture, siteMatches } from "./rules";
 
 const MB = 1024 * 1024;
 
@@ -73,5 +73,18 @@ describe("isMagnet", () => {
     expect(isMagnet("MAGNET:?xt=urn:btih:abc")).toBe(true);
     expect(isMagnet("https://example.com/x.torrent")).toBe(false);
     expect(isMagnet("magnetic:?x")).toBe(false);
+  });
+});
+
+describe("addRequest", () => {
+  const opts = { referer: "https://site.com/p", fileName: "a.iso", userAgent: "UA", cookies: "s=1" };
+  it("sends the browser session with http links", () => {
+    expect(addRequest("https://site.com/a.iso", opts)).toEqual({ url: "https://site.com/a.iso", ...opts });
+  });
+  it("sends nothing but the link for magnets", () => {
+    expect(addRequest("magnet:?xt=urn:btih:abc", opts)).toEqual({ url: "magnet:?xt=urn:btih:abc" });
+  });
+  it("drops non-http referers", () => {
+    expect(addRequest("https://a.com/x", { referer: "file:///etc" }).referer).toBeUndefined();
   });
 });

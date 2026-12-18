@@ -248,6 +248,14 @@ async fn pause_resume_and_remove_with_files() {
         );
     }
 
+    // Counted once: the live counters restart after a pause, the runner
+    // does not count them twice (a few re-requested blocks at most).
+    let used = m.engine().usage().view().today;
+    assert!(
+        (4_200_000..5_000_000).contains(&used),
+        "data saver counted {used}"
+    );
+
     // A fresh runner (app restarted) still deletes exactly the torrent's files.
     m.shutdown().await;
     let m2 = {
@@ -380,4 +388,62 @@ async fn a_new_own_limit_applies_while_running() {
             "{name}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn http_gets_a_share_when_a_torrent_already_uses_the_limit() {
+    let seed = seed().await;
+    let http = TestServer::start(
+        Content::Generated {
+            len: 1024 * 1024,
+            seed: 5,
+        },
+        ServerConfig::default(),
+    )
+    .await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let m = manager(runner(data.path(), &seed));
+    m.engine().set_global_limit(512 * 1024);
+    let mut rx = m.engine().subscribe();
+
+    let start = Instant::now();
+    let t = m
+        .add_torrent(&whole_torrent(&seed, out.path()), true)
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let h = m
+        .add(
+            &http.url("y.bin"),
+            &AddOptions {
+                dir: out.path().to_path_buf(),
+                ..Default::default()
+            },
+            true,
+        )
+        .await
+        .unwrap();
+
+    let (mut h_done, mut t_done) = (None, None);
+    tokio::time::timeout(Duration::from_secs(90), async {
+        while h_done.is_none() || t_done.is_none() {
+            match rx.recv().await {
+                Ok(Event::Completed { id, .. }) if id == h => h_done = Some(start.elapsed()),
+                Ok(Event::Completed { id, .. }) if id == t => t_done = Some(start.elapsed()),
+                Ok(Event::Failed { message, .. }) => panic!("{message}"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("downloads did not finish");
+    let (h_done, t_done) = (h_done.unwrap(), t_done.unwrap());
+    println!("torrent-first: http {h_done:?}, torrent {t_done:?}");
+    // 4.2 MB + 1 MiB at 0.5 MiB/s ≈ 10 s; bursts allow ~1.5 s less.
+    assert!(h_done.max(t_done).as_secs_f64() >= 7.5, "limit exceeded");
+    // Not starved: HTTP (1 MiB, started at 3 s) ends before the torrent.
+    assert!(
+        h_done < t_done,
+        "HTTP waited for the torrent: {h_done:?} vs {t_done:?}"
+    );
 }

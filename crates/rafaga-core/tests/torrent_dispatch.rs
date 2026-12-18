@@ -44,8 +44,12 @@ impl TorrentRunner for FakeRunner {
         *self.seen_only_files.lock().unwrap() = run.record.only_files.clone();
         let wait = self.wait_for_pause;
         Box::pin(async move {
-            run.db
-                .set_torrent_metainfo(run.id, b"d4:infod...ee", &run.file_path, 1000)?;
+            run.db.set_torrent_metainfo(
+                run.id,
+                b"d4:infod...ee",
+                std::path::Path::new("/tmp/rafaga-test/ubuntu-24.04.iso"),
+                1000,
+            )?;
             let report = |downloaded| {
                 (run.progress)(TorrentProgress {
                     downloaded,
@@ -104,6 +108,11 @@ async fn a_torrent_runs_through_the_queue_and_completes() {
 
     let id = m.add_torrent(&magnet(), true).unwrap();
     let seen = wait_for(&mut rx, |e| matches!(e, Event::Completed { .. })).await;
+    // The root learned from the metadata, not the name the magnet guessed.
+    assert!(
+        matches!(seen.last(), Some(Event::Completed { file_path, .. }) if file_path == std::path::Path::new("/tmp/rafaga-test/ubuntu-24.04.iso")),
+        "{seen:?}"
+    );
     assert!(
         seen.iter().any(|e| matches!(
             e,
@@ -122,7 +131,7 @@ async fn a_torrent_runs_through_the_queue_and_completes() {
     assert_eq!(v.status, Status::Completed);
     assert_eq!(v.total_size, Some(1000));
     assert_eq!(v.downloaded, 1000);
-    assert_eq!(v.file_name, "ubuntu");
+    assert_eq!(v.file_name, "ubuntu-24.04.iso");
     assert_eq!(*runner.seen_only_files.lock().unwrap(), Some(vec![0, 2]));
     let t = m.engine().db().torrent(id).unwrap().unwrap();
     assert_eq!(t.info_hash, HASH.to_ascii_lowercase());

@@ -7,8 +7,29 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Opens the torrent add dialog in the webview.
+/// Tells the webview that torrents wait in [`take_pending`].
 pub const ADD_TORRENT_EVENT: &str = "rafaga://add-torrent";
+
+/// Torrents handed to the app (Open With, magnet links, the extension) and
+/// not yet shown. Kept here rather than only emitted: when a magnet click
+/// launches the app, the webview is not listening yet.
+static PENDING: std::sync::Mutex<Vec<TorrentSource>> = std::sync::Mutex::new(Vec::new());
+
+/// Queues a torrent for the add dialog and tells the webview.
+pub fn offer(app: &tauri::AppHandle, source: TorrentSource) {
+    use tauri::Emitter;
+    PENDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(source);
+    crate::tray::show_main(app);
+    let _ = app.emit(ADD_TORRENT_EVENT, ());
+}
+
+/// Torrents waiting for the add dialog, oldest first.
+pub fn take_pending() -> Vec<TorrentSource> {
+    std::mem::take(&mut *PENDING.lock().unwrap_or_else(|e| e.into_inner()))
+}
 
 #[cfg(any(feature = "torrent", test))]
 /// Largest `.torrent` file read (real ones are well under 1 MiB).

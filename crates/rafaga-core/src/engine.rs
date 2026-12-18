@@ -511,10 +511,15 @@ impl Engine {
             Ok(RunOutcome::Completed) => {
                 self.set_status(id, Status::Completed, None)?;
                 self.db.clear_cookies(id)?;
-                self.emit(Event::Completed {
-                    id,
-                    file_path: d.file_path.clone(),
-                });
+                // A torrent's real root is only known once its metadata is.
+                let file_path = match d.kind {
+                    Kind::Http => d.file_path.clone(),
+                    Kind::Torrent => self
+                        .db
+                        .get(id)?
+                        .map_or(d.file_path.clone(), |x| x.file_path),
+                };
+                self.emit(Event::Completed { id, file_path });
             }
             Ok(RunOutcome::Paused) => self.set_status(id, Status::Paused, None)?,
             Err(e) => {

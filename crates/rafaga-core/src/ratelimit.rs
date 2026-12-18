@@ -95,11 +95,18 @@ impl RateLimiter {
 }
 
 /// Download budget for an engine that cannot wait inside the shared bucket
-/// (librqbit limits itself): what the global limit leaves after the other
-/// transfers' measured rate, but never under a quarter of it so a torrent
-/// is not starved. `None` = no global limit.
-pub fn leftover_budget(global: u64, others_rate: u64) -> Option<u64> {
-    (global > 0).then(|| global.saturating_sub(others_rate).max(global / 4).max(1))
+/// (librqbit limits itself). Alone it gets the whole global limit; while
+/// other transfers are active, half. Its bytes are charged to the bucket,
+/// so a budget that followed the others' measured rate would keep the bucket
+/// in debt, their rate near zero and the budget full: they would starve. A
+/// fixed half also changes rarely, and librqbit grants a new burst on every
+/// change. The cost: when the others are slow for their own reasons, part
+/// of the limit goes unused. `None` = no global limit.
+pub fn leftover_budget(global: u64, others_active: bool) -> Option<u64> {
+    if global == 0 {
+        return None;
+    }
+    Some(if others_active { global / 2 } else { global }.max(1))
 }
 
 /// The limiters that apply to one running transfer.
@@ -147,13 +154,10 @@ mod tests {
 
     #[test]
     fn leftover_budget_shares_the_global_limit() {
-        assert_eq!(leftover_budget(0, 5_000), None);
-        assert_eq!(leftover_budget(1000, 0), Some(1000));
-        assert_eq!(leftover_budget(1000, 400), Some(600));
-        // HTTP alone at the limit still leaves a quarter for torrents.
-        assert_eq!(leftover_budget(1000, 1000), Some(250));
-        assert_eq!(leftover_budget(1000, 5000), Some(250));
-        assert_eq!(leftover_budget(2, 9), Some(1));
+        assert_eq!(leftover_budget(0, true), None);
+        assert_eq!(leftover_budget(1000, false), Some(1000));
+        assert_eq!(leftover_budget(1000, true), Some(500));
+        assert_eq!(leftover_budget(1, true), Some(1));
     }
 
     #[test]

@@ -27,6 +27,8 @@ export function Inspector(props: {
     );
   }
   const running = d.status === "downloading" || d.status === "queued";
+  // No byte ranges to restart or links to replace: the swarm has the data.
+  const torrent = d.kind === "torrent";
   return (
     <aside className="inspector">
       <h2 title={d.fileName}>{d.fileName}</h2>
@@ -47,23 +49,23 @@ export function Inspector(props: {
         <button className="btn" onClick={() => props.onShow(d.id)}>
           <FolderOpen size={14} aria-hidden /> {t("actions.showInFolder")}
         </button>
-        {d.status === "failed" && (
+        {d.status === "failed" && !torrent && (
           <button className="btn" onClick={() => props.onRestart(d.id)}>
             <RotateCcw size={14} aria-hidden /> {t("actions.restart")}
           </button>
         )}
-        {d.status !== "completed" && (
+        {d.status !== "completed" && !torrent && (
           <button className="btn" onClick={() => props.onNewLink(d)}>
             <Link size={14} aria-hidden /> {t("actions.newLink")}
           </button>
         )}
       </div>
-      <h3>{t("inspector.segments")}</h3>
+      <h3>{torrent ? t("inspector.progress") : t("inspector.segments")}</h3>
       <SegmentMap segments={d.segments} total={d.totalSize} />
       <dl>
         {running && (
           <>
-            <dt>{t("inspector.connections")}</dt>
+            <dt>{torrent ? t("inspector.peers") : t("inspector.connections")}</dt>
             <dd>{props.live?.connections ?? "—"}</dd>
           </>
         )}

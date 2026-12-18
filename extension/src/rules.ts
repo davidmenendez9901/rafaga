@@ -133,3 +133,21 @@ export function parseList(text: string): string[] {
     .map((s) => s.trim().toLowerCase().replace(/^\./, ""))
     .filter(Boolean);
 }
+
+/**
+ * What is sent to Ráfaga for a link. A magnet link carries no session: no
+ * cookies, user agent or referer leave the browser with it.
+ */
+export function addRequest(
+  url: string,
+  opts: { referer?: string; fileName?: string; userAgent?: string; cookies?: string },
+): { url: string; referer?: string; fileName?: string; userAgent?: string; cookies?: string } {
+  if (!isHttp(url)) return { url };
+  return {
+    url,
+    referer: opts.referer && isHttp(opts.referer) ? opts.referer : undefined,
+    fileName: opts.fileName,
+    userAgent: opts.userAgent,
+    cookies: opts.cookies,
+  };
+}

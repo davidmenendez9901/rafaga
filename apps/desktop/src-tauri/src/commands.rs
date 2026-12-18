@@ -289,6 +289,12 @@ pub fn parse_links(text: String) -> Vec<String> {
     }
 }
 
+/// Torrents opened with the app that the add dialog has not shown yet.
+#[tauri::command]
+pub fn take_pending_torrents() -> Vec<TorrentSource> {
+    crate::torrents::take_pending()
+}
+
 /// Whether this build includes torrents (magnets, .torrent files).
 #[tauri::command]
 pub fn torrent_support() -> bool {

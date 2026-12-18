@@ -83,7 +83,15 @@ impl TorrentInfo {
     pub fn root_in(&self, dir: &Path) -> PathBuf {
         match self.files.as_slice() {
             [(single, _)] => dir.join(single),
-            _ => dir.join(sanitize_file_name(&self.name)),
+            _ => {
+                // Never the download folder itself (a torrent named "..").
+                let name = sanitize_file_name(&self.name);
+                dir.join(if name.is_empty() {
+                    &self.info_hash
+                } else {
+                    &name
+                })
+            }
         }
     }
 
@@ -464,9 +472,9 @@ impl Inner {
         Ok(handle)
     }
 
-    /// Once per second, gives the torrent session what the global limit
-    /// leaves after HTTP (and other) transfers: their rate is everything the
-    /// shared bucket saw minus what torrents charged to it.
+    /// Once per second, gives the torrent session its share of the global
+    /// limit (see [`leftover_budget`]). Other transfers are active when the
+    /// shared bucket saw more bytes than torrents charged to it.
     fn start_coordinator(&self, session: &Arc<Session>, global: &Arc<RateLimiter>) {
         let mut slot = self.coordinator.lock().unwrap();
         if slot.as_ref().is_some_and(|t| !t.is_finished()) {
@@ -474,13 +482,17 @@ impl Inner {
         }
         // Before the first torrent starts: the task's first tick may come
         // after a fast peer already delivered everything.
-        set_session_budget(session, leftover_budget(global.rate(), 0));
+        set_session_budget(session, leftover_budget(global.rate(), false));
         let session = Arc::downgrade(session);
         let global = global.clone();
         let torrent_bytes = self.torrent_bytes.clone();
         *slot = Some(tokio::spawn(async move {
             let mut last_total = global.consumed();
             let mut last_torrent = torrent_bytes.load(Ordering::Relaxed);
+            // Seconds since another transfer last reserved bytes: a throttled
+            // HTTP download reserves one chunk and then waits, so a quiet
+            // second does not mean it is gone.
+            let mut idle = u32::MAX;
             let mut tick = tokio::time::interval(Duration::from_secs(1));
             loop {
                 tick.tick().await;
@@ -491,7 +503,12 @@ impl Inner {
                 let torrent = torrent_bytes.load(Ordering::Relaxed);
                 let others = (total - last_total).saturating_sub(torrent - last_torrent);
                 (last_total, last_torrent) = (total, torrent);
-                set_session_budget(&session, leftover_budget(global.rate(), others));
+                idle = if others > 0 {
+                    0
+                } else {
+                    idle.saturating_add(1)
+                };
+                set_session_budget(&session, leftover_budget(global.rate(), idle < 3));
             }
         }));
     }
@@ -561,6 +578,35 @@ impl TorrentRunner for LibrqbitRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A single-file .torrent whose file name is `name`.
+    fn single(name: &str) -> Vec<u8> {
+        let mut t = format!(
+            "d4:infod6:lengthi5e4:name{}:{name}12:piece lengthi16384e6:pieces20:",
+            name.len()
+        )
+        .into_bytes();
+        t.extend_from_slice(&[7u8; 20]);
+        t.extend_from_slice(b"ee");
+        t
+    }
+
+    #[test]
+    fn file_names_cannot_leave_the_download_folder() {
+        let ok = parse_torrent(&single("ubuntu.iso")).unwrap();
+        assert_eq!(ok.root_in(Path::new("/dl")), Path::new("/dl/ubuntu.iso"));
+        for bad in ["..", "../evil", "/etc/passwd", "a\\..\\b"] {
+            assert!(parse_torrent(&single(bad)).is_err(), "{bad} accepted");
+        }
+        // A multi-file torrent's folder is named after it, never "..".
+        let multi = TorrentInfo {
+            info_hash: "abc".into(),
+            name: "..".into(),
+            files: vec![("a".into(), 1), ("b".into(), 1)],
+            metainfo: Vec::new(),
+        };
+        assert_eq!(multi.root_in(Path::new("/dl")), Path::new("/dl/abc"));
+    }
 
     #[test]
     fn session_limit_follows_only_real_changes() {

@@ -3,7 +3,7 @@
 // download (nothing is cancelled before Ráfaga accepted it).
 import { add } from "./native";
 import { canCapture, loadPrefs, t } from "./prefs";
-import { baseName, cookieHeader, isHttp, isMagnet, shouldCapture, type PageLink } from "./rules";
+import { addRequest, baseName, cookieHeader, isHttp, isMagnet, shouldCapture, type PageLink } from "./rules";
 
 /** URLs we gave back to the browser; not captured again. */
 const bypass = new Set<string>();
@@ -19,13 +19,14 @@ async function cookiesFor(url: string): Promise<string | undefined> {
 }
 
 async function sendToApp(url: string, referer?: string, fileName?: string): Promise<boolean> {
-  const r = await add({
-    url,
-    referer: referer && isHttp(referer) ? referer : undefined,
-    fileName,
-    userAgent: navigator.userAgent,
-    cookies: await cookiesFor(url),
-  });
+  const r = await add(
+    addRequest(url, {
+      referer,
+      fileName,
+      userAgent: navigator.userAgent,
+      cookies: isHttp(url) ? await cookiesFor(url) : undefined,
+    }),
+  );
   if (r.ok) flashBadge("✓", "#16a34a");
   else console.info("Ráfaga did not take the download:", r.error);
   return r.ok;

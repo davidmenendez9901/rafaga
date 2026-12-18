@@ -16,7 +16,7 @@ import { PowerCountdown } from "./components/PowerCountdown";
 import { SafariOnboarding } from "./components/SafariOnboarding";
 import { TorrentDialog } from "./components/TorrentDialog";
 
-type Dialog = { kind: "add"; url?: string } | { kind: "torrent"; source: TorrentSource } | { kind: "settings" } | { kind: "safari" } | { kind: "refresh"; download: DownloadView } | null;
+type Dialog = { kind: "add"; url?: string } | { kind: "settings" } | { kind: "safari" } | { kind: "refresh"; download: DownloadView } | null;
 
 export function matches(d: DownloadView, f: Filter): boolean {
   switch (f) {
@@ -49,6 +49,10 @@ export default function App() {
   const [copied, setCopied] = useState<string | null>(null);
   const [offered] = useState(() => new Set<string>());
   const [dragging, setDragging] = useState(false);
+  /** Torrents waiting for the add dialog, shown one at a time. */
+  const [torrents, setTorrents] = useState<TorrentSource[]>([]);
+  const offerTorrent = (s: TorrentSource) => setTorrents((q) => [...q, s]);
+  const nextTorrent = () => setTorrents((q) => q.slice(1));
 
   useEffect(() => {
     void api.getSettings().then(setSettings);
@@ -76,7 +80,10 @@ export default function App() {
 
   useEffect(() => {
     const unlisten = onAddUrls((urls) => void receiveLinks(urls));
-    const unTorrent = onAddTorrent((source) => setDialog({ kind: "torrent", source }));
+    // Also on mount: a magnet that launched the app arrived before this ran.
+    const drain = () => void api.takePendingTorrents().then((l) => l.length && setTorrents((q) => [...q, ...l]));
+    drain();
+    const unTorrent = onAddTorrent(drain);
     const unPower = onPower(setCountdown);
     const unPowerError = onPowerError(setPowerError);
     const unUpdate = onUpdate(setUpdate);
@@ -109,7 +116,7 @@ export default function App() {
     setDragging(false);
     const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
     const magnet = text ? magnetSource(text) : null;
-    if (magnet) setDialog({ kind: "torrent", source: magnet });
+    if (magnet) offerTorrent(magnet);
     else if (text) await receiveLinks(await api.parseLinks(text));
   };
 
@@ -318,17 +325,21 @@ export default function App() {
             setSelected(id);
             setDialog(null);
           }}
-          onTorrent={(source) => setDialog({ kind: "torrent", source })}
+          onTorrent={(source) => {
+            setDialog(null);
+            offerTorrent(source);
+          }}
         />
       )}
-      {dialog?.kind === "torrent" && settings && (
+      {torrents.length > 0 && !dialog && settings && (
         <TorrentDialog
-          source={dialog.source}
+          key={JSON.stringify(torrents[0])}
+          source={torrents[0]}
           defaultDir={settings.downloadDir}
-          onCancel={() => setDialog(null)}
+          onCancel={nextTorrent}
           onAdded={(id) => {
             setSelected(id);
-            setDialog(null);
+            nextTorrent();
             refresh();
           }}
         />

@@ -172,6 +172,7 @@ export const api = {
   openSafariSettings: () => invoke<void>("open_safari_settings"),
   setSafariOnboarded: () => invoke<void>("set_safari_onboarded"),
   torrentSupport: () => invoke<boolean>("torrent_support"),
+  takePendingTorrents: () => invoke<TorrentSource[]>("take_pending_torrents"),
   inspectTorrent: (source: TorrentSource) => invoke<TorrentPreview>("inspect_torrent", { source }),
   addTorrent: (source: TorrentSource, dir: string, onlyFiles: number[] | null, start: boolean) =>
     invoke<number>("add_torrent", { source, dir, onlyFiles, start }),
@@ -212,9 +213,9 @@ export interface TorrentPreview {
   totalSize: number;
 }
 
-/** A magnet link or a .torrent file opened with the app. */
-export function onAddTorrent(cb: (s: TorrentSource) => void): Promise<UnlistenFn> {
-  return listen<TorrentSource>("rafaga://add-torrent", (e) => cb(e.payload));
+/** Torrents were opened with the app: fetch them with `takePendingTorrents`. */
+export function onAddTorrent(cb: () => void): Promise<UnlistenFn> {
+  return listen<null>("rafaga://add-torrent", () => cb());
 }
 
 /** Magnet links are handed to the torrent dialog instead of the add dialog. */
