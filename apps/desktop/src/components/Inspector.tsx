@@ -1,0 +1,83 @@
+import { useTranslation } from "react-i18next";
+import { ExternalLink, FolderOpen, Link, Pause, Play, Trash2 } from "lucide-react";
+import type { DownloadView } from "../api";
+import type { Live } from "../store";
+import { SegmentMap } from "./SegmentMap";
+
+export function Inspector(props: {
+  download: DownloadView | null;
+  live: Live | undefined;
+  onStart: (id: number) => void;
+  onPause: (id: number) => void;
+  onRemove: (id: number, deleteFile: boolean) => void;
+  onOpen: (id: number) => void;
+  onShow: (id: number) => void;
+  onNewLink: (d: DownloadView) => void;
+}) {
+  const { t } = useTranslation();
+  const d = props.download;
+  if (!d) {
+    return (
+      <aside className="inspector empty">
+        <p>{t("inspector.none")}</p>
+      </aside>
+    );
+  }
+  const running = d.status === "downloading";
+  return (
+    <aside className="inspector">
+      <h2 title={d.fileName}>{d.fileName}</h2>
+      <div className="actions">
+        {d.status === "completed" ? (
+          <button className="btn" onClick={() => props.onOpen(d.id)}>
+            <ExternalLink size={14} aria-hidden /> {t("actions.open")}
+          </button>
+        ) : running ? (
+          <button className="btn" onClick={() => props.onPause(d.id)}>
+            <Pause size={14} aria-hidden /> {t("actions.pause")}
+          </button>
+        ) : (
+          <button className="btn" onClick={() => props.onStart(d.id)}>
+            <Play size={14} aria-hidden /> {d.status === "failed" ? t("actions.retry") : t("actions.start")}
+          </button>
+        )}
+        <button className="btn" onClick={() => props.onShow(d.id)}>
+          <FolderOpen size={14} aria-hidden /> {t("actions.showInFolder")}
+        </button>
+        {d.status !== "completed" && (
+          <button className="btn" onClick={() => props.onNewLink(d)}>
+            <Link size={14} aria-hidden /> {t("actions.newLink")}
+          </button>
+        )}
+      </div>
+      <h3>{t("inspector.segments")}</h3>
+      <SegmentMap segments={d.segments} total={d.totalSize} />
+      <dl>
+        {running && (
+          <>
+            <dt>{t("inspector.connections")}</dt>
+            <dd>{props.live?.connections ?? "—"}</dd>
+          </>
+        )}
+        <dt>{t("inspector.url")}</dt>
+        <dd className="mono">{d.url}</dd>
+        <dt>{t("inspector.path")}</dt>
+        <dd className="mono">{d.filePath}</dd>
+        {d.error && (
+          <>
+            <dt>{t("inspector.error")}</dt>
+            <dd className="error-text">{d.error}</dd>
+          </>
+        )}
+      </dl>
+      <div className="actions danger-zone">
+        <button className="btn" onClick={() => props.onRemove(d.id, false)}>
+          <Trash2 size={14} aria-hidden /> {t("actions.remove")}
+        </button>
+        <button className="btn danger" onClick={() => props.onRemove(d.id, true)}>
+          {t("actions.removeWithFile")}
+        </button>
+      </div>
+    </aside>
+  );
+}

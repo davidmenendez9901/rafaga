@@ -1,0 +1,111 @@
+// App state: download list, live progress and notification history.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, onCoreEvent, type CoreEvent, type DownloadView } from "./api";
+
+export interface Live {
+  speed: number;
+  connections: number;
+}
+
+export interface Notice {
+  at: number;
+  id: number;
+  key: string; // i18n key under notif.*
+  name: string;
+  detail?: string;
+}
+
+const HISTORY_KEY = "rafaga.notifications";
+const HISTORY_MAX = 200;
+
+function loadHistory(): Notice[] {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as Notice[];
+  } catch {
+    return [];
+  }
+}
+
+export function noticeKey(e: CoreEvent): string | null {
+  switch (e.type) {
+    case "completed":
+      return "completed";
+    case "failed":
+      return e.kind === "generic" ? "failed" : e.kind;
+    case "waitingForNetwork":
+      return "waiting";
+    case "networkRestored":
+      return "restored";
+    default:
+      return null;
+  }
+}
+
+export function useDownloads() {
+  const [downloads, setDownloads] = useState<DownloadView[]>([]);
+  const [live, setLive] = useState<Record<number, Live>>({});
+  const [notices, setNotices] = useState<Notice[]>(loadHistory);
+  const [unread, setUnread] = useState(0);
+  const refreshTimer = useRef<number | null>(null);
+  const namesRef = useRef<Record<number, string>>({});
+
+  const refresh = useCallback(async () => {
+    const list = await api.list();
+    setDownloads(list);
+    for (const d of list) namesRef.current[d.id] = d.fileName;
+  }, []);
+
+  // Coalesce refreshes triggered by bursts of events.
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current != null) return;
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = null;
+      void refresh();
+    }, 150);
+  }, [refresh]);
+
+  useEffect(() => {
+    void refresh();
+    const unlisten = onCoreEvent((e) => {
+      if (e.type === "progress") {
+        setLive((l) => ({ ...l, [e.id]: { speed: e.speed, connections: e.connections } }));
+        setDownloads((ds) => ds.map((d) => (d.id === e.id ? { ...d, downloaded: e.downloaded, totalSize: e.total ?? d.totalSize } : d)));
+        scheduleRefresh(); // segment map
+      } else {
+        if (e.type === "statusChanged" && e.status !== "downloading") {
+          setLive((l) => {
+            const { [e.id]: _gone, ...rest } = l;
+            return rest;
+          });
+        }
+        scheduleRefresh();
+      }
+      const key = noticeKey(e);
+      if (key) {
+        const n: Notice = {
+          at: Date.now(),
+          id: e.id,
+          key,
+          name: namesRef.current[e.id] ?? `#${e.id}`,
+          detail: e.type === "failed" ? e.message : undefined,
+        };
+        setNotices((ns) => {
+          const next = [n, ...ns].slice(0, HISTORY_MAX);
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+          return next;
+        });
+        setUnread((u) => u + 1);
+      }
+    });
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  }, [refresh, scheduleRefresh]);
+
+  const clearNotices = () => {
+    localStorage.removeItem(HISTORY_KEY);
+    setNotices([]);
+  };
+
+  return { downloads, live, notices, unread, markRead: () => setUnread(0), clearNotices, refresh };
+}

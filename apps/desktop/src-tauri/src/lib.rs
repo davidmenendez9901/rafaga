@@ -1,0 +1,122 @@
+//! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
+
+mod commands;
+mod platform;
+mod settings;
+
+use std::sync::Arc;
+
+use rafaga_core::db::Db;
+use rafaga_core::storage::FsBackend;
+use rafaga_core::{Engine, EngineConfig, Event, Manager};
+use tauri::{Emitter, Manager as _, RunEvent};
+
+pub use settings::Settings;
+
+/// Name of the webview event that carries every core [`Event`].
+pub const EVENT: &str = "rafaga://event";
+
+pub struct AppState {
+    pub manager: Arc<Manager>,
+    _log_guard: Option<rafaga_core::logging::WorkerGuard>,
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let log_guard = rafaga_core::logging::init(&data_dir.join("logs"), "info").ok();
+            let db = Arc::new(Db::open(&data_dir.join("rafaga.db"))?);
+            let settings = Settings::load(&db);
+            let engine = Engine::with_config(
+                db,
+                Arc::new(FsBackend),
+                EngineConfig {
+                    connections: settings.connections,
+                    ..Default::default()
+                },
+            )?;
+            // Manager::new needs a Tokio context: use Tauri's runtime.
+            let manager = tauri::async_runtime::block_on(async { Manager::new(engine) })?;
+            forward_events(app.handle().clone(), manager.clone());
+            app.manage(AppState {
+                manager,
+                _log_guard: log_guard,
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::list,
+            commands::add,
+            commands::start,
+            commands::pause,
+            commands::remove,
+            commands::refresh_url,
+            commands::pause_all,
+            commands::resume_all,
+            commands::open_file,
+            commands::show_in_folder,
+            commands::get_settings,
+            commands::set_settings,
+            commands::default_download_dir,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building the Ráfaga app");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            // Save progress of running downloads before the process ends.
+            let manager = handle.state::<AppState>().manager.clone();
+            tauri::async_runtime::block_on(manager.shutdown());
+        }
+    });
+}
+
+/// Sends core events to the webview and reacts to the ones the platform
+/// cares about (notifications, sleep prevention, quarantine).
+fn forward_events(app: tauri::AppHandle, manager: Arc<Manager>) {
+    let mut rx = manager.subscribe();
+    tauri::async_runtime::spawn(async move {
+        let mut awake = platform::SleepGuard::default();
+        loop {
+            let ev = match rx.recv().await {
+                Ok(ev) => ev,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                    tracing::debug!(n, "UI event receiver lagged");
+                    continue;
+                }
+                Err(_) => break,
+            };
+            let _ = app.emit(EVENT, &ev);
+            match &ev {
+                Event::StatusChanged { .. } => {
+                    let active = manager
+                        .engine()
+                        .db()
+                        .list()
+                        .map(|l| {
+                            l.iter()
+                                .any(|d| d.status == rafaga_core::db::Status::Downloading)
+                        })
+                        .unwrap_or(false);
+                    awake.set(active);
+                }
+                Event::Completed { file_path, .. } => {
+                    platform::mark_quarantined(file_path);
+                }
+                _ => {}
+            }
+            platform::notify(&app, &manager, &ev);
+        }
+    });
+}

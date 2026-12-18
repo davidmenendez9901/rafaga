@@ -1,0 +1,88 @@
+/* Design tokens: every colour, radius, spacing and effect lives here so the
+   final look can change after testing on macOS without touching components. */
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --sidebar-width: 200px;
+  --inspector-width: 300px;
+  --toolbar-height: 48px;
+  --row-height: 52px;
+
+  --transition: 120ms ease-out;
+}
+
+:root,
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --bg-sidebar: #f4f4f6;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-selected: rgba(37, 99, 235, 0.12);
+  --border: rgba(0, 0, 0, 0.1);
+  --text: #1d1d1f;
+  --text-muted: #6e6e73;
+  --accent: #2563eb;
+  --accent-text: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --track: rgba(0, 0, 0, 0.08);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  --backdrop: rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1e1e20;
+    --bg-sidebar: #252528;
+    --bg-elevated: #2c2c2f;
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    --bg-selected: rgba(96, 165, 250, 0.18);
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #f5f5f7;
+    --text-muted: #a1a1a6;
+    --accent: #60a5fa;
+    --accent-text: #0b1220;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --track: rgba(255, 255, 255, 0.1);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    --backdrop: rgba(0, 0, 0, 0.45);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1e1e20;
+  --bg-sidebar: #252528;
+  --bg-elevated: #2c2c2f;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-selected: rgba(96, 165, 250, 0.18);
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #f5f5f7;
+  --text-muted: #a1a1a6;
+  --accent: #60a5fa;
+  --accent-text: #0b1220;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --track: rgba(255, 255, 255, 0.1);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --backdrop: rgba(0, 0, 0, 0.45);
+}

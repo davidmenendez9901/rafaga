@@ -3,9 +3,32 @@
   "private": true,
   "version": "0.1.0",
   "license": "GPL-3.0-or-later",
-  "description": "Ráfaga desktop app (Tauri 2 + React). Scaffolded in Sprint 5.",
+  "description": "Ráfaga desktop app (Tauri 2 + React)",
+  "type": "module",
   "scripts": {
-    "build": "echo \"desktop: scaffolded in Sprint 5\"",
-    "test": "echo \"desktop: no tests yet\""
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "@tauri-apps/plugin-notification": "2.8.1",
+    "@tauri-apps/plugin-opener": "2.7.3",
+    "i18next": "27.2.13",
+    "lucide-react": "1.92.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

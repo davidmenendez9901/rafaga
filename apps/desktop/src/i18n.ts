@@ -1,0 +1,55 @@
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+
+const en = {
+  app: { name: "Ráfaga" },
+  nav: { all: "All", active: "Active", completed: "Completed", failed: "Failed" },
+  toolbar: { add: "Add", pauseAll: "Pause all", resumeAll: "Resume all", notifications: "Notifications", settings: "Settings" },
+  status: { queued: "Queued", downloading: "Downloading", paused: "Paused", completed: "Completed", failed: "Failed" },
+  list: { empty: "No downloads yet. Press Add to paste a link.", name: "Name", size: "Size", progress: "Progress", speed: "Speed", eta: "Time left", status: "Status" },
+  actions: { start: "Resume", pause: "Pause", remove: "Remove", removeWithFile: "Remove and delete file", open: "Open", showInFolder: "Show in folder", newLink: "Paste new link", retry: "Retry", cancel: "Cancel", save: "Save", close: "Close", choose: "Choose…" },
+  add: { title: "Add download", url: "Link", folder: "Save to", name: "File name (optional)", startNow: "Start now", invalid: "Enter an http or https link." },
+  refresh: { title: "Paste a new link", hint: "The old link stopped working. Paste a fresh link to the same file; the download continues where it stopped." },
+  inspector: { none: "Select a download to see its details.", url: "Link", path: "File", segments: "Segments", connections: "Connections", error: "Error" },
+  settings: { title: "Settings", folder: "Download folder", connections: "Max connections per download", connectionsHint: "Applies to downloads started afterwards.", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark", language: "Language", languageSystem: "System", notifications: "Show system notifications" },
+  notif: {
+    title: "Notifications", empty: "Nothing yet.", clear: "Clear",
+    completed: "Download completed", failed: "Download failed",
+    linkExpired: "Link expired, needs a new link", fileChanged: "File changed on the server (resume blocked)",
+    checksumMismatch: "Checksum mismatch", lowDiskSpace: "Low disk space (download paused)",
+    waiting: "Waiting for network…", restored: "Network restored, download resumed"
+  },
+};
+
+const es: typeof en = {
+  app: { name: "Ráfaga" },
+  nav: { all: "Todas", active: "Activas", completed: "Completadas", failed: "Con error" },
+  toolbar: { add: "Añadir", pauseAll: "Pausar todo", resumeAll: "Reanudar todo", notifications: "Notificaciones", settings: "Ajustes" },
+  status: { queued: "En cola", downloading: "Descargando", paused: "En pausa", completed: "Completada", failed: "Error" },
+  list: { empty: "Aún no hay descargas. Pulsa Añadir para pegar un enlace.", name: "Nombre", size: "Tamaño", progress: "Progreso", speed: "Velocidad", eta: "Restante", status: "Estado" },
+  actions: { start: "Reanudar", pause: "Pausar", remove: "Quitar", removeWithFile: "Quitar y borrar el archivo", open: "Abrir", showInFolder: "Mostrar en carpeta", newLink: "Pegar enlace nuevo", retry: "Reintentar", cancel: "Cancelar", save: "Guardar", close: "Cerrar", choose: "Elegir…" },
+  add: { title: "Añadir descarga", url: "Enlace", folder: "Guardar en", name: "Nombre del archivo (opcional)", startNow: "Empezar ya", invalid: "Escribe un enlace http o https." },
+  refresh: { title: "Pegar enlace nuevo", hint: "El enlace anterior dejó de funcionar. Pega un enlace nuevo al mismo archivo; la descarga sigue donde se quedó." },
+  inspector: { none: "Selecciona una descarga para ver sus detalles.", url: "Enlace", path: "Archivo", segments: "Segmentos", connections: "Conexiones", error: "Error" },
+  settings: { title: "Ajustes", folder: "Carpeta de descargas", connections: "Conexiones máximas por descarga", connectionsHint: "Se aplica a las descargas que empiecen después.", theme: "Tema", themeSystem: "Sistema", themeLight: "Claro", themeDark: "Oscuro", language: "Idioma", languageSystem: "Sistema", notifications: "Mostrar notificaciones del sistema" },
+  notif: {
+    title: "Notificaciones", empty: "Nada por ahora.", clear: "Borrar",
+    completed: "Descarga completada", failed: "La descarga falló",
+    linkExpired: "El enlace caducó, hace falta uno nuevo", fileChanged: "El archivo cambió en el servidor (no se puede reanudar)",
+    checksumMismatch: "La suma de verificación no coincide", lowDiskSpace: "Poco espacio en disco (descarga en pausa)",
+    waiting: "Esperando a la red…", restored: "Red restablecida, la descarga continúa"
+  },
+};
+
+export function systemLanguage(): "es" | "en" {
+  return navigator.language.toLowerCase().startsWith("es") ? "es" : "en";
+}
+
+void i18n.use(initReactI18next).init({
+  resources: { en: { translation: en }, es: { translation: es } },
+  lng: systemLanguage(),
+  fallbackLng: "en",
+  interpolation: { escapeValue: false },
+});
+
+export default i18n;

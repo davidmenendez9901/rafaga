@@ -115,6 +115,8 @@ pub struct Engine {
     backend: Arc<dyn StorageBackend>,
     client: Client,
     config: EngineConfig,
+    /// Connection limit for downloads started from now on (settings change).
+    connections: std::sync::atomic::AtomicUsize,
     events: broadcast::Sender<Event>,
 }
 
@@ -135,6 +137,7 @@ impl Engine {
             db,
             backend,
             client: http_client(config.proxy.as_deref())?,
+            connections: config.connections.into(),
             config,
             events: broadcast::channel(1024).0,
         })
@@ -163,6 +166,18 @@ impl Engine {
 
     pub fn config(&self) -> &EngineConfig {
         &self.config
+    }
+
+    /// Changes the connection limit (1–16) for downloads started afterwards.
+    pub fn set_connections(&self, n: usize) {
+        self.connections.store(
+            n.clamp(1, MAX_CONNECTIONS),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+
+    pub fn connections(&self) -> usize {
+        self.connections.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Probes `url` and registers a queued download. Does not start it.
@@ -304,6 +319,10 @@ impl Engine {
         cancel: &CancellationToken,
         emit: &impl Fn(Event),
     ) -> Result<RunOutcome> {
+        let config = EngineConfig {
+            connections: self.connections(),
+            ..self.config.clone()
+        };
         let mut d = d.clone();
         if self.db.downloaded(d.id)? > 0 {
             let Some(info) = self
@@ -343,7 +362,7 @@ impl Engine {
                     &self.client,
                     storage.clone(),
                     &d,
-                    &self.config,
+                    &config,
                     cancel,
                     emit,
                 )
@@ -371,7 +390,7 @@ impl Engine {
                                 &self.client,
                                 storage.clone(),
                                 &d,
-                                &self.config,
+                                &config,
                                 cancel,
                                 emit,
                             )
