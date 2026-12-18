@@ -6,8 +6,8 @@
 ## Current position
 
 - **Sprint:** 4 — Slow and unstable networks
-- **Status:** not started
-- **Next step:** retries with exponential backoff per worker (honor `Retry-After` on 429/503, retry connection errors instead of failing the download), then stall detection. Real-world evidence: proof.ovh.net answers 429 to 8 connections and then rate-limits the IP (see Sprint 3 notes). Don't hammer public test servers; prefer the local testkit.
+- **Status:** in progress. Done: retries/backoff/Retry-After, stall detection, testkit faults (drops, stalls, failing responses, global link rate, forbidden path, header recording), per-download referer/UA/cookies (cookies erased on completion), link refresh (`Engine::refresh_url`, CLI `refresh`), slow preset (256 KB blocks), adaptive connections (AIMD, sheds workers), CLI flags.
+- **Next step:** proxy support (HTTP + SOCKS5: reqwest `socks` feature, `EngineConfig.proxy`, testkit SOCKS5 server for tests), then the AC test (50 KB/s link, forced drop every minute; `#[ignore]` long version + short always-on version) and the CI fault harness (Linux job: Toxiproxy bandwidth/reset toxics + `tc netem`, script in `scripts/`).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
