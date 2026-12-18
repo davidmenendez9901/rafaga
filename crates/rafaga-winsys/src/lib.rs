@@ -3,5 +3,6 @@
 //! checks it from a Mac (the app itself pulls in C code that does not
 //! cross-compile).
 
+pub mod assoc;
 pub mod login;
 pub mod power;

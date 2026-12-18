@@ -1,6 +1,6 @@
 [package]
 name = "rafaga-winsys"
-description = "Windows system integration for the Ráfaga desktop app (open at login, sleep and shut down), in plain Rust so it can be checked from any OS"
+description = "Windows system integration for the Ráfaga desktop app (open at login, sleep and shut down, magnet and .torrent), in plain Rust so it can be checked from any OS"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

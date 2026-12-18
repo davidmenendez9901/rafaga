@@ -7,6 +7,7 @@ mod links;
 mod login_item;
 mod native_host;
 mod notify;
+mod opened;
 mod platform;
 mod power;
 mod safari;
@@ -43,11 +44,17 @@ pub struct AppState {
 
 pub fn run() {
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
+            // Windows: a magnet or .torrent opened while we run starts a
+            // second copy, which hands its command line to us and exits.
+            opened::deliver(
+                app,
+                opened::Opened::from_args(args.get(1..).unwrap_or_default()),
+            );
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -106,6 +113,27 @@ pub fn run() {
             }
             tray::set_errors(app.handle(), failed_count(&manager));
             start_ipc(app.handle().clone(), manager);
+            // Windows: what we were started with (a magnet or .torrent
+            // opened while the app was closed).
+            #[cfg(windows)]
+            {
+                let args: Vec<String> = std::env::args().skip(1).collect();
+                opened::deliver(app.handle(), opened::Opened::from_args(&args));
+            }
+            // Windows, installed builds: offer ourselves for magnet links and
+            // .torrent files (never replacing the user's handler).
+            #[cfg(windows)]
+            if native_host::bundled_host().is_some() {
+                match std::env::current_exe().and_then(|exe| rafaga_winsys::assoc::register(&exe)) {
+                    Ok(n) if n > 0 => {
+                        tracing::info!(values = n, "registered magnet/.torrent handler")
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        tracing::warn!(error = %e, "could not register magnet/.torrent handler")
+                    }
+                }
+            }
             #[cfg(windows)]
             if let Some(host) = native_host::bundled_host() {
                 match rafaga_ipc::host_manifest::register_windows(
@@ -200,36 +228,7 @@ pub fn run() {
         RunEvent::Reopen { .. } => tray::show_main(handle),
         // Links dropped on the Dock icon or opened with Ráfaga (.webloc).
         #[cfg(target_os = "macos")]
-        RunEvent::Opened { urls } => {
-            // Magnet links and .torrent files open the torrent dialog.
-            let torrents: Vec<torrents::TorrentSource> = urls
-                .iter()
-                .filter_map(|u| match u.scheme() {
-                    "magnet" => torrents::TorrentSource::detect(u.as_str()),
-                    "file" => u
-                        .to_file_path()
-                        .ok()
-                        .filter(|p| torrents::is_torrent_file(p))
-                        .map(|path| torrents::TorrentSource::File { path }),
-                    _ => None,
-                })
-                .collect();
-            for t in torrents {
-                torrents::offer(handle, t);
-            }
-            let found: Vec<String> = urls
-                .iter()
-                .filter_map(|u| match u.scheme() {
-                    "http" | "https" => links::extract_url(u.as_str()),
-                    "file" => u.to_file_path().ok().and_then(|p| links::from_webloc(&p)),
-                    _ => None,
-                })
-                .collect();
-            if !found.is_empty() {
-                tray::show_main(handle);
-                let _ = handle.emit(ADD_URLS_EVENT, found);
-            }
-        }
+        RunEvent::Opened { urls } => opened::deliver(handle, opened::Opened::from_urls(&urls)),
         _ => {}
     });
 }
