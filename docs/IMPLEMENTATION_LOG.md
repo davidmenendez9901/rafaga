@@ -5,9 +5,9 @@
 
 ## Current position
 
-- **Sprint:** 8 — Queue control (in progress; Sprint 7 AC waits for the user's manual Chrome test, Sprint 6 AC for the Developer ID certificate, Sprint 5 for the manual UI check)
-- **Status:** queue done (50b0930): max concurrent, priorities, drag-to-reorder; AC parts "max 2, 6 downloads in priority order, reorder takes effect immediately" pass in `crates/rafaga-core/tests/queue.rs`.
-- **Next step:** categories by extension (Video, Programs, Documents, Archives, + Music/Other) with per-category target folders: a pure `categories` module in core (extension → category), settings in the desktop app (enable + folder per category, default `<download dir>/<Category>`), applied in `add` when the user did not pick a folder; then "on queue finish" (notify / sleep / shut down via AppleEvents `System Events`, with a clear message when the user denies Automation permission) + its §6b "Queue finished" notification.
+- **Sprint:** 9 — Schedules, speed limits and data saver (starting; Sprint 8 AC waits only for the manual "sleep on finish" check, Sprint 7 for the manual Chrome test, Sprint 6 for the Developer ID certificate, Sprint 5 for the manual UI check)
+- **Status:** Sprint 8 implemented: queue (50b0930), categories (c331cca), on-queue-finish (fad56d2).
+- **Next step:** read plan Sprint 9 and start with the core: a protocol-agnostic rate limiter (token bucket shared by all transfers, global limit, applied in `single`/`multi` write paths) with tests, then schedules (start/stop the queue at times, using the queue's `pump`).
 - **Process rule:** only commit when `./scripts/check.sh` exits 0 (chain with `&&`).
 
 ## Waiting on the user
@@ -21,6 +21,7 @@
   3. Click the Ráfaga toolbar icon: it should say "Connected to Ráfaga 0.1.0".
   4. **AC:** on a site where you are logged in, download a file bigger than 1 MB that needs the session (e.g. a private file from Google Drive/Dropbox, or an invoice PDF from an account). Chrome's copy should disappear, the download appears in Ráfaga with an in-app "Browser extension sent a download" notice, and it completes with the right content (not a login page).
   5. Also try: right-click a link → "Download with Ráfaga"; right-click a page → "Download all links with Ráfaga" (filter, select, send); quit Ráfaga and download again → Chrome keeps the download itself (popup says "not running"). Optional: Edge with `extension/dist/edge`.
+- **Sprint 8 manual check (≈3 min, the rest of the AC is automated).** In Settings choose "When the queue finishes → Sleep the Mac", start one small download, and when it ends a 60 s countdown appears (Cancel works); let it run and the Mac sleeps. Optional: try "Shut down the Mac" once — macOS asks to let Ráfaga control "System Events"; if you deny it, Ráfaga shows how to allow it (that is the expected "explains why it can't"). Signed builds carry the `apple-events` entitlement (checked).
 - **Bundle identifier.** I used `app.rafaga.desktop`. Before Sprint 6 signing, confirm it or give the one you want (it should be a reverse domain you control, e.g. `com.<you>.rafaga`). Changing it later moves the app's data folder.
 - **Sprint 6 signing (blocks the Sprint 6 AC).** Your keychain only has an "Apple Development" certificate; distribution outside the App Store needs **Developer ID Application**. Steps (≈10 min):
   1. Xcode → Settings → Accounts → your team → Manage Certificates → **+** → "Developer ID Application" (or developer.apple.com → Certificates). It lands in your login keychain.
@@ -50,7 +51,11 @@
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
 
-### Sprint 8 — Queue control (in progress)
+### Sprint 8 — Queue control (implemented 2026-12-18; AC waits for the manual "sleep on finish" check)
+
+- AC automated in `crates/rafaga-core/tests/queue.rs`: max 2 of 6 in priority order with a reorder taking effect immediately; files land in category folders; `QueueFinished` sent once per batch and never after a user pause.
+- Categories (c331cca): `Category` (video, music, programs, documents, archives) by extension; `AddOptions.category_dirs` routes new downloads. Desktop setting "Sort downloads into folders by type" (default on, `<download dir>/<Type>` or a custom folder per type); not applied when the user picks another folder in the Add dialog. Extension downloads are sorted too.
+- On queue finish (fad56d2): §6b "Queue finished" notification (Open folder action) + in-app notice with counts. Setting nothing/sleep/shut down, one-shot, after a cancelable 60 s countdown dialog. **Deviation:** sleep uses `pmset sleepnow` (needs no permission) instead of AppleEvents; shut down uses AppleEvents to System Events (`NSAppleEventsUsageDescription` + `com.apple.security.automation.apple-events` entitlement); error -1743/-1744 shows "not allowed" with a button to Privacy & Security → Automation.
 
 - Queue (50b0930): `queue::pick` is a pure, protocol-agnostic policy over `Candidate {id, priority, position}` (§2a) — highest priority, then user order, up to `max_concurrent` (0 = no limit). `Manager::start` now means "queue it" (`Queued`); `pump()` runs after every start/finish/limit/priority/reorder change. `pause_all` dequeues waiting items before pausing running ones (so freed slots do not start them); `shutdown` sets a closing flag so nothing new starts. Running-task map uses a generation counter so a stale task end cannot remove a restarted task. Migration 4: `priority`, `position` (list ordered by position). `add(start=false)` leaves the download `Paused`.
 - Desktop: setting "Downloads at the same time" (default 3, 1–10), priority select in the inspector, drag-to-reorder rows (custom drag type so the window's link drop ignores it), Pause button also dequeues queued items.
