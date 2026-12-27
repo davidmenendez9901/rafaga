@@ -11,6 +11,12 @@ ignore = [
     # librqbit-utp 0.7 (torrent feature), which pins 0.4 and stores u8, whose
     # Drop cannot panic: unreachable. Drop this once it uses ringbuf >= 0.5.2.
     { id = "RUSTSEC-2026-0293", reason = "unreachable: librqbit-utp stores u8 (docs/torrent.md)" },
+    # zbus 5 stops reading D-Bus after a header field it does not know. Only
+    # Linux uses D-Bus (Tauri's notification/opener/single-instance plugins
+    # and keepawake pin zbus 5, which has no fixed release yet); Ráfaga ships
+    # for macOS, Windows and Android. zbus 6 is already on the fixed 6.9.
+    # Drop this when the plugins move to a fixed zbus.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 is Linux-only here and has no fixed release; zbus 6 updated to 6.9" },
 ]
 
 [licenses]
