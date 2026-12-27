@@ -7,6 +7,7 @@
 //! is off: Ráfaga's database keeps the metainfo and the file selection, and
 //! a resumed torrent re-checks the pieces already on disk.
 
+mod storage;
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
@@ -233,7 +234,7 @@ struct Inner {
     session: OnceCell<Arc<Session>>,
     /// Own limit each torrent was added with (info hash → bytes/s).
     own_limits: Mutex<HashMap<String, u64>>,
-    /// Bytes torrents charged to the global limiter.
+    /// Bytes torrents fetched (the coordinator turns it into a rate).
     torrent_bytes: Arc<AtomicU64>,
     coordinator: Mutex<Option<tokio::task::JoinHandle<()>>>,
     seed_policy: Arc<Mutex<SeedPolicy>>,
@@ -459,12 +460,10 @@ impl Inner {
                         usage.add(moved.saturating_sub(counted));
                     }
                     counted = counted.max(moved);
-                    // Debt in the shared bucket slows HTTP transfers down.
+                    // The coordinator sets this rate aside in the shared
+                    // bucket, so HTTP transfers share the rest.
                     let got = l.snapshot.fetched_bytes.saturating_sub(fetched);
-                    if got > 0 {
-                        limits.global.reserve(got);
-                        self.torrent_bytes.fetch_add(got, Ordering::Relaxed);
-                    }
+                    self.torrent_bytes.fetch_add(got, Ordering::Relaxed);
                     fetched = fetched.max(l.snapshot.fetched_bytes);
                     (
                         l.download_speed.as_bytes() as f64,
@@ -572,6 +571,7 @@ impl Inner {
                 AddTorrent::from_bytes(info.metainfo.clone()),
                 Some(AddTorrentOptions {
                     only_files: record.only_files.clone(),
+                    storage_factory: Some(self.storage(record, info, dir)),
                     // Resume over what is already on disk (pieces are re-checked).
                     overwrite: true,
                     output_folder: Some(info.output_folder(dir).to_string_lossy().into()),
@@ -597,8 +597,9 @@ impl Inner {
     }
 
     /// Once per second, gives the torrent session its share of the global
-    /// limit (see [`leftover_budget`]). Other transfers are active when the
-    /// shared bucket saw more bytes than torrents charged to it.
+    /// limit (see [`leftover_budget`]) and sets the torrents' measured rate
+    /// aside in the shared bucket. Other transfers are active when the
+    /// bucket saw bytes (torrents do not reserve there).
     fn start_coordinator(&self, session: &Arc<Session>, global: &Arc<RateLimiter>) {
         let mut slot = self.coordinator.lock().unwrap();
         if slot.as_ref().is_some_and(|t| !t.is_finished()) {
@@ -611,7 +612,7 @@ impl Inner {
         let global = global.clone();
         let torrent_bytes = self.torrent_bytes.clone();
         *slot = Some(tokio::spawn(async move {
-            let mut last_total = global.consumed();
+            let mut last_others = global.consumed();
             let mut last_torrent = torrent_bytes.load(Ordering::Relaxed);
             // Seconds since another transfer last reserved bytes: a throttled
             // HTTP download reserves one chunk and then waits, so a quiet
@@ -621,18 +622,22 @@ impl Inner {
             loop {
                 tick.tick().await;
                 let Some(session) = session.upgrade() else {
+                    global.set_external(0);
                     return;
                 };
                 let total = global.consumed();
                 let torrent = torrent_bytes.load(Ordering::Relaxed);
-                let others = (total - last_total).saturating_sub(torrent - last_torrent);
-                (last_total, last_torrent) = (total, torrent);
+                let others = total.saturating_sub(last_others);
+                let torrent_rate = torrent.saturating_sub(last_torrent);
+                (last_others, last_torrent) = (total, torrent);
                 idle = if others > 0 {
                     0
                 } else {
                     idle.saturating_add(1)
                 };
-                set_session_budget(&session, leftover_budget(global.rate(), idle < 3));
+                let budget = leftover_budget(global.rate(), idle < 3);
+                global.set_external(budget.map_or(0, |b| torrent_rate.min(b)));
+                set_session_budget(&session, budget);
             }
         }));
     }
@@ -882,6 +887,7 @@ impl Inner {
                                 paused: true,
                                 overwrite: true,
                                 only_files: record.only_files.clone(),
+                                storage_factory: Some(self.storage(&record, &info, dir)),
                                 output_folder: Some(
                                     info.output_folder(dir).to_string_lossy().into(),
                                 ),
@@ -902,7 +908,29 @@ impl Inner {
                 .await
                 .map_err(err)?;
         }
+        // The unselected files' bytes are only useful to this torrent.
+        let _ =
+            std::fs::remove_dir_all(storage::parts_dir(&self.config.data_dir, &record.info_hash));
         Ok(())
+    }
+
+    /// Storage that keeps unselected files out of the download folder.
+    fn storage(
+        &self,
+        record: &TorrentRecord,
+        info: &TorrentInfo,
+        dir: &Path,
+    ) -> librqbit::storage::BoxStorageFactory {
+        use librqbit::storage::StorageFactoryExt;
+        storage::SplitStorageFactory {
+            output: info.output_folder(dir),
+            parts: storage::parts_dir(&self.config.data_dir, &record.info_hash),
+            selected: record
+                .only_files
+                .as_ref()
+                .map(|f| f.iter().copied().collect()),
+        }
+        .boxed()
     }
 }
 

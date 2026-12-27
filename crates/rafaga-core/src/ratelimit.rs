@@ -27,6 +27,10 @@ pub struct RateLimiter {
     /// Every byte reserved so far (also while unlimited): lets a
     /// coordinator measure how fast the transfers sharing it go.
     consumed: AtomicU64,
+    /// Bytes per second an engine that limits itself (librqbit) is using
+    /// right now; set aside for it instead of charged here (see
+    /// [`RateLimiter::set_external`]).
+    external: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -45,6 +49,7 @@ impl RateLimiter {
                 last: Instant::now(),
             }),
             consumed: AtomicU64::new(0),
+            external: AtomicU64::new(0),
         }
     }
 
@@ -66,6 +71,24 @@ impl RateLimiter {
         b.last = Instant::now();
     }
 
+    /// Sets aside `bytes_per_sec` for an engine that limits itself, so the
+    /// transfers waiting here share only the rest. Charging that engine's
+    /// bytes here instead would arrive in lumps (it reports once a second)
+    /// and every reader behind the lump would wait for all of it, per chunk:
+    /// a single HTTP connection got a quarter of its share that way. The
+    /// others always keep at least half the limit, so a newcomer is never
+    /// shut out while the engine's own budget is being lowered.
+    pub fn set_external(&self, bytes_per_sec: u64) {
+        self.external.store(bytes_per_sec, Ordering::Relaxed);
+    }
+
+    /// The rate the transfers waiting here share.
+    fn effective_rate(&self) -> u64 {
+        let rate = self.rate();
+        let external = self.external.load(Ordering::Relaxed);
+        rate.saturating_sub(external).max(rate / 2).max(1)
+    }
+
     /// Total bytes reserved since creation.
     pub fn consumed(&self) -> u64 {
         self.consumed.load(Ordering::Relaxed)
@@ -74,11 +97,10 @@ impl RateLimiter {
     /// Takes `n` bytes of allowance and returns how long to wait for it.
     pub fn reserve(&self, n: u64) -> Duration {
         self.consumed.fetch_add(n, Ordering::Relaxed);
-        let rate = self.rate();
-        if rate == 0 {
+        if self.rate() == 0 {
             return Duration::ZERO;
         }
-        let rate = rate as f64;
+        let rate = self.effective_rate() as f64;
         let mut b = self.bucket.lock().unwrap();
         let now = Instant::now();
         let burst = (rate * BURST.as_secs_f64()).max(MIN_BURST);
@@ -96,12 +118,12 @@ impl RateLimiter {
 
 /// Download budget for an engine that cannot wait inside the shared bucket
 /// (librqbit limits itself). Alone it gets the whole global limit; while
-/// other transfers are active, half. Its bytes are charged to the bucket,
-/// so a budget that followed the others' measured rate would keep the bucket
-/// in debt, their rate near zero and the budget full: they would starve. A
-/// fixed half also changes rarely, and librqbit grants a new burst on every
-/// change. The cost: when the others are slow for their own reasons, part
-/// of the limit goes unused. `None` = no global limit.
+/// other transfers are active, half. Its measured rate is set aside in the
+/// bucket ([`RateLimiter::set_external`]), so the others share the rest. A
+/// budget that followed the others' measured rate would never give them
+/// room to grow; a fixed half also changes rarely, and librqbit grants a new
+/// burst on every change. The cost: when the others are slow for their own
+/// reasons, part of the limit goes unused. `None` = no global limit.
 pub fn leftover_budget(global: u64, others_active: bool) -> Option<u64> {
     if global == 0 {
         return None;
@@ -158,6 +180,19 @@ mod tests {
         assert_eq!(leftover_budget(1000, false), Some(1000));
         assert_eq!(leftover_budget(1000, true), Some(500));
         assert_eq!(leftover_budget(1, true), Some(1));
+    }
+
+    #[test]
+    fn external_engines_get_their_rate_set_aside() {
+        let l = RateLimiter::new(1000);
+        assert_eq!(l.effective_rate(), 1000);
+        l.set_external(300);
+        assert_eq!(l.effective_rate(), 700);
+        // The others never drop below half.
+        l.set_external(900);
+        assert_eq!(l.effective_rate(), 500);
+        l.set_external(0);
+        assert_eq!(l.effective_rate(), 1000);
     }
 
     #[test]

@@ -50,13 +50,25 @@ async fn downloads_selected_files_of_a_torrent_file() {
     let got = out.path().join("pack");
     assert!(same(&got.join("a.bin"), &seed.root.join("a.bin")));
     assert!(same(&got.join("b.bin"), &seed.root.join("b.bin")));
-    assert!(!same(&got.join("c.bin"), &seed.root.join("c.bin")));
+    // The unselected file is not in the download folder at all: the bytes it
+    // shares with a selected file's pieces go to the app's parts folder.
+    assert!(!got.join("c.bin").exists(), "unselected file created");
+    let c = (0..3)
+        .find(|&i| info.files[i].0.ends_with("c.bin"))
+        .unwrap();
+    let parts = data.path().join("parts").join(&info.info_hash);
+    assert!(parts.join(c.to_string()).exists());
     let v = m.get(id).unwrap();
     assert_eq!(v.status, Status::Completed);
     assert_eq!(v.total_size, Some(2_200_000));
     assert_eq!(v.downloaded, 2_200_000);
     assert_eq!(v.file_path, got);
     assert!(m.engine().usage().view().today >= 2_200_000);
+
+    // Removing it (keeping the files) drops the parts too.
+    m.remove(id, false).await.unwrap();
+    assert!(!parts.exists(), "parts left behind");
+    assert!(got.join("a.bin").exists());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -337,5 +349,12 @@ async fn http_gets_a_share_when_a_torrent_already_uses_the_limit() {
     assert!(
         h_done < t_done,
         "HTTP waited for the torrent: {h_done:?} vs {t_done:?}"
+    );
+    // And it gets about half the limit: 1 MiB at 256 KiB/s = 4 s, so ~7 s.
+    // Charging the torrent's bytes as lumps of debt gave it a quarter
+    // (~10.4 s), which this catches; the slack is for slow CI machines.
+    assert!(
+        h_done.as_secs_f64() < 8.5,
+        "HTTP got less than half: {h_done:?}"
     );
 }
