@@ -185,6 +185,17 @@ impl Manager {
         Ok(())
     }
 
+    /// Queues a download even if it completed (a torrent the user added
+    /// files to).
+    pub fn requeue(self: &Arc<Self>, id: i64) -> Result<()> {
+        if self.is_running(id) {
+            return Ok(());
+        }
+        self.engine.set_status(id, Status::Queued, None)?;
+        self.pump();
+        Ok(())
+    }
+
     /// Starts the best waiting downloads while slots are free.
     pub fn pump(self: &Arc<Self>) {
         if self.closing.load(Ordering::Relaxed) || self.engine.usage().over_cap() {

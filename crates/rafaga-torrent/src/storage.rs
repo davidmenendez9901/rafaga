@@ -8,8 +8,9 @@
 //! qBittorrent's part files, this storage writes unselected files to
 //! `<app data>/parts/<info hash>/<file index>` instead. Their bytes are
 //! still there for hash checks and sharing; the download folder only gets
-//! what the user chose. The selection is fixed when the torrent is added
-//! (the app never changes it later).
+//! what the user chose. When the user skips a file later, or includes it
+//! again, [`FilePool::relocate`] moves it between the two folders (the
+//! torrent is paused meanwhile).
 //!
 //! Files are opened when first read or written and kept in a small pool
 //! ([`FilePool`]), not all at once: a season pack has hundreds of files,
@@ -38,20 +39,57 @@ pub(crate) struct SplitStorageFactory {
     pub parts: PathBuf,
     /// Selected file indices; `None` = all.
     pub selected: Option<HashSet<usize>>,
+    /// The torrent's open files, shared with the runner (which moves them
+    /// when the selection changes) and kept across re-adds.
+    pub pool: Arc<FilePool>,
 }
 
 impl SplitStorageFactory {
     /// Where file `index` lives; `None` for padding files (zeros, never
     /// stored).
     fn path(&self, index: usize, relative: &Path, padding: bool) -> Option<PathBuf> {
-        if padding {
-            None
-        } else if self.selected.as_ref().is_none_or(|s| s.contains(&index)) {
-            Some(self.output.join(relative))
-        } else {
-            Some(self.parts.join(index.to_string()))
-        }
+        (!padding).then(|| {
+            file_path(
+                &self.output,
+                &self.parts,
+                index,
+                relative,
+                self.selected.as_ref().is_none_or(|s| s.contains(&index)),
+            )
+        })
     }
+}
+
+/// Where file `index` lives: in the download folder when selected, else in
+/// the torrent's parts folder.
+pub(crate) fn file_path(
+    output: &Path,
+    parts: &Path,
+    index: usize,
+    relative: &Path,
+    selected: bool,
+) -> PathBuf {
+    if selected {
+        output.join(relative)
+    } else {
+        parts.join(index.to_string())
+    }
+}
+
+/// Moves a file, also across disks (copy, then delete). Nothing to do if it
+/// does not exist yet.
+pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    if from == to || !from.exists() {
+        return Ok(());
+    }
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    if std::fs::rename(from, to).is_err() {
+        std::fs::copy(from, to)?;
+        std::fs::remove_file(from)?;
+    }
+    Ok(())
 }
 
 impl StorageFactory for SplitStorageFactory {
@@ -68,10 +106,11 @@ impl StorageFactory for SplitStorageFactory {
             .enumerate()
             .map(|(i, f)| self.path(i, &f.relative_filename, f.attrs.padding))
             .collect();
+        self.pool.reset(paths);
         Ok(SplitStorage {
             output: self.output.clone(),
             parts: self.parts.clone(),
-            files: FilePool::new(paths),
+            files: self.pool.clone(),
         })
     }
 
@@ -83,7 +122,7 @@ impl StorageFactory for SplitStorageFactory {
 pub(crate) struct SplitStorage {
     output: PathBuf,
     parts: PathBuf,
-    files: FilePool,
+    files: Arc<FilePool>,
 }
 
 /// How many of a torrent's files stay open at once.
@@ -93,16 +132,17 @@ const OPEN_FILES: usize = 32;
 /// number; the least recently used one is closed to make room. Handles are
 /// shared (`Arc`), so a file closed here while another thread still reads
 /// it closes when that read ends.
+#[derive(Default)]
 pub(crate) struct FilePool {
-    /// Where each file lives, by index; `None` for padding (zeros, never
-    /// stored).
-    paths: Vec<Option<PathBuf>>,
     capacity: usize,
     open: Mutex<Open>,
 }
 
 #[derive(Default)]
 struct Open {
+    /// Where each file lives, by index; `None` for padding (zeros, never
+    /// stored).
+    paths: Vec<Option<PathBuf>>,
     files: HashMap<usize, (Arc<File>, u64)>,
     tick: u64,
 }
@@ -114,23 +154,42 @@ impl FilePool {
 
     pub(crate) fn with_capacity(paths: Vec<Option<PathBuf>>, capacity: usize) -> Self {
         Self {
-            paths,
             capacity: capacity.max(1),
-            open: Mutex::default(),
+            open: Mutex::new(Open {
+                paths,
+                ..Default::default()
+            }),
         }
     }
 
-    pub(crate) fn path(&self, id: usize) -> anyhow::Result<Option<&PathBuf>> {
-        Ok(self.paths.get(id).context("no such file")?.as_ref())
+    fn lock(&self) -> std::sync::MutexGuard<'_, Open> {
+        self.open.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// New paths (the torrent was added again); closes every file.
+    pub(crate) fn reset(&self, paths: Vec<Option<PathBuf>>) {
+        let mut open = self.lock();
+        open.files.clear();
+        open.paths = paths;
+    }
+
+    /// Whether the torrent was added this session (the paths are known).
+    pub(crate) fn is_set(&self) -> bool {
+        !self.lock().paths.is_empty()
+    }
+
+    pub(crate) fn path(&self, id: usize) -> anyhow::Result<Option<PathBuf>> {
+        Ok(self.lock().paths.get(id).context("no such file")?.clone())
     }
 
     /// Creates the folders every file needs (opens nothing).
     pub(crate) fn create_dirs(&self) -> anyhow::Result<()> {
-        let dirs: HashSet<&Path> = self
+        let dirs: HashSet<PathBuf> = self
+            .lock()
             .paths
             .iter()
             .flatten()
-            .filter_map(|p| p.parent())
+            .filter_map(|p| p.parent().map(Path::to_path_buf))
             .collect();
         for dir in dirs {
             std::fs::create_dir_all(dir)?;
@@ -138,13 +197,26 @@ impl FilePool {
         Ok(())
     }
 
+    /// Moves file `id` to `to` (closing it first) and uses it there from now
+    /// on. Padding stays where it is (nowhere).
+    pub(crate) fn relocate(&self, id: usize, to: PathBuf) -> std::io::Result<()> {
+        let mut open = self.lock();
+        let Some(Some(from)) = open.paths.get(id).cloned() else {
+            return Ok(());
+        };
+        open.files.remove(&id);
+        move_file(&from, &to)?;
+        open.paths[id] = Some(to);
+        Ok(())
+    }
+
     /// File `id`, opened (and created if missing) on first use; `None` for
     /// padding.
     pub(crate) fn get(&self, id: usize) -> anyhow::Result<Option<Arc<File>>> {
-        let Some(path) = self.path(id)? else {
+        let mut open = self.lock();
+        let Some(path) = open.paths.get(id).context("no such file")?.clone() else {
             return Ok(None);
         };
-        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
         open.tick += 1;
         let tick = open.tick;
         if let Some((file, used)) = open.files.get_mut(&id) {
@@ -171,7 +243,7 @@ impl FilePool {
                 .truncate(false)
                 .read(true)
                 .write(true)
-                .open(path)
+                .open(&path)
                 .with_context(|| format!("error opening {path:?}"))?,
         );
         open.files.insert(id, (file.clone(), tick));
@@ -181,13 +253,12 @@ impl FilePool {
     /// Closes file `id` (before deleting it: Windows refuses to delete an
     /// open file).
     pub(crate) fn close(&self, id: usize) {
-        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
-        open.files.remove(&id);
+        self.lock().files.remove(&id);
     }
 
     #[cfg(test)]
     pub(crate) fn open_count(&self) -> usize {
-        self.open.lock().unwrap().files.len()
+        self.lock().files.len()
     }
 }
 
@@ -222,7 +293,7 @@ impl TorrentStorage for SplitStorage {
             return Ok(());
         };
         self.files.close(file_id);
-        match std::fs::remove_file(path) {
+        match std::fs::remove_file(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             r => r?,
         }
@@ -252,10 +323,11 @@ impl TorrentStorage for SplitStorage {
     }
 
     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
+        // Same pool: the runner relocates files through it.
         Ok(Box::new(Self {
             output: self.output.clone(),
             parts: self.parts.clone(),
-            files: FilePool::with_capacity(self.files.paths.clone(), self.files.capacity),
+            files: self.files.clone(),
         }))
     }
 }
@@ -310,6 +382,7 @@ mod tests {
             output: "/dl/Show".into(),
             parts: "/data/parts/abc".into(),
             selected: Some([0, 2].into()),
+            pool: Default::default(),
         };
         assert_eq!(
             f.path(0, Path::new("video.mkv"), false),
@@ -355,5 +428,29 @@ mod tests {
         assert!(pool.get(200).unwrap().is_none(), "padding is never opened");
         pool.close(3);
         std::fs::remove_file(dir.path().join("s3/e3.bin")).unwrap();
+    }
+
+    #[test]
+    fn relocated_files_keep_their_bytes_and_are_used_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let shown = dir.path().join("dl/Show/S01/e1.mkv");
+        let part = dir.path().join("parts/abc/0");
+        let pool = FilePool::with_capacity(vec![Some(shown.clone()), None], 4);
+        write_at(&pool.get(0).unwrap().unwrap(), 3, b"abc").unwrap();
+        // Skipped: out of the download folder, into the parts folder.
+        pool.relocate(0, part.clone()).unwrap();
+        assert!(!shown.exists());
+        assert_eq!(std::fs::read(&part).unwrap(), b"\0\0\0abc");
+        write_at(&pool.get(0).unwrap().unwrap(), 0, b"xyz").unwrap();
+        // Included again: back, with what arrived meanwhile.
+        pool.relocate(0, shown.clone()).unwrap();
+        assert!(!part.exists());
+        assert_eq!(std::fs::read(&shown).unwrap(), b"xyzabc");
+        assert_eq!(pool.path(0).unwrap(), Some(shown));
+        // Padding and files never written are fine.
+        pool.relocate(1, dir.path().join("x")).unwrap();
+        let fresh = FilePool::with_capacity(vec![Some(dir.path().join("none"))], 4);
+        fresh.relocate(0, dir.path().join("moved")).unwrap();
+        assert_eq!(fresh.path(0).unwrap(), Some(dir.path().join("moved")));
     }
 }

@@ -60,3 +60,16 @@ It passes repeatedly in about 1.5 s.
 Unchanged in scope; the shared limiter is the coordinator above (budget
 split + debt charging) rather than a per-read hook, which librqbit does not
 offer.
+
+## Changing the selection later (2026-12-29)
+
+The user can skip or include files after adding a torrent (per-file view in
+the desktop list). The torrent is paused, `FilePool::relocate` moves each
+changed file between the download folder and `parts/<info hash>/<index>`
+(keeping its bytes; librqbit's verified pieces stay valid because the bytes
+move with the file), librqbit's `update_only_files` gets the new set, and the
+torrent resumes. "Download in order" is not a librqbit feature: the runner
+passes only the next two missing selected files (by name) as `only_files` and
+advances as they complete; completion is judged on the user's whole
+selection, not on librqbit's `finished`.
+

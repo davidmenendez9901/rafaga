@@ -88,6 +88,31 @@ pub struct TorrentPreview {
     pub total_size: u64,
 }
 
+/// One file of a torrent in the list, for the per-file view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TorrentFileState {
+    /// Index in the torrent (what a selection refers to).
+    pub index: usize,
+    /// Path inside the torrent, with `/` between folders.
+    pub path: String,
+    pub size: u64,
+    /// Verified bytes (as of the last run if it is not running).
+    pub done: u64,
+    pub selected: bool,
+}
+
+/// A torrent's files, for the per-file view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TorrentFiles {
+    /// False until a magnet's file list is known.
+    pub known: bool,
+    /// Downloads the selected files one after another.
+    pub in_order: bool,
+    pub files: Vec<TorrentFileState>,
+}
+
 #[cfg(any(feature = "torrent", test))]
 fn read_torrent_file(path: &Path) -> Result<Vec<u8>, String> {
     let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -133,6 +158,9 @@ mod enabled {
         /// Metadata fetched for the add dialog, by info hash, so adding the
         /// magnet does not ask the peers again.
         resolved: Mutex<HashMap<String, Vec<u8>>>,
+        /// One selection change at a time (each pauses, moves files and
+        /// resumes).
+        selecting: tokio::sync::Mutex<()>,
     }
 
     impl Torrents {
@@ -146,6 +174,7 @@ mod enabled {
             Arc::new(Self {
                 runner,
                 resolved: Mutex::default(),
+                selecting: tokio::sync::Mutex::new(()),
             })
         }
 
@@ -211,6 +240,167 @@ mod enabled {
                 });
             }
             Ok(())
+        }
+
+        /// A torrent's files with their progress and whether each is
+        /// selected.
+        pub fn files(&self, manager: &Manager, id: i64) -> Result<TorrentFiles, String> {
+            let db = manager.engine().db();
+            let record = db
+                .torrent(id)
+                .map_err(|e| e.to_string())?
+                .ok_or("not a torrent")?;
+            let d = db.get(id).map_err(|e| e.to_string())?.ok_or("not found")?;
+            let Some(bytes) = &record.metainfo else {
+                return Ok(TorrentFiles {
+                    known: false,
+                    in_order: record.sequential,
+                    files: Vec::new(),
+                });
+            };
+            let info = parse_torrent(bytes).map_err(|e| e.to_string())?;
+            let progress = self
+                .runner
+                .file_progress(&record.info_hash)
+                .or(record.file_progress)
+                .unwrap_or_default();
+            let completed = d.status == rafaga_core::db::Status::Completed;
+            let only = record.only_files.as_deref();
+            let files = info
+                .files
+                .iter()
+                .enumerate()
+                .map(|(index, (path, size))| {
+                    let selected = only.is_none_or(|f| f.contains(&index));
+                    let done = if completed && selected {
+                        *size
+                    } else {
+                        progress.get(index).copied().unwrap_or(0).min(*size)
+                    };
+                    TorrentFileState {
+                        index,
+                        path: path
+                            .components()
+                            .map(|c| c.as_os_str().to_string_lossy())
+                            .collect::<Vec<_>>()
+                            .join("/"),
+                        size: *size,
+                        done,
+                        selected,
+                    }
+                })
+                .collect();
+            Ok(TorrentFiles {
+                known: true,
+                in_order: record.sequential,
+                files,
+            })
+        }
+
+        /// Downloads only these files from now on. Skipped files move to
+        /// the app's parts folder (what was downloaded is kept); included
+        /// ones come back to the download folder. A running torrent is
+        /// paused meanwhile; a completed one downloads again if a new file
+        /// needs it. Files already complete cannot be skipped.
+        pub async fn select(
+            &self,
+            manager: &Arc<Manager>,
+            id: i64,
+            only_files: Vec<usize>,
+        ) -> Result<(), String> {
+            let _one = self.selecting.lock().await;
+            let current = self.files(manager, id)?;
+            if !current.known {
+                return Err("the file list is not known yet".into());
+            }
+            let count = current.files.len();
+            let mut only = only_files;
+            only.sort_unstable();
+            only.dedup();
+            if only.is_empty() {
+                return Err("choose at least one file".into());
+            }
+            if only.iter().any(|&i| i >= count) {
+                return Err("no such file in this torrent".into());
+            }
+            let skips_complete = current
+                .files
+                .iter()
+                .any(|f| f.selected && f.size > 0 && f.done >= f.size && !only.contains(&f.index));
+            if skips_complete {
+                return Err("a file already downloaded cannot be skipped".into());
+            }
+            let db = manager.engine().db();
+            let d = db.get(id).map_err(|e| e.to_string())?.ok_or("not found")?;
+            use rafaga_core::db::Status;
+            let was = d.status;
+            manager.pause(id).await.map_err(|e| e.to_string())?;
+            let record = db
+                .torrent(id)
+                .map_err(|e| e.to_string())?
+                .ok_or("not a torrent")?;
+            if was == Status::Completed {
+                self.runner.stop_seeding_and_wait(&record.info_hash).await;
+            }
+            let selection = (only.len() < count).then_some(only);
+            let result = self
+                .runner
+                .select_files(&record, &d.file_path, selection.as_deref())
+                .await;
+            let sel = match result {
+                Ok(sel) => sel,
+                Err(e) => {
+                    // Leave it as it was.
+                    if matches!(was, Status::Downloading | Status::Queued) {
+                        let _ = manager.start(id);
+                    }
+                    return Err(e.to_string());
+                }
+            };
+            db.set_torrent_selection(id, selection.as_deref(), sel.total, sel.downloaded)
+                .map_err(|e| e.to_string())?;
+            match was {
+                Status::Downloading | Status::Queued => manager.start(id),
+                Status::Completed if sel.downloaded < sel.total => manager.requeue(id),
+                _ => Ok(()),
+            }
+            .map_err(|e| e.to_string())
+        }
+
+        /// Download the selected files one after another, or all at once.
+        pub fn set_in_order(&self, manager: &Manager, id: i64, on: bool) -> Result<(), String> {
+            let db = manager.engine().db();
+            let record = db
+                .torrent(id)
+                .map_err(|e| e.to_string())?
+                .ok_or("not a torrent")?;
+            db.set_torrent_sequential(id, on)
+                .map_err(|e| e.to_string())?;
+            self.runner.set_in_order(&record.info_hash, on);
+            Ok(())
+        }
+
+        /// Where a selected file of the torrent is on disk.
+        pub fn file_path(
+            &self,
+            manager: &Manager,
+            id: i64,
+            index: usize,
+        ) -> Result<PathBuf, String> {
+            let db = manager.engine().db();
+            let record = db
+                .torrent(id)
+                .map_err(|e| e.to_string())?
+                .ok_or("not a torrent")?;
+            let d = db.get(id).map_err(|e| e.to_string())?.ok_or("not found")?;
+            let bytes = record.metainfo.ok_or("the file list is not known yet")?;
+            let info = parse_torrent(&bytes).map_err(|e| e.to_string())?;
+            let (relative, _) = info.files.get(index).ok_or("no such file")?;
+            if record.only_files.is_some_and(|f| !f.contains(&index)) {
+                return Err("this file is skipped".into());
+            }
+            let dir = d.file_path.parent().ok_or("no download folder")?;
+            Ok(info.output_folder(dir).join(relative))
         }
 
         async fn info(&self, source: &TorrentSource) -> Result<TorrentInfo, String> {

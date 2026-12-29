@@ -191,6 +191,11 @@ export const api = {
   inspectTorrent: (source: TorrentSource) => invoke<TorrentPreview>("inspect_torrent", { source }),
   addTorrent: (source: TorrentSource, dir: string, onlyFiles: number[] | null, start: boolean) =>
     invoke<number>("add_torrent", { source, dir, onlyFiles, start }),
+  torrentFiles: (id: number) => invoke<TorrentFilesView>("torrent_files", { id }),
+  setTorrentFiles: (id: number, onlyFiles: number[]) => invoke<void>("set_torrent_files", { id, onlyFiles }),
+  setTorrentInOrder: (id: number, on: boolean) => invoke<void>("set_torrent_in_order", { id, on }),
+  openTorrentFile: (id: number, index: number, reveal: boolean) =>
+    invoke<void>("open_torrent_file", { id, index, reveal }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
 };
@@ -226,6 +231,25 @@ export interface TorrentPreview {
   name: string;
   files: { path: string; size: number }[];
   totalSize: number;
+}
+
+/** One file of a torrent in the list. */
+export interface TorrentFileState {
+  /** Index in the torrent (what a selection refers to). */
+  index: number;
+  /** Path inside the torrent, with "/" between folders. */
+  path: string;
+  size: number;
+  /** Verified bytes (as of the last run while it is not running). */
+  done: number;
+  selected: boolean;
+}
+
+export interface TorrentFilesView {
+  /** False until a magnet's file list is known. */
+  known: boolean;
+  inOrder: boolean;
+  files: TorrentFileState[];
 }
 
 /** Torrents were opened with the app: fetch them with `takePendingTorrents`. */

@@ -8,7 +8,7 @@
 //! a resumed torrent re-checks the pieces already on disk.
 
 mod storage;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use librqbit::dht::{DhtPersistenceConfig, Id20};
 use librqbit::limits::LimitsConfig;
 use librqbit::{
     AddTorrent, AddTorrentOptions, AddTorrentResponse, ListenerMode, ListenerOptions, Magnet,
-    ManagedTorrent, Session, SessionOptions, ValidatedTorrentMetaV1Info,
+    ManagedTorrent, PeerConnectionOptions, Session, SessionOptions, ValidatedTorrentMetaV1Info,
 };
 use rafaga_core::datasaver::Usage;
 use rafaga_core::db::{SeedState, TorrentRecord};
@@ -61,6 +61,53 @@ impl Config {
             seed_tick: Duration::from_secs(5),
         }
     }
+}
+
+/// How long a connected peer may stay silent before it is dropped. librqbit
+/// waits 10 s, then retries the peer after 10 s, 1 min, 6 min, 36 min… In a
+/// small swarm, peers that keep us choked for a while (normal: they serve
+/// others first) were all dropped within a minute and the torrent sat at 0
+/// connections. Other clients wait about two minutes (keep-alives come
+/// every two minutes).
+const PEER_SILENCE: Duration = Duration::from_secs(150);
+
+fn peer_opts() -> Option<PeerConnectionOptions> {
+    Some(PeerConnectionOptions {
+        read_write_timeout: Some(PEER_SILENCE),
+        ..Default::default()
+    })
+}
+
+/// Files fetched at once when a torrent downloads in order: the next one
+/// starts while the last pieces of the current one trickle in.
+const IN_ORDER: usize = 2;
+
+/// The selected files (`wanted`, in download order) not complete yet.
+fn missing_files(wanted: &[usize], progress: &[u64], files: &[(PathBuf, u64)]) -> Vec<usize> {
+    wanted
+        .iter()
+        .copied()
+        .filter(|&i| progress.get(i).copied().unwrap_or(0) < files[i].1)
+        .collect()
+}
+
+/// What librqbit should fetch: every selected file, or in order only the
+/// next [`IN_ORDER`] missing ones. Never nothing (librqbit refuses it).
+fn files_to_fetch(missing: &[usize], all: &HashSet<usize>, in_order: bool) -> HashSet<usize> {
+    if in_order && !missing.is_empty() {
+        missing.iter().take(IN_ORDER).copied().collect()
+    } else {
+        all.clone()
+    }
+}
+
+/// What the selection becomes after the user skips or includes files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Selected {
+    /// Size of the selected files.
+    pub total: u64,
+    /// Verified bytes of them, as far as known.
+    pub downloaded: u64,
 }
 
 /// When a completed torrent stops sharing with other peers.
@@ -148,7 +195,8 @@ impl TorrentInfo {
         }
     }
 
-    fn output_folder(&self, dir: &Path) -> PathBuf {
+    /// The folder the files' paths are relative to.
+    pub fn output_folder(&self, dir: &Path) -> PathBuf {
         if self.files.len() == 1 {
             dir.to_path_buf()
         } else {
@@ -243,6 +291,13 @@ struct Inner {
     seeders: Arc<Mutex<HashMap<String, CancellationToken>>>,
     /// The app is closing: seeders stop without recording anything.
     closing: CancellationToken,
+    /// Each torrent's files (info hash → pool), shared with its storage so
+    /// skipped and included files can be moved while it is loaded.
+    pools: Mutex<HashMap<String, Arc<storage::FilePool>>>,
+    /// Verified bytes per file of torrents run this session (info hash).
+    file_progress: Mutex<HashMap<String, Vec<u64>>>,
+    /// Torrents downloading their files in order (info hash).
+    in_order: Mutex<HashSet<String>>,
 }
 
 impl LibrqbitRunner {
@@ -257,6 +312,9 @@ impl LibrqbitRunner {
                 seed_policy: Arc::new(Mutex::new(SeedPolicy::default())),
                 seeders: Default::default(),
                 closing: CancellationToken::new(),
+                pools: Default::default(),
+                file_progress: Default::default(),
+                in_order: Default::default(),
             }),
         }
     }
@@ -270,6 +328,56 @@ impl LibrqbitRunner {
     /// Applies to running seeders at their next check.
     pub fn set_seed_policy(&self, policy: SeedPolicy) {
         *self.inner.seed_policy.lock().unwrap() = policy;
+    }
+
+    /// Verified bytes of each file (torrent order), if the torrent ran this
+    /// session.
+    pub fn file_progress(&self, info_hash: &str) -> Option<Vec<u64>> {
+        self.inner
+            .file_progress
+            .lock()
+            .unwrap()
+            .get(info_hash)
+            .cloned()
+    }
+
+    /// Download the selected files one after another (applies while
+    /// running too).
+    pub fn set_in_order(&self, info_hash: &str, on: bool) {
+        let mut set = self.inner.in_order.lock().unwrap();
+        if on {
+            set.insert(info_hash.to_owned());
+        } else {
+            set.remove(info_hash);
+        }
+    }
+
+    /// Changes which files are downloaded (`None` = all): moves the files
+    /// that were skipped out of the download folder into the torrent's
+    /// parts folder, and the ones included again back, keeping what was
+    /// downloaded. The torrent must not be running (pause it first); if it
+    /// is loaded, it is paused meanwhile. The caller stores the selection.
+    pub async fn select_files(
+        &self,
+        record: &TorrentRecord,
+        file_path: &Path,
+        only_files: Option<&[usize]>,
+    ) -> Result<Selected> {
+        self.inner.select_files(record, file_path, only_files).await
+    }
+
+    /// Stops sharing (if it is) and waits until the torrent is no longer
+    /// seeding, so it can run again.
+    pub async fn stop_seeding_and_wait(&self, info_hash: &str) {
+        if !self.stop_seeding(info_hash) {
+            return;
+        }
+        for _ in 0..200 {
+            if !self.inner.seeders.lock().unwrap().contains_key(info_hash) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     /// The user stopped sharing this torrent; it will not seed again.
@@ -356,6 +464,7 @@ impl Inner {
                 Some(AddTorrentOptions {
                     list_only: true,
                     initial_peers: self.initial_peers(),
+                    peer_opts: peer_opts(),
                     ..Default::default()
                 }),
             )
@@ -410,16 +519,35 @@ impl Inner {
         let total = info.selected_size(only.as_deref());
         db.set_torrent_metainfo(id, &info.metainfo, &info.root_in(&dir), total)?;
 
+        let hash = record.info_hash.clone();
+        {
+            let mut in_order = self.in_order.lock().unwrap();
+            if record.sequential {
+                in_order.insert(hash.clone());
+            } else {
+                in_order.remove(&hash);
+            }
+        }
+        // Selected files in name order (the order "in order" follows).
+        let mut wanted: Vec<usize> = (0..info.files.len())
+            .filter(|i| only.as_deref().is_none_or(|f| f.contains(i)))
+            .collect();
+        wanted.sort_by(|a, b| info.files[*a].0.cmp(&info.files[*b].0));
+        let all_wanted: HashSet<usize> = wanted.iter().copied().collect();
+        // What librqbit is told to fetch: in order, the next files missing
+        // as of the last run, from the start (not a second later).
+        let known = record.file_progress.clone().unwrap_or_default();
+        let mut asked = files_to_fetch(
+            &missing_files(&wanted, &known, &info.files),
+            &all_wanted,
+            record.sequential,
+        );
+        let mut ticks = 0u32;
         let own = limits.own.rate();
         self.start_coordinator(&session, &limits.global);
         let mut handle = match self.managed(&record.info_hash) {
             Some(h) if self.applied_own(&record.info_hash) == Some(own) => {
-                if let Some(files) = &only {
-                    session
-                        .update_only_files(&h, &files.iter().copied().collect())
-                        .await
-                        .map_err(err)?;
-                }
+                session.update_only_files(&h, &asked).await.map_err(err)?;
                 if h.is_paused() {
                     session.unpause(&h).await.map_err(err)?;
                 }
@@ -432,7 +560,9 @@ impl Inner {
                         .await
                         .map_err(err)?;
                 }
-                self.add(&session, &record, &info, &dir, own, false).await?
+                let fetch = Some(asked.iter().copied().collect());
+                self.add(&session, &record, &info, &dir, own, false, fetch)
+                    .await?
             }
         };
 
@@ -453,6 +583,7 @@ impl Inner {
             if let Some(e) = &stats.error {
                 return Err(Error::Torrent(e.clone()));
             }
+            ticks = ticks.wrapping_add(1);
             let (speed, peers) = match &stats.live {
                 Some(l) => {
                     let moved = l.snapshot.fetched_bytes + l.snapshot.uploaded_bytes;
@@ -484,6 +615,7 @@ impl Inner {
             // While files on disk are re-checked the count starts at zero;
             // keep showing what was saved until the check is over.
             let checking = matches!(stats.state, TorrentStatsState::Initializing { .. });
+            let missing = missing_files(&wanted, &stats.file_progress, &info.files);
             if !checking {
                 progress(TorrentProgress {
                     downloaded: downloaded.min(total),
@@ -491,8 +623,27 @@ impl Inner {
                     speed,
                     peers,
                 });
+                self.file_progress
+                    .lock()
+                    .unwrap()
+                    .insert(hash.clone(), stats.file_progress.clone());
+                if ticks.is_multiple_of(30) || stopped || stats.finished {
+                    let _ = db.set_torrent_file_progress(id, &stats.file_progress);
+                }
+                // In order: only the next few missing files.
+                let in_order = self.in_order.lock().unwrap().contains(&hash);
+                let next = files_to_fetch(&missing, &all_wanted, in_order);
+                if !next.is_empty() && next != asked && !stopped {
+                    session
+                        .update_only_files(&handle, &next)
+                        .await
+                        .map_err(err)?;
+                    asked = next;
+                }
             }
-            if stats.finished {
+            // `finished` covers what librqbit was asked for: in order, that
+            // is only the next files.
+            if stats.finished && !checking && missing.is_empty() {
                 let policy = *self.seed_policy.lock().unwrap();
                 if policy.reached(&record.seed, total) || record.seed.done {
                     session.pause(&handle).await.map_err(err)?;
@@ -537,8 +688,9 @@ impl Inner {
                     .delete(TorrentIdOrHash::Id(handle.id()), false)
                     .await
                     .map_err(err)?;
+                let fetch = Some(asked.iter().copied().collect());
                 handle = self
-                    .add(&session, &record, &info, &dir, own_now, false)
+                    .add(&session, &record, &info, &dir, own_now, false, fetch)
                     .await?;
                 counted = 0;
                 fetched = 0;
@@ -550,6 +702,10 @@ impl Inner {
         self.own_limits.lock().unwrap().get(info_hash).copied()
     }
 
+    /// Adds the torrent to the session. `fetch` is what librqbit downloads
+    /// (the selection, or the next files when in order); where files live
+    /// follows the record's selection.
+    #[allow(clippy::too_many_arguments)]
     async fn add(
         &self,
         session: &Arc<Session>,
@@ -558,6 +714,7 @@ impl Inner {
         dir: &Path,
         own: u64,
         paused: bool,
+        fetch: Option<Vec<usize>>,
     ) -> Result<Arc<ManagedTorrent>> {
         // A stored magnet's metainfo has no tracker list: keep the magnet's.
         let trackers = record
@@ -570,12 +727,13 @@ impl Inner {
             .add_torrent(
                 AddTorrent::from_bytes(info.metainfo.clone()),
                 Some(AddTorrentOptions {
-                    only_files: record.only_files.clone(),
+                    only_files: fetch,
                     storage_factory: Some(self.storage(record, info, dir)),
                     // Resume over what is already on disk (pieces are re-checked).
                     overwrite: true,
                     output_folder: Some(info.output_folder(dir).to_string_lossy().into()),
                     initial_peers: self.initial_peers(),
+                    peer_opts: peer_opts(),
                     trackers,
                     ratelimits: LimitsConfig {
                         download_bps: u32::try_from(own).ok().and_then(NonZeroU32::new),
@@ -854,7 +1012,11 @@ impl Inner {
         let session = self.session().await?.clone();
         let handle = match self.managed(&record.info_hash) {
             Some(h) => h,
-            None => self.add(&session, record, info, dir, 0, true).await?,
+            None => {
+                let fetch = record.only_files.clone();
+                self.add(&session, record, info, dir, 0, true, fetch)
+                    .await?
+            }
         };
         handle.wait_until_initialized().await.map_err(err)?;
         if !handle.stats().finished {
@@ -911,6 +1073,9 @@ impl Inner {
         // The unselected files' bytes are only useful to this torrent.
         let _ =
             std::fs::remove_dir_all(storage::parts_dir(&self.config.data_dir, &record.info_hash));
+        self.pools.lock().unwrap().remove(&record.info_hash);
+        self.file_progress.lock().unwrap().remove(&record.info_hash);
+        self.in_order.lock().unwrap().remove(&record.info_hash);
         Ok(())
     }
 
@@ -929,8 +1094,91 @@ impl Inner {
                 .only_files
                 .as_ref()
                 .map(|f| f.iter().copied().collect()),
+            pool: self.pool(&record.info_hash),
         }
         .boxed()
+    }
+
+    fn pool(&self, info_hash: &str) -> Arc<storage::FilePool> {
+        self.pools
+            .lock()
+            .unwrap()
+            .entry(info_hash.to_owned())
+            .or_insert_with(|| Arc::new(storage::FilePool::new(Vec::new())))
+            .clone()
+    }
+
+    async fn select_files(
+        &self,
+        record: &TorrentRecord,
+        file_path: &Path,
+        only_files: Option<&[usize]>,
+    ) -> Result<Selected> {
+        let bytes = record
+            .metainfo
+            .as_deref()
+            .ok_or_else(|| Error::Torrent("the file list is not known yet".into()))?;
+        let info = parse_torrent(bytes)?;
+        let count = info.files.len();
+        let new: HashSet<usize> = match only_files {
+            Some(f) => f.iter().copied().collect(),
+            None => (0..count).collect(),
+        };
+        if new.is_empty() {
+            return Err(Error::Torrent("choose at least one file".into()));
+        }
+        if new.iter().any(|&i| i >= count) {
+            return Err(Error::Torrent("no such file in this torrent".into()));
+        }
+        let old: HashSet<usize> = match &record.only_files {
+            Some(f) => f.iter().copied().collect(),
+            None => (0..count).collect(),
+        };
+        let dir = file_path
+            .parent()
+            .ok_or_else(|| Error::Torrent("no download folder".into()))?;
+        let output = info.output_folder(dir);
+        let parts = storage::parts_dir(&self.config.data_dir, &record.info_hash);
+        let handle = self.managed(&record.info_hash);
+        if let (Some(h), Some(session)) = (&handle, self.session.get())
+            && !h.is_paused()
+        {
+            session.pause(h).await.map_err(err)?;
+        }
+        let pool = self.pool(&record.info_hash);
+        let loaded = pool.is_set();
+        for i in 0..count {
+            let (was, is) = (old.contains(&i), new.contains(&i));
+            if was == is {
+                continue;
+            }
+            let relative = &info.files[i].0;
+            let to = storage::file_path(&output, &parts, i, relative, is);
+            let moved = if loaded {
+                pool.relocate(i, to)
+            } else {
+                let from = storage::file_path(&output, &parts, i, relative, was);
+                storage::move_file(&from, &to)
+            };
+            moved.map_err(|e| Error::Torrent(format!("could not move {relative:?}: {e}")))?;
+        }
+        if let (Some(h), Some(session)) = (&handle, self.session.get()) {
+            session.update_only_files(h, &new).await.map_err(err)?;
+        }
+        let known = self
+            .file_progress
+            .lock()
+            .unwrap()
+            .get(&record.info_hash)
+            .cloned()
+            .or_else(|| record.file_progress.clone())
+            .unwrap_or_default();
+        let total = new.iter().map(|&i| info.files[i].1).sum();
+        let downloaded = new
+            .iter()
+            .map(|&i| known.get(i).copied().unwrap_or(0).min(info.files[i].1))
+            .sum();
+        Ok(Selected { total, downloaded })
     }
 }
 
@@ -982,6 +1230,28 @@ mod tests {
             metainfo: Vec::new(),
         };
         assert_eq!(multi.root_in(Path::new("/dl")), Path::new("/dl/abc"));
+    }
+
+    #[test]
+    fn in_order_fetches_the_next_missing_files_by_name() {
+        // Torrent order differs from name order.
+        let files: Vec<(PathBuf, u64)> = [("E3", 10), ("E1", 10), ("E4", 10), ("E2", 10)]
+            .iter()
+            .map(|(n, l)| (PathBuf::from(n), *l))
+            .collect();
+        let mut wanted: Vec<usize> = vec![0, 1, 3]; // E4 skipped
+        wanted.sort_by(|a, b| files[*a].0.cmp(&files[*b].0));
+        assert_eq!(wanted, vec![1, 3, 0]); // E1, E2, E3
+        let all: HashSet<usize> = wanted.iter().copied().collect();
+        let fetch = |progress: &[u64], in_order| {
+            files_to_fetch(&missing_files(&wanted, progress, &files), &all, in_order)
+        };
+        assert_eq!(fetch(&[], true), HashSet::from([1, 3]));
+        assert_eq!(fetch(&[0, 10, 0, 4], true), HashSet::from([3, 0]));
+        assert_eq!(fetch(&[3, 10, 10, 10], true), HashSet::from([0]));
+        assert_eq!(fetch(&[], false), all);
+        // All done: still a non-empty set.
+        assert_eq!(fetch(&[10, 10, 0, 10], true), all);
     }
 
     #[test]

@@ -6,7 +6,7 @@ use rafaga_core::{AddOptions, DownloadView, Manager};
 use tauri::State;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::torrents::{TorrentPreview, TorrentSource};
+use crate::torrents::{TorrentFiles, TorrentPreview, TorrentSource};
 use crate::{AppState, Settings};
 
 /// Errors cross the IPC boundary as plain messages.
@@ -355,6 +355,77 @@ pub fn add_torrent(
     #[cfg(not(feature = "torrent"))]
     {
         let _ = (state, source, dir, only_files, start);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
+}
+
+/// A torrent's files, their progress and whether each is downloaded.
+#[tauri::command]
+pub fn torrent_files(state: State<'_, AppState>, id: i64) -> CmdResult<TorrentFiles> {
+    #[cfg(feature = "torrent")]
+    return state.torrents.files(&state.manager, id);
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, id);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
+}
+
+/// Downloads only these files of a torrent from now on (skipped ones move
+/// out of the download folder, keeping what was downloaded).
+#[tauri::command]
+pub async fn set_torrent_files(
+    state: State<'_, AppState>,
+    id: i64,
+    only_files: Vec<usize>,
+) -> CmdResult<()> {
+    #[cfg(feature = "torrent")]
+    return state.torrents.select(&state.manager, id, only_files).await;
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, id, only_files);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
+}
+
+/// Downloads a torrent's files one after another, or all at once.
+#[tauri::command]
+pub fn set_torrent_in_order(state: State<'_, AppState>, id: i64, on: bool) -> CmdResult<()> {
+    #[cfg(feature = "torrent")]
+    return state.torrents.set_in_order(&state.manager, id, on);
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (state, id, on);
+        Err(err(rafaga_core::Error::NoTorrentSupport))
+    }
+}
+
+/// Opens one downloaded file of a torrent, or shows it in its folder.
+#[tauri::command]
+pub fn open_torrent_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+    index: usize,
+    reveal: bool,
+) -> CmdResult<()> {
+    #[cfg(feature = "torrent")]
+    {
+        let path = state.torrents.file_path(&state.manager, id, index)?;
+        if !path.exists() {
+            return Err("the file is not there".into());
+        }
+        if reveal {
+            app.opener().reveal_item_in_dir(path).map_err(err)
+        } else {
+            app.opener()
+                .open_path(path.to_string_lossy(), None::<&str>)
+                .map_err(err)
+        }
+    }
+    #[cfg(not(feature = "torrent"))]
+    {
+        let _ = (app, state, id, index, reveal);
         Err(err(rafaga_core::Error::NoTorrentSupport))
     }
 }

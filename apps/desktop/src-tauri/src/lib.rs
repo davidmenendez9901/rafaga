@@ -206,6 +206,10 @@ pub fn run() {
             commands::stop_seeding,
             commands::inspect_torrent,
             commands::add_torrent,
+            commands::torrent_files,
+            commands::set_torrent_files,
+            commands::set_torrent_in_order,
+            commands::open_torrent_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");
