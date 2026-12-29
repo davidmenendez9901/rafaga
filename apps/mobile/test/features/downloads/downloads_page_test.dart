@@ -21,6 +21,14 @@ Widget app(MemoryDownloadsRepository repo, {Stream<String>? shared}) =>
       child: const RafagaApp(),
     );
 
+/// These tests cover the phone layout (one pane); the default 800×600 test
+/// window would get the two-pane one.
+void phoneSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 850);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 /// Lets taps and streams land. Not `pumpAndSettle`: a download with an
 /// unknown size shows an endless progress animation.
 Future<void> settle(WidgetTester tester) async {
@@ -84,6 +92,7 @@ void main() {
   testWidgets('add, pause, resume and remove a download', (tester) async {
     final semantics = tester.ensureSemantics();
     final repo = MemoryDownloadsRepository();
+    phoneSize(tester);
     await tester.pumpWidget(app(repo));
     await settle(tester);
     expect(find.textContaining('No downloads yet'), findsOneWidget);
@@ -124,6 +133,7 @@ void main() {
   testWidgets('a link the server rejects shows why and keeps the sheet open', (
     tester,
   ) async {
+    phoneSize(tester);
     await tester.pumpWidget(app(_RejectingRepository()));
     await settle(tester);
     await tester.tap(find.byType(FloatingActionButton));
@@ -143,6 +153,7 @@ void main() {
   ) async {
     final shares = StreamController<String>();
     final repo = MemoryDownloadsRepository();
+    phoneSize(tester);
     await tester.pumpWidget(app(repo, shared: shares.stream));
     await settle(tester);
     await tester.tap(find.byTooltip('Settings'));
@@ -166,6 +177,7 @@ void main() {
   });
 
   testWidgets('settings change the language', (tester) async {
+    phoneSize(tester);
     await tester.pumpWidget(app(MemoryDownloadsRepository()));
     await settle(tester);
     await tester.tap(find.byTooltip('Settings'));

@@ -12,6 +12,7 @@ import '../application/downloads_providers.dart';
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
 import 'add_download_sheet.dart';
+import 'download_details_page.dart';
 import 'download_tile.dart';
 import 'format.dart';
 
@@ -82,6 +83,65 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
     builder: (_) => AddDownloadSheet(initialLink: link),
   );
 
+  /// Summary, filters and rows; with [onSelect], a tap selects the row for
+  /// the detail pane instead of opening the detail screen.
+  Widget _list(
+    List<Download> value, {
+    int? selected,
+    void Function(int id)? onSelect,
+  }) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      children: [
+        _Summary(downloads: value),
+        _FilterBar(
+          selected: _filter,
+          counts: {
+            for (final f in DownloadFilter.values)
+              f: value.where(f.matches).length,
+          },
+          onChanged: (f) => setState(() => _filter = f),
+        ),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              final shown = value.where(_filter.matches).toList();
+              if (shown.isEmpty) return _Empty(l.emptyFilter);
+              return ListView(
+                // Room for the add button over the last row.
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s4,
+                  Space.s2,
+                  Space.s4,
+                  88,
+                ),
+                children: [
+                  SurfaceCard(
+                    child: Column(
+                      children: [
+                        for (final (i, d) in shown.indexed) ...[
+                          if (i > 0) const Divider(indent: 68),
+                          DownloadTile(
+                            key: ValueKey(d.id),
+                            download: d,
+                            selected: d.id == selected,
+                            onTap: onSelect == null
+                                ? null
+                                : () => onSelect(d.id),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -107,53 +167,23 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
           ),
         ],
       ),
-      body: switch (downloads) {
-        AsyncData(:final value) when value.isEmpty => _Empty(l.emptyList),
-        AsyncData(:final value) => Column(
-          children: [
-            _Summary(downloads: value),
-            _FilterBar(
-              selected: _filter,
-              counts: {
-                for (final f in DownloadFilter.values)
-                  f: value.where(f.matches).length,
-              },
-              onChanged: (f) => setState(() => _filter = f),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          // An unfolded foldable or a tablet: list and detail side by side.
+          final wide = box.maxWidth >= 720;
+          return switch (downloads) {
+            AsyncData(:final value) when value.isEmpty => _Empty(l.emptyList),
+            AsyncData(:final value) when wide => _TwoPane(
+              list: (selected, onSelect) =>
+                  _list(value, selected: selected, onSelect: onSelect),
+              ids: [for (final d in value) d.id],
             ),
-            Expanded(
-              child: Builder(
-                builder: (context) {
-                  final shown = value.where(_filter.matches).toList();
-                  if (shown.isEmpty) return _Empty(l.emptyFilter);
-                  return ListView(
-                    // Room for the add button over the last row.
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.s4,
-                      Space.s2,
-                      Space.s4,
-                      88,
-                    ),
-                    children: [
-                      SurfaceCard(
-                        child: Column(
-                          children: [
-                            for (final (i, d) in shown.indexed) ...[
-                              if (i > 0) const Divider(indent: 68),
-                              DownloadTile(key: ValueKey(d.id), download: d),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-        AsyncError(:final error) => _Empty('$error', color: c.danger),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+            AsyncData(:final value) => _list(value),
+            AsyncError(:final error) => _Empty('$error', color: c.danger),
+            _ => const Center(child: CircularProgressIndicator()),
+          };
+        },
+      ),
       floatingActionButton: FloatingActionButton(
         tooltip: l.add,
         onPressed: _openAddSheet,
@@ -360,4 +390,48 @@ class _Empty extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The list on the left, the selected download on the right (the redesign's
+/// open foldable). Keeps a selection; falls back to the first row when the
+/// selected one is removed.
+class _TwoPane extends StatefulWidget {
+  const _TwoPane({required this.list, required this.ids});
+
+  final Widget Function(int? selected, void Function(int) onSelect) list;
+  final List<int> ids;
+
+  @override
+  State<_TwoPane> createState() => _TwoPaneState();
+}
+
+class _TwoPaneState extends State<_TwoPane> {
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final selected = widget.ids.contains(_selected)
+        ? _selected
+        : widget.ids.firstOrNull;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 380,
+          child: widget.list(selected, (id) => setState(() => _selected = id)),
+        ),
+        VerticalDivider(width: 1, color: c.border),
+        Expanded(
+          child: selected == null
+              ? const SizedBox.shrink()
+              : DownloadDetailsView(
+                  key: ValueKey(selected),
+                  id: selected,
+                  onRemoved: () => setState(() => _selected = null),
+                ),
+        ),
+      ],
+    );
+  }
 }

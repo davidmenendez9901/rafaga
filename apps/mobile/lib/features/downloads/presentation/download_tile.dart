@@ -56,9 +56,20 @@ IconData fileIcon(String name) {
 /// coloured by status, then sizes, speed and time left, with the status on
 /// the right. Tap opens the details sheet (the desktop's inspector).
 class DownloadTile extends ConsumerWidget {
-  const DownloadTile({super.key, required this.download});
+  const DownloadTile({
+    super.key,
+    required this.download,
+    this.onTap,
+    this.selected = false,
+  });
 
   final Download download;
+
+  /// Replaces opening the detail screen (the two-pane layout selects).
+  final VoidCallback? onTap;
+
+  /// Shown in the detail pane next to the list.
+  final bool selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,103 +88,108 @@ class DownloadTile extends ConsumerWidget {
       fontSize: TextSize.xs,
       fontFeatures: _tabular,
     );
-    return InkWell(
-      onTap: () => showDownloadDetails(context, d.id),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s4,
-          Space.s3 + 2,
-          Space.s1,
-          Space.s3 + 2,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: statusColor(c, d.status).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+    return Material(
+      color: selected ? c.accent.withValues(alpha: 0.08) : Colors.transparent,
+      child: InkWell(
+        onTap: onTap ?? () => showDownloadDetails(context, d.id),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s4,
+            Space.s3 + 2,
+            Space.s1,
+            Space.s3 + 2,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: statusColor(c, d.status).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  fileIcon(d.fileName),
+                  size: 20,
+                  color: statusColor(c, d.status),
+                ),
               ),
-              child: Icon(
-                fileIcon(d.fileName),
-                size: 20,
-                color: statusColor(c, d.status),
-              ),
-            ),
-            const SizedBox(width: Space.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    d.fileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: TextSize.md,
-                      fontWeight: FontWeight.w600,
-                      color: c.text,
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      d.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: TextSize.md,
+                        fontWeight: FontWeight.w600,
+                        color: c.text,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: Space.s2),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(progressHeight / 2),
-                    child: LinearProgressIndicator(
-                      // Unknown size while downloading: indeterminate.
-                      value: pct ?? (running ? null : 0),
-                      // The status for screen readers (the row only writes
-                      // it when not downloading).
-                      semanticsLabel: statusLabel(l, d.status),
-                      color: statusColor(c, d.status),
-                      minHeight: progressHeight,
+                    const SizedBox(height: Space.s2),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(progressHeight / 2),
+                      child: LinearProgressIndicator(
+                        // Unknown size while downloading: indeterminate.
+                        value: pct ?? (running ? null : 0),
+                        // The status for screen readers (the row only writes
+                        // it when not downloading).
+                        semanticsLabel: statusLabel(l, d.status),
+                        color: statusColor(c, d.status),
+                        minHeight: progressHeight,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: Space.s2),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          sizes,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: meta,
+                    const SizedBox(height: Space.s2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            sizes,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: meta,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: Space.s3),
-                      // While downloading the bar shows the status, so the
-                      // right side gives speed and time left instead.
-                      Text(
-                        running
-                            ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
-                            : statusLabel(l, d.status),
-                        style: meta.copyWith(
-                          color: switch (d.status) {
-                            DownloadStatus.completed => c.success,
-                            DownloadStatus.failed => c.danger,
-                            _ => c.textMuted,
-                          },
+                        const SizedBox(width: Space.s3),
+                        // While downloading the bar shows the status, so the
+                        // right side gives speed and time left instead.
+                        Text(
+                          running
+                              ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
+                              : statusLabel(l, d.status),
+                          style: meta.copyWith(
+                            color: switch (d.status) {
+                              DownloadStatus.completed => c.success,
+                              DownloadStatus.failed => c.danger,
+                              _ => c.textMuted,
+                            },
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              width: 48,
-              child: d.status == DownloadStatus.completed
-                  ? null
-                  : IconButton(
-                      tooltip: active ? l.pause : l.resume,
-                      icon: Icon(
-                        active ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      ),
-                      onPressed: () =>
-                          active ? repo.pause(d.id) : repo.resume(d.id),
+                      ],
                     ),
-            ),
-          ],
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: d.status == DownloadStatus.completed
+                    ? null
+                    : IconButton(
+                        tooltip: active ? l.pause : l.resume,
+                        icon: Icon(
+                          active
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                        onPressed: () =>
+                            active ? repo.pause(d.id) : repo.resume(d.id),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

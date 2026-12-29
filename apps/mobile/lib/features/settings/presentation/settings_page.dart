@@ -23,37 +23,61 @@ class SettingsPage extends ConsumerWidget {
           _Section(l.sectionAppearance, [
             ListTile(
               title: Text(l.theme),
-              trailing: DropdownButton<ThemeMode>(
-                value: s.themeMode,
-                onChanged: (m) => m == null ? null : c.setThemeMode(m),
-                items: [
-                  DropdownMenuItem(
-                    value: ThemeMode.system,
-                    child: Text(l.themeSystem),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.light,
-                    child: Text(l.themeLight),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.dark,
-                    child: Text(l.themeDark),
-                  ),
-                ],
+              // Capped, so a long label or a large system font shortens
+              // the choice instead of pushing it out of the row.
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: DropdownButton<ThemeMode>(
+                  isExpanded: true,
+                  value: s.themeMode,
+                  onChanged: (m) => m == null ? null : c.setThemeMode(m),
+                  items: [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: Text(
+                        l.themeSystem,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: Text(
+                        l.themeLight,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: Text(l.themeDark, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
               ),
             ),
             ListTile(
               title: Text(l.language),
-              trailing: DropdownButton<String>(
-                value: s.locale?.languageCode ?? '',
-                onChanged: (code) => c.setLocale(
-                  code == null || code.isEmpty ? null : Locale(code),
+              // Capped, so a long label or a large system font shortens
+              // the choice instead of pushing it out of the row.
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: s.locale?.languageCode ?? '',
+                  onChanged: (code) => c.setLocale(
+                    code == null || code.isEmpty ? null : Locale(code),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(
+                        l.languageSystem,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const DropdownMenuItem(value: 'es', child: Text('Español')),
+                    const DropdownMenuItem(value: 'en', child: Text('English')),
+                  ],
                 ),
-                items: [
-                  DropdownMenuItem(value: '', child: Text(l.languageSystem)),
-                  const DropdownMenuItem(value: 'es', child: Text('Español')),
-                  const DropdownMenuItem(value: 'en', child: Text('English')),
-                ],
               ),
             ),
           ]),
