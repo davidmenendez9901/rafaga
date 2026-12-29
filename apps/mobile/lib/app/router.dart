@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../features/about/presentation/about_page.dart';
 import '../features/downloads/presentation/downloads_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 
@@ -17,6 +18,12 @@ GoRouter router(Ref ref) {
           GoRoute(
             path: 'settings',
             builder: (context, state) => const SettingsPage(),
+            routes: [
+              GoRoute(
+                path: 'about',
+                builder: (context, state) => const AboutPage(),
+              ),
+            ],
           ),
         ],
       ),

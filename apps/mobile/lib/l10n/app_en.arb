@@ -52,5 +52,23 @@
   "wifiOnlyHint": "Wait for Wi-Fi instead of using mobile data.",
   "chargingOnly": "Only while charging",
   "chargingOnlyHint": "Wait until the phone is plugged in.",
-  "noSharedLink": "No link found in what was shared."
+  "noSharedLink": "No link found in what was shared.",
+  "about": "About Ráfaga",
+  "aboutTagline": "Fast downloads, free and open source.",
+  "developer": "Developer",
+  "website": "Website",
+  "contact": "Contact",
+  "sourceCode": "Source code",
+  "reportProblem": "Report a problem",
+  "openSourceLicenses": "Open source licenses",
+  "licenseNotice": "Free software under the GPL-3.0-or-later license.",
+  "linkFailed": "Couldn't open the link.",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }

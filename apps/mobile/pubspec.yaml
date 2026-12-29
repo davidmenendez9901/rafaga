@@ -18,6 +18,8 @@ dependencies:
   go_router: 18.2.1
   freezed_annotation: 3.1.0
   flutter_rust_bridge: 2.13.0
+  url_launcher: ^6.3.3
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -30,3 +32,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    # Same image as the desktop icon (apps/desktop/src-tauri/icons).
+    - assets/icon.png

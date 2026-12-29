@@ -129,4 +129,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSharedLink => 'No link found in what was shared.';
+
+  @override
+  String get about => 'About Ráfaga';
+
+  @override
+  String get aboutTagline => 'Fast downloads, free and open source.';
+
+  @override
+  String get developer => 'Developer';
+
+  @override
+  String get website => 'Website';
+
+  @override
+  String get contact => 'Contact';
+
+  @override
+  String get sourceCode => 'Source code';
+
+  @override
+  String get reportProblem => 'Report a problem';
+
+  @override
+  String get openSourceLicenses => 'Open source licenses';
+
+  @override
+  String get licenseNotice =>
+      'Free software under the GPL-3.0-or-later license.';
+
+  @override
+  String get linkFailed => 'Couldn\'t open the link.';
+
+  @override
+  String versionLabel(String version) {
+    return 'Version $version';
+  }
 }

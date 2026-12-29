@@ -131,4 +131,40 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get noSharedLink => 'No hay ningún enlace en lo que se compartió.';
+
+  @override
+  String get about => 'Acerca de Ráfaga';
+
+  @override
+  String get aboutTagline => 'Descargas rápidas, libre y de código abierto.';
+
+  @override
+  String get developer => 'Desarrollador';
+
+  @override
+  String get website => 'Sitio web';
+
+  @override
+  String get contact => 'Contacto';
+
+  @override
+  String get sourceCode => 'Código fuente';
+
+  @override
+  String get reportProblem => 'Informar de un problema';
+
+  @override
+  String get openSourceLicenses => 'Licencias de código abierto';
+
+  @override
+  String get licenseNotice =>
+      'Software libre con licencia GPL-3.0 o posterior.';
+
+  @override
+  String get linkFailed => 'No se pudo abrir el enlace.';
+
+  @override
+  String versionLabel(String version) {
+    return 'Versión $version';
+  }
 }

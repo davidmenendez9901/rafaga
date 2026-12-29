@@ -38,5 +38,16 @@
   "wifiOnlyHint": "Espera a tener Wi-Fi en vez de usar datos móviles.",
   "chargingOnly": "Solo cargando",
   "chargingOnlyHint": "Espera a que el teléfono esté enchufado.",
-  "noSharedLink": "No hay ningún enlace en lo que se compartió."
+  "noSharedLink": "No hay ningún enlace en lo que se compartió.",
+  "about": "Acerca de Ráfaga",
+  "aboutTagline": "Descargas rápidas, libre y de código abierto.",
+  "developer": "Desarrollador",
+  "website": "Sitio web",
+  "contact": "Contacto",
+  "sourceCode": "Código fuente",
+  "reportProblem": "Informar de un problema",
+  "openSourceLicenses": "Licencias de código abierto",
+  "licenseNotice": "Software libre con licencia GPL-3.0 o posterior.",
+  "linkFailed": "No se pudo abrir el enlace.",
+  "versionLabel": "Versión {version}"
 }

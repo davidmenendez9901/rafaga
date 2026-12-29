@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../application/settings_controller.dart';
@@ -89,6 +90,13 @@ class SettingsPage extends ConsumerWidget {
               onChanged: c.setChargingOnly,
             ),
           ],
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l.about),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go('/settings/about'),
+          ),
         ],
       ),
     );
