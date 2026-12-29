@@ -367,4 +367,40 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get savedInValueIos => 'En mi iPhone › Ráfaga';
+
+  @override
+  String get sectionBackup => 'Copia de seguridad';
+
+  @override
+  String get exportBackup => 'Exportar ajustes y cola';
+
+  @override
+  String get exportBackupHint =>
+      'Descargas sin terminar y ajustes, sin cookies';
+
+  @override
+  String get importBackup => 'Importar ajustes y cola';
+
+  @override
+  String get importBackupHint => 'Desde un archivo exportado por Ráfaga';
+
+  @override
+  String get backupSaved => 'Copia guardada';
+
+  @override
+  String get backupFailed => 'No se pudo guardar o leer el archivo';
+
+  @override
+  String get backupInvalid => 'Ese archivo no es una copia de Ráfaga';
+
+  @override
+  String backupImported(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added descargas añadidas',
+      one: '1 descarga añadida',
+    );
+    return '$_temp0, $skipped ya estaban';
+  }
 }

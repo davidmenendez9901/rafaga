@@ -7,9 +7,9 @@ abstract interface class DownloadsRepository {
   /// The whole list, newest first, each time anything changes.
   Stream<List<Download>> watch();
 
-  /// Adds an http(s) link and starts it. Throws [ArgumentError] for
-  /// anything else.
-  Future<void> add(String url);
+  /// Adds an http(s) link and starts it; returns its id. Throws
+  /// [ArgumentError] for anything else.
+  Future<int> add(String url);
 
   Future<void> pause(int id);
 

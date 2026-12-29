@@ -357,4 +357,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedInValueIos => 'On My iPhone › Ráfaga';
+
+  @override
+  String get sectionBackup => 'Backup';
+
+  @override
+  String get exportBackup => 'Export settings and queue';
+
+  @override
+  String get exportBackupHint =>
+      'Unfinished downloads and settings, without cookies';
+
+  @override
+  String get importBackup => 'Import settings and queue';
+
+  @override
+  String get importBackupHint => 'From a file exported by Ráfaga';
+
+  @override
+  String get backupSaved => 'Backup saved';
+
+  @override
+  String get backupFailed => 'Could not save or read the file';
+
+  @override
+  String get backupInvalid => 'This file is not a Ráfaga backup';
+
+  @override
+  String backupImported(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added downloads added',
+      one: '1 download added',
+    );
+    return '$_temp0, $skipped already there';
+  }
 }

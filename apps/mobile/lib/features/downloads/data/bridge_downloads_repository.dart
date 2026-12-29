@@ -16,13 +16,14 @@ class BridgeDownloadsRepository implements DownloadsRepository {
   );
 
   @override
-  Future<void> add(String url) async {
+  Future<int> add(String url) async {
     final link = normalizeLink(url);
     if (link == null) {
       throw ArgumentError.value(url, 'url', 'not an http(s) link');
     }
-    await engine.addDownload(url: link);
+    final id = await engine.addDownload(url: link);
     await ensureBackground();
+    return id;
   }
 
   @override

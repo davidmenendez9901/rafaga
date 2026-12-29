@@ -166,5 +166,24 @@
   "kindDocument": "Document",
   "kindOther": "File",
   "download": "Download",
-  "savedInValueIos": "On My iPhone › Ráfaga"
+  "savedInValueIos": "On My iPhone › Ráfaga",
+  "sectionBackup": "Backup",
+  "exportBackup": "Export settings and queue",
+  "exportBackupHint": "Unfinished downloads and settings, without cookies",
+  "importBackup": "Import settings and queue",
+  "importBackupHint": "From a file exported by Ráfaga",
+  "backupSaved": "Backup saved",
+  "backupFailed": "Could not save or read the file",
+  "backupInvalid": "This file is not a Ráfaga backup",
+  "backupImported": "{added, plural, =1{1 download added} other{{added} downloads added}}, {skipped} already there",
+  "@backupImported": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  }
 }

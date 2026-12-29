@@ -748,6 +748,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On My iPhone › Ráfaga'**
   String get savedInValueIos;
+
+  /// No description provided for @sectionBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get sectionBackup;
+
+  /// No description provided for @exportBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Export settings and queue'**
+  String get exportBackup;
+
+  /// No description provided for @exportBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished downloads and settings, without cookies'**
+  String get exportBackupHint;
+
+  /// No description provided for @importBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Import settings and queue'**
+  String get importBackup;
+
+  /// No description provided for @importBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From a file exported by Ráfaga'**
+  String get importBackupHint;
+
+  /// No description provided for @backupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get backupSaved;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save or read the file'**
+  String get backupFailed;
+
+  /// No description provided for @backupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a Ráfaga backup'**
+  String get backupInvalid;
+
+  /// No description provided for @backupImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{added, plural, =1{1 download added} other{{added} downloads added}}, {skipped} already there'**
+  String backupImported(int added, int skipped);
 }
 
 class _AppLocalizationsDelegate

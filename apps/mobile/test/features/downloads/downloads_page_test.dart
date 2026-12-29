@@ -220,5 +220,5 @@ void main() {
 
 class _RejectingRepository extends MemoryDownloadsRepository {
   @override
-  Future<void> add(String url) async => throw 'HTTP 404';
+  Future<int> add(String url) async => throw 'HTTP 404';
 }

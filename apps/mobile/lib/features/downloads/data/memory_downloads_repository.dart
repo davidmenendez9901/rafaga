@@ -45,7 +45,7 @@ class MemoryDownloadsRepository implements DownloadsRepository {
   }
 
   @override
-  Future<void> add(String url) async {
+  Future<int> add(String url) async {
     final link = normalizeLink(url);
     if (link == null) {
       throw ArgumentError.value(url, 'url', 'not an http(s) link');
@@ -53,16 +53,18 @@ class MemoryDownloadsRepository implements DownloadsRepository {
     final name = Uri.parse(link).pathSegments
         .where((s) => s.isNotEmpty)
         .lastOrNull;
+    final id = _nextId++;
     _items.insert(
       0,
       Download(
-        id: _nextId++,
+        id: id,
         url: link,
         fileName: name ?? 'download',
         status: DownloadStatus.downloading,
       ),
     );
     _emit();
+    return id;
   }
 
   void _update(int id, Download Function(Download) f) {

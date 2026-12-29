@@ -108,5 +108,14 @@
   "kindDocument": "Documento",
   "kindOther": "Archivo",
   "download": "Descargar",
-  "savedInValueIos": "En mi iPhone › Ráfaga"
+  "savedInValueIos": "En mi iPhone › Ráfaga",
+  "sectionBackup": "Copia de seguridad",
+  "exportBackup": "Exportar ajustes y cola",
+  "exportBackupHint": "Descargas sin terminar y ajustes, sin cookies",
+  "importBackup": "Importar ajustes y cola",
+  "importBackupHint": "Desde un archivo exportado por Ráfaga",
+  "backupSaved": "Copia guardada",
+  "backupFailed": "No se pudo guardar o leer el archivo",
+  "backupInvalid": "Ese archivo no es una copia de Ráfaga",
+  "backupImported": "{added, plural, =1{1 descarga añadida} other{{added} descargas añadidas}}, {skipped} ya estaban"
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/surface_card.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../backup/presentation/backup_tiles.dart';
 import '../application/settings_controller.dart';
 import '../../../app/widgets/side_insets.dart';
 
@@ -142,6 +143,7 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ],
             ]),
+            _Section(l.sectionBackup, backupTiles(context, ref)),
             _Section(l.sectionInfo, [
               ListTile(
                 leading: const Icon(Icons.info_outline),
