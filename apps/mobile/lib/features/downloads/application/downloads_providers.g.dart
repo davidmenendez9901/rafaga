@@ -8,13 +8,15 @@ part of 'downloads_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// The engine behind the UI. Kept alive: downloads go on while no screen
+/// The engine behind the UI (the Rust core; tests override it with
+/// `MemoryDownloadsRepository`). Kept alive: downloads go on while no screen
 /// watches them.
 
 @ProviderFor(downloadsRepository)
 final downloadsRepositoryProvider = DownloadsRepositoryProvider._();
 
-/// The engine behind the UI. Kept alive: downloads go on while no screen
+/// The engine behind the UI (the Rust core; tests override it with
+/// `MemoryDownloadsRepository`). Kept alive: downloads go on while no screen
 /// watches them.
 
 final class DownloadsRepositoryProvider
@@ -25,7 +27,8 @@ final class DownloadsRepositoryProvider
           DownloadsRepository
         >
     with $Provider<DownloadsRepository> {
-  /// The engine behind the UI. Kept alive: downloads go on while no screen
+  /// The engine behind the UI (the Rust core; tests override it with
+  /// `MemoryDownloadsRepository`). Kept alive: downloads go on while no screen
   /// watches them.
   DownloadsRepositoryProvider._()
     : super(
@@ -62,7 +65,7 @@ final class DownloadsRepositoryProvider
 }
 
 String _$downloadsRepositoryHash() =>
-    r'7a14f50c213074f4f183d1fe3875f46099386fdc';
+    r'8339f97ac86d5fd74d91065fe958b8dd580ac4a8';
 
 @ProviderFor(downloads)
 final downloadsProvider = DownloadsProvider._();

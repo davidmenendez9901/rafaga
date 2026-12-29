@@ -58,6 +58,8 @@ tempfile = "3"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
+# flutter_rust_bridge's `#[frb]` attribute expands to `cfg(frb_expand)`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(frb_expand)"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

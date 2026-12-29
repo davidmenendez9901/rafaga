@@ -16,9 +16,17 @@ class SettingsController extends _$SettingsController {
 
   void setLocale(Locale? locale) => state = state.copyWith(locale: locale);
 
-  void setConnections(int n) =>
-      state = state.copyWith(connections: n.clamp(1, 16));
+  void setConnections(int n) {
+    state = state.copyWith(connections: n.clamp(1, 16));
+    onEngineChange?.call(state);
+  }
 
-  void setMaxConcurrent(int n) =>
-      state = state.copyWith(maxConcurrent: n.clamp(1, 10));
+  void setMaxConcurrent(int n) {
+    state = state.copyWith(maxConcurrent: n.clamp(1, 10));
+    onEngineChange?.call(state);
+  }
+
+  /// Set in `main` to pass connections and downloads-at-once to the engine.
+  /// Null in tests.
+  static void Function(AppSettings)? onEngineChange;
 }

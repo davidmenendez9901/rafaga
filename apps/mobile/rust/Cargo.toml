@@ -9,10 +9,22 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[lib]
+# cdylib: the .so the Android app loads; rlib: host tests.
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
+# The crate, the Dart package and the codegen are pinned to the same version.
+flutter_rust_bridge = "=2.13.0"
 rafaga-core.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
 tracing.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+# HTTPS on Android checks certificates with the system's trust store, which
+# needs the app's Context once (see `android.rs`).
+jni = { version = "0.22", default-features = false }
+rustls-platform-verifier = "0.7"
 
 [dev-dependencies]
 rafaga-testkit.workspace = true

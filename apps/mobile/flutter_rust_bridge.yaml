@@ -1,0 +1,6 @@
+# flutter_rust_bridge 2.13.0 (crate, Dart package and codegen pinned alike).
+# Regenerate after changing rust/src/api.rs:
+#   flutter_rust_bridge_codegen generate
+rust_input: crate::api
+rust_root: rust/
+dart_output: lib/src/rust

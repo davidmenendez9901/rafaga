@@ -58,3 +58,16 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// The Kotlin component must match the Rust crate exactly, so its version is
+// read from the workspace's Cargo.lock.
+val rustlsAndroidVersion: String = run {
+    val lines = rootProject.file("../../../Cargo.lock").readLines()
+    val at = lines.indexOfFirst { it.trim() == "name = \"rustls-platform-verifier-android\"" }
+    require(at >= 0) { "rustls-platform-verifier-android not in Cargo.lock" }
+    lines[at + 1].substringAfter('"').substringBefore('"')
+}
+
+dependencies {
+    implementation("org.rustls:rustls-platform-verifier:$rustlsAndroidVersion")
+}

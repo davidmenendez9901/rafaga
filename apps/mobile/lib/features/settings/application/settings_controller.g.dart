@@ -48,7 +48,7 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'548f4994539a9ede515f9903ea41de78d712dd1d';
+    r'29e3da87c42b7e6c923e63f65ab0ddff963e2f37';
 
 /// App settings. Held in memory for now; they move to the core's settings
 /// table with the bridge.
