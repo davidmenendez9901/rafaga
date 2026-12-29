@@ -149,7 +149,7 @@
   2. Notarization credentials, stored only in your keychain: create an app-specific password at appleid.apple.com, then run `xcrun notarytool store-credentials rafaga-notary --apple-id <your Apple ID> --team-id <TEAMID>` and paste the password when asked. (Or an App Store Connect API key — needed anyway for CI in January.)
   3. Tell me "listo": I run `./scripts/release-mac.sh`, then you test the `.dmg` on another Mac/user account (AC: installs and opens with no Gatekeeper warning).
   4. In January, for CI: add repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` (see `.github/workflows/release.yml`). Never commit the .p12 or .p8.
-- **Telegram: MTProxy decision (blocks Sprint 14 code on grammers; 1 word).** grammers 0.12 supports SOCKS5 proxies but not MTProxy. Options: (1) **SOCKS5 only for now, keep grammers (my recommendation)**, with MTProxy added later as our own transport; (2) evaluate TDLib now (has MTProxy and CDN, but is a large C++ library, harder to build for Android, and downloads on its own outside our queue and limits). Details in `docs/telegram.md`.
+- **Postponed 2026-12-28 by the user:** don't ask until they bring Telegram back. **Telegram: MTProxy decision (blocks Sprint 14 code on grammers; 1 word).** grammers 0.12 supports SOCKS5 proxies but not MTProxy. Options: (1) **SOCKS5 only for now, keep grammers (my recommendation)**, with MTProxy added later as our own transport; (2) evaluate TDLib now (has MTProxy and CDN, but is a large C++ library, harder to build for Android, and downloads on its own outside our queue and limits). Details in `docs/telegram.md`.
 - **Telegram account for the spike and the Sprint 14 AC.** (a) Create your own `api_id`/`api_hash` at my.telegram.org → API development tools (app name "Ráfaga"), and put them only in the git-ignored `.env` at the repo root as `RAFAGA_TG_API_ID=…` and `RAFAGA_TG_API_HASH=…` (names as in `.env.example`). Don't paste them in chat or commit them. (b) Later, one login on your Mac (code or QR) when I ask; the session stays in your Keychain. (c) A public channel with a ~1 GB file, and a channel with "Restrict saving content" turned on, for the tests.
 - **Android tools for Sprint 18 (1 word: "sí").** To build the Rust core for Android and generate the Dart bridge I need to install on this Mac: `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android` (Rust's Android targets, ~300 MB), `cargo install flutter_rust_bridge_codegen --version 2.13.0` and `cargo install cargo-ndk` (both open source, MIT/Apache). Flutter, the Android SDK and the NDK are already installed. Until then the app runs with an in-memory list that transfers nothing.
 - **Sprint 18 AC (later):** an Android phone with USB debugging (Settings → About phone → tap "Build number" 7 times → Developer options → USB debugging), plugged into this Mac, to test real downloads end to end.
@@ -164,6 +164,7 @@
 - 2026-12-18 — License: **GPL-3.0** (`GPL-3.0-or-later`).
 - 2026-12-18 — Apple Developer Program account: confirmed available.
 - 2026-12-18 — Default connections per download: **16** (user's request; was 8). Still adjustable 1–16 in Settings, CLI `-n` and the mobile app; saved settings keep their value (8c9685b).
+- 2026-12-28 — **Telegram (Sprints 14–16 and the Telegram part of Sprint 20) postponed** by the user ("dejemos lo de telegram para otro momento"). Keep the existing library-independent code; build nothing more on Telegram and don't ask for the MTProxy decision or `api_id` until the user raises it.
 - 2026-12-18 — GitHub Actions is unavailable until January 2027. Workflows are written but cannot run; CI-based ACs are verified locally (macOS) and marked "pending CI" below until the first real run.
 - Security: nothing secret is committed. `.gitignore` covers `.env*` (except `.env.example`), keys, certificates, provisioning profiles; a gitleaks pre-commit hook blocks secrets. Never push without the user's explicit request.
 
@@ -179,11 +180,11 @@
 
 - Sprint 10: `release.yml` (signed + notarized `.dmg`, updater `.app.tar.gz` + `.sig`, `latest.json`, `SHA256SUMS`, draft release) and `site.yml` (Pages) have never run.
 
-- Sprint 5 AC: "Windows compiles in CI" (desktop crate now in the workspace; Linux CI also needs the new apt step).
-- Sprint 4 AC: CI job `netfault` (Toxiproxy + `tc netem`) has never run; verify in January.
+- ~~Sprint 5 AC: "Windows compiles in CI" (desktop crate now in the workspace; Linux CI also needs the new apt step).~~ **Verified by CI 2026-12-27** (all 11 jobs green on 8551afb).
+- ~~Sprint 4 AC: CI job `netfault` (Toxiproxy + `tc netem`) has never run; verify in January.~~ **Verified by CI 2026-12-27** (all 11 jobs green on 8551afb).
 - Sprint 3 1 GB AC test is `#[ignore]` (writes 1 GB). Decide in January whether CI runs it (e.g. nightly on macOS) or keeps it manual.
-- Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.
-- Sprint 1 AC: run `.github/workflows/ci.yml` for real (macOS + Linux tests, Windows build, cargo-deny, gitleaks, pnpm). Locally `./scripts/check.sh` passes and `cargo check --target x86_64-pc-windows-msvc` passes; workflows validated with actionlint.
+- ~~Windows build: since Sprint 2 the local cross-check is impossible (SQLite and aws-lc are C code that cannot be cross-built for MSVC from macOS). Only the CI `windows-build` job can verify it.~~ **Verified by CI 2026-12-27** (all 11 jobs green on 8551afb).
+- ~~Sprint 1 AC: run `.github/workflows/ci.yml` for real (macOS + Linux tests, Windows build, cargo-deny, gitleaks, pnpm). Locally `./scripts/check.sh` passes and `cargo check --target x86_64-pc-windows-msvc` passes; workflows validated with actionlint.~~ **Verified by CI 2026-12-27** (all 11 jobs green on 8551afb).
 
 ## Sprint history
 
