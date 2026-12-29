@@ -126,8 +126,8 @@ dl.features div + div { padding-top: 18px; border-top: 1px solid var(--faint); }
 dl.features dt { font-weight: 600; }
 dl.features dd { margin: 2px 0 0; color: var(--muted); max-width: 60ch; }
 ul.plain { margin: 0; padding: 0; list-style: none; }
-ul.plain li { display: flex; justify-content: space-between; max-width: 420px; padding: 6px 0; }
-ul.plain li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+ul.plain li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; max-width: 560px; padding: 6px 0; }
+ul.plain li span { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--faint); }
 footer a { color: inherit; }
@@ -137,3 +137,8 @@ article h1 { font-size: 32px; margin: 32px 0 8px; letter-spacing: -0.02em; }
 article h2 { font-size: 21px; margin: 32px 0 8px; }
 article table { border-collapse: collapse; width: 100%; font-size: 15px; }
 article th, article td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--faint); }
+
+/* Long roadmap items: the release label goes under the text on phones. */
+@media (max-width: 600px) {
+  ul.plain li { flex-direction: column; gap: 2px; }
+}
