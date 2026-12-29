@@ -10,10 +10,16 @@
 //! still there for hash checks and sharing; the download folder only gets
 //! what the user chose. The selection is fixed when the torrent is added
 //! (the app never changes it later).
+//!
+//! Files are opened when first read or written and kept in a small pool
+//! ([`FilePool`]), not all at once: a season pack has hundreds of files,
+//! and macOS lets an app opened from the Dock have only 256 open
+//! ("Too many open files").
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt, TorrentStorage};
@@ -65,8 +71,7 @@ impl StorageFactory for SplitStorageFactory {
         Ok(SplitStorage {
             output: self.output.clone(),
             parts: self.parts.clone(),
-            paths,
-            files: Vec::new(),
+            files: FilePool::new(paths),
         })
     }
 
@@ -78,14 +83,111 @@ impl StorageFactory for SplitStorageFactory {
 pub(crate) struct SplitStorage {
     output: PathBuf,
     parts: PathBuf,
-    paths: Vec<Option<PathBuf>>,
-    /// Open files, by index; `None` for padding.
-    files: Vec<Option<File>>,
+    files: FilePool,
 }
 
-impl SplitStorage {
-    fn file(&self, id: usize) -> anyhow::Result<Option<&File>> {
-        Ok(self.files.get(id).context("no such file")?.as_ref())
+/// How many of a torrent's files stay open at once.
+const OPEN_FILES: usize = 32;
+
+/// A torrent's files, opened on first use and kept open up to a fixed
+/// number; the least recently used one is closed to make room. Handles are
+/// shared (`Arc`), so a file closed here while another thread still reads
+/// it closes when that read ends.
+pub(crate) struct FilePool {
+    /// Where each file lives, by index; `None` for padding (zeros, never
+    /// stored).
+    paths: Vec<Option<PathBuf>>,
+    capacity: usize,
+    open: Mutex<Open>,
+}
+
+#[derive(Default)]
+struct Open {
+    files: HashMap<usize, (Arc<File>, u64)>,
+    tick: u64,
+}
+
+impl FilePool {
+    pub(crate) fn new(paths: Vec<Option<PathBuf>>) -> Self {
+        Self::with_capacity(paths, OPEN_FILES)
+    }
+
+    pub(crate) fn with_capacity(paths: Vec<Option<PathBuf>>, capacity: usize) -> Self {
+        Self {
+            paths,
+            capacity: capacity.max(1),
+            open: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn path(&self, id: usize) -> anyhow::Result<Option<&PathBuf>> {
+        Ok(self.paths.get(id).context("no such file")?.as_ref())
+    }
+
+    /// Creates the folders every file needs (opens nothing).
+    pub(crate) fn create_dirs(&self) -> anyhow::Result<()> {
+        let dirs: HashSet<&Path> = self
+            .paths
+            .iter()
+            .flatten()
+            .filter_map(|p| p.parent())
+            .collect();
+        for dir in dirs {
+            std::fs::create_dir_all(dir)?;
+        }
+        Ok(())
+    }
+
+    /// File `id`, opened (and created if missing) on first use; `None` for
+    /// padding.
+    pub(crate) fn get(&self, id: usize) -> anyhow::Result<Option<Arc<File>>> {
+        let Some(path) = self.path(id)? else {
+            return Ok(None);
+        };
+        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        open.tick += 1;
+        let tick = open.tick;
+        if let Some((file, used)) = open.files.get_mut(&id) {
+            *used = tick;
+            return Ok(Some(file.clone()));
+        }
+        if open.files.len() >= self.capacity {
+            let oldest = open
+                .files
+                .iter()
+                .min_by_key(|(_, (_, used))| *used)
+                .map(|(&i, _)| i);
+            if let Some(oldest) = oldest {
+                open.files.remove(&oldest);
+            }
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Never truncate: resuming re-checks what is already there.
+        let file = Arc::new(
+            OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .read(true)
+                .write(true)
+                .open(path)
+                .with_context(|| format!("error opening {path:?}"))?,
+        );
+        open.files.insert(id, (file.clone(), tick));
+        Ok(Some(file))
+    }
+
+    /// Closes file `id` (before deleting it: Windows refuses to delete an
+    /// open file).
+    pub(crate) fn close(&self, id: usize) {
+        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        open.files.remove(&id);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn open_count(&self) -> usize {
+        self.open.lock().unwrap().files.len()
     }
 }
 
@@ -95,32 +197,12 @@ impl TorrentStorage for SplitStorage {
         _shared: &ManagedTorrentShared,
         _metadata: &TorrentMetadata,
     ) -> anyhow::Result<()> {
-        let mut files = Vec::with_capacity(self.paths.len());
-        for path in &self.paths {
-            let Some(path) = path else {
-                files.push(None);
-                continue;
-            };
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            // Never truncate: resuming re-checks what is already there.
-            let f = OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .read(true)
-                .write(true)
-                .open(path)
-                .with_context(|| format!("error opening {path:?}"))?;
-            files.push(Some(f));
-        }
-        self.files = files;
-        Ok(())
+        self.files.create_dirs()
     }
 
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
-        match self.file(file_id)? {
-            Some(f) => read_at(f, offset, buf),
+        match self.files.get(file_id)? {
+            Some(f) => read_at(&f, offset, buf),
             None => {
                 buf.fill(0);
                 Ok(())
@@ -129,17 +211,21 @@ impl TorrentStorage for SplitStorage {
     }
 
     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
-        match self.file(file_id)? {
-            Some(f) => write_at(f, offset, buf),
+        match self.files.get(file_id)? {
+            Some(f) => write_at(&f, offset, buf),
             None => Ok(()),
         }
     }
 
     fn remove_file(&self, file_id: usize, _filename: &Path) -> anyhow::Result<()> {
-        let Some(Some(path)) = self.paths.get(file_id) else {
+        let Some(path) = self.files.path(file_id)? else {
             return Ok(());
         };
-        std::fs::remove_file(path)?;
+        self.files.close(file_id);
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            r => r?,
+        }
         if path.starts_with(&self.parts) {
             // Gone with its last file; fails harmlessly while others remain.
             let _ = std::fs::remove_dir(&self.parts);
@@ -159,7 +245,7 @@ impl TorrentStorage for SplitStorage {
     }
 
     fn ensure_file_length(&self, file_id: usize, length: u64) -> anyhow::Result<()> {
-        if let Some(f) = self.file(file_id)? {
+        if let Some(f) = self.files.get(file_id)? {
             f.set_len(length)?;
         }
         Ok(())
@@ -169,12 +255,7 @@ impl TorrentStorage for SplitStorage {
         Ok(Box::new(Self {
             output: self.output.clone(),
             parts: self.parts.clone(),
-            paths: self.paths.clone(),
-            files: self
-                .files
-                .iter()
-                .map(|f| f.as_ref().map(File::try_clone).transpose())
-                .collect::<std::io::Result<_>>()?,
+            files: FilePool::with_capacity(self.files.paths.clone(), self.files.capacity),
         }))
     }
 }
@@ -247,5 +328,32 @@ mod tests {
             all.path(1, Path::new("readme.txt"), false),
             Some("/dl/Show/readme.txt".into())
         );
+    }
+
+    #[test]
+    fn keeps_only_a_few_files_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths: Vec<_> = (0..200)
+            .map(|i| Some(dir.path().join(format!("s{}/e{i}.bin", i % 7))))
+            .chain([None])
+            .collect();
+        let pool = FilePool::with_capacity(paths, 8);
+        pool.create_dirs().unwrap();
+        for round in 0..2u8 {
+            for i in 0..200 {
+                let f = pool.get(i).unwrap().unwrap();
+                if round == 0 {
+                    write_at(&f, 0, &[i as u8, 1]).unwrap();
+                } else {
+                    let mut b = [0; 2];
+                    read_at(&f, 0, &mut b).unwrap();
+                    assert_eq!(b, [i as u8, 1]);
+                }
+                assert!(pool.open_count() <= 8);
+            }
+        }
+        assert!(pool.get(200).unwrap().is_none(), "padding is never opened");
+        pool.close(3);
+        std::fs::remove_file(dir.path().join("s3/e3.bin")).unwrap();
     }
 }

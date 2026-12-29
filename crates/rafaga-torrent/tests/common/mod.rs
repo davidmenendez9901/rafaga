@@ -28,12 +28,21 @@ pub struct Seed {
 }
 
 pub async fn seed() -> Seed {
+    let files: Vec<(String, usize)> = FILES.iter().map(|(n, l)| (n.to_string(), *l)).collect();
+    seed_files(&files).await
+}
+
+/// A local seeder for a torrent named "pack" with these files (paths may
+/// have folders).
+pub async fn seed_files(files: &[(String, usize)]) -> Seed {
     let src = tempfile::tempdir().unwrap();
     let root = src.path().join("pack");
     std::fs::create_dir(&root).unwrap();
-    for (i, (name, len)) in FILES.iter().enumerate() {
+    for (i, (name, len)) in files.iter().enumerate() {
         let data: Vec<u8> = (0..*len).map(|x| (x * 31 + i * 7) as u8).collect();
-        std::fs::write(root.join(name), data).unwrap();
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, data).unwrap();
     }
     let session = Session::new_with_opts(
         src.path().to_path_buf(),

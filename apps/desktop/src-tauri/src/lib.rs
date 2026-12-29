@@ -3,6 +3,7 @@
 mod commands;
 mod datasaver;
 mod ipc;
+mod limits;
 mod links;
 mod login_item;
 mod native_host;
@@ -43,6 +44,7 @@ pub struct AppState {
 }
 
 pub fn run() {
+    limits::raise_open_files();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

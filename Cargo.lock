@@ -4588,6 +4588,7 @@ dependencies = [
  "dirs",
  "jiff 1.1.1",
  "keepawake",
+ "libc",
  "objc2-foundation",
  "objc2-safari-services",
  "objc2-service-management",
@@ -4676,6 +4677,7 @@ name = "rafaga-torrent"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "librqbit",
  "rafaga-core",
  "rafaga-testkit",

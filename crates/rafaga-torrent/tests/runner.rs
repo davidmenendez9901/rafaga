@@ -358,3 +358,43 @@ async fn http_gets_a_share_when_a_torrent_already_uses_the_limit() {
         "HTTP got less than half: {h_done:?}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn retry_after_an_error_adds_the_torrent_again() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let m = manager(runner(data.path(), &seed));
+    let mut rx = m.engine().subscribe();
+
+    // A plain file where the torrent's folder goes: the first try fails.
+    let blocker = out.path().join("pack");
+    std::fs::write(&blocker, b"in the way").unwrap();
+    let id = m
+        .add_torrent(&whole_torrent(&seed, out.path()), true)
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            if let Ok(Event::Failed { id: i, .. }) = rx.recv().await
+                && i == id
+            {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("no failure");
+    assert_eq!(m.get(id).unwrap().status, Status::Failed);
+
+    // Out of the way: Retry finishes it in the same session.
+    std::fs::remove_file(&blocker).unwrap();
+    m.start(id).unwrap();
+    wait_for(
+        &mut rx,
+        |e| matches!(e, Event::Completed { id: i, .. } if *i == id),
+    )
+    .await;
+    for (name, _) in FILES {
+        assert!(same(&blocker.join(name), &seed.root.join(name)));
+    }
+}
