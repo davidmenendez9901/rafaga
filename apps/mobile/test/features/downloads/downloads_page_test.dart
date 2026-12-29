@@ -92,6 +92,23 @@ void main() {
     expect(find.text('big.iso'), findsNothing);
   });
 
+  testWidgets('a link the server rejects shows why and keeps the sheet open', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(_RejectingRepository()));
+    await settle(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const Key('link')),
+      'https://example.com/missing.bin',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(find.text("Couldn't add it: HTTP 404"), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+  });
+
   testWidgets('settings change the language', (tester) async {
     await tester.pumpWidget(app(MemoryDownloadsRepository()));
     await settle(tester);
@@ -104,4 +121,9 @@ void main() {
     expect(find.text('Ajustes'), findsOneWidget);
     expect(find.text('Conexiones por descarga'), findsOneWidget);
   });
+}
+
+class _RejectingRepository extends MemoryDownloadsRepository {
+  @override
+  Future<void> add(String url) async => throw 'HTTP 404';
 }

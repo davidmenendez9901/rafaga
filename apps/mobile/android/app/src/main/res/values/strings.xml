@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ráfaga</string>
+    <string name="ch_progress">Downloads in progress</string>
+    <string name="ch_completed">Completed downloads</string>
+    <string name="ch_failed">Failed downloads</string>
+    <plurals name="downloading">
+        <item quantity="one">%d download</item>
+        <item quantity="other">%d downloads</item>
+    </plurals>
+    <string name="completed">Download completed</string>
+    <string name="failed">Download failed: %s</string>
+    <string name="open">Open</string>
+    <string name="retry">Retry</string>
 </resources>

@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import '../../../src/rust/api.dart' as engine;
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
@@ -18,17 +20,34 @@ class BridgeDownloadsRepository implements DownloadsRepository {
       throw ArgumentError.value(url, 'url', 'not an http(s) link');
     }
     await engine.addDownload(url: link);
+    await ensureBackground();
   }
 
   @override
   Future<void> pause(int id) => engine.pauseDownload(id: id);
 
   @override
-  Future<void> resume(int id) => engine.resumeDownload(id: id);
+  Future<void> resume(int id) async {
+    await engine.resumeDownload(id: id);
+    await ensureBackground();
+  }
 
   @override
   Future<void> remove(int id, {bool deleteFile = false}) =>
       engine.removeDownload(id: id, deleteFile: deleteFile);
+}
+
+const _background = MethodChannel('rafaga/background');
+
+/// Makes sure Android keeps downloading with the app in the background or
+/// the screen off (a user-initiated job or a foreground service, see
+/// `Background.kt`). Must run while the app is visible.
+Future<void> ensureBackground() async {
+  try {
+    await _background.invokeMethod<void>('ensure');
+  } on MissingPluginException {
+    // Not on Android (tests, desktop runs).
+  }
 }
 
 Download _toDownload(engine.EngineDownload d) => Download(

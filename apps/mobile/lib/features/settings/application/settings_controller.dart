@@ -5,12 +5,16 @@ import '../domain/app_settings.dart';
 
 part 'settings_controller.g.dart';
 
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are held in memory for now.
 @Riverpod(keepAlive: true)
 class SettingsController extends _$SettingsController {
   @override
-  AppSettings build() => const AppSettings();
+  AppSettings build() => initial;
+
+  /// What `main` read from the engine. The default in tests.
+  static AppSettings initial = const AppSettings();
 
   void setThemeMode(ThemeMode mode) => state = state.copyWith(themeMode: mode);
 

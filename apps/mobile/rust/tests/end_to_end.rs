@@ -128,3 +128,76 @@ fn downloads_pauses_resumes_and_removes_through_descriptors() {
     assert!(!file.exists());
     mobile.shutdown();
 }
+
+/// The background job ends (or the process dies) mid-download: the next
+/// start resumes what was running, not what the user paused, and keeps the
+/// settings.
+#[test]
+fn restarts_resume_interrupted_downloads_only() {
+    let server_rt = tokio::runtime::Runtime::new().unwrap();
+    let content = test_content(2 * 1024 * 1024, 9);
+    let server = server_rt.block_on(TestServer::start(
+        content.clone(),
+        ServerConfig {
+            rate: Some(256 * 1024),
+            ..Default::default()
+        },
+    ));
+    let dir = tempfile::tempdir().unwrap();
+    let config = MobileConfig {
+        data_dir: dir.path().join("data").to_string_lossy().into_owned(),
+        download_dir: dir.path().join("Download").to_string_lossy().into_owned(),
+        connections: 4,
+        max_concurrent: 3,
+    };
+    let backend = || Arc::new(FdBackend::new(Arc::new(Files)));
+
+    let mobile = Mobile::new(&config, backend()).unwrap();
+    mobile.set_connections(2);
+    mobile.set_max_concurrent(5);
+    let running = mobile.add(&server.url("files/a.bin")).unwrap();
+    let paused = mobile.add(&server.url("files/b.bin")).unwrap();
+    wait_for(&mobile, "progress", |d| d.id == running && d.downloaded > 0);
+    mobile.pause(paused).unwrap();
+    let s = mobile.summary().unwrap();
+    assert_eq!(s.active, 1);
+    assert_eq!(s.first_name.as_deref(), Some("a.bin"));
+    // Graceful stop: both rows end up `paused` in the database.
+    mobile.shutdown();
+    drop(mobile);
+
+    let mobile = Mobile::new(&config, backend()).unwrap();
+    assert_eq!(mobile.connections(), 2);
+    assert_eq!(mobile.max_concurrent(), 5);
+    assert!(
+        mobile
+            .list()
+            .unwrap()
+            .iter()
+            .all(|d| d.state == DownloadState::Paused)
+    );
+    assert_eq!(mobile.resume_interrupted().unwrap(), 1);
+    wait_for(&mobile, "completion", |d| {
+        d.id == running && d.state == DownloadState::Completed
+    });
+    let b = mobile.list().unwrap().into_iter().find(|d| d.id == paused);
+    assert_eq!(b.unwrap().state, DownloadState::Paused);
+    // The system stops the job: the user-paused one stays paused, a running
+    // one comes back.
+    let c = mobile.add(&server.url("files/c.bin")).unwrap();
+    wait_for(&mobile, "progress", |d| d.id == c && d.downloaded > 0);
+    mobile.suspend();
+    wait_for(&mobile, "suspend", |d| {
+        d.id == c && d.state == DownloadState::Paused
+    });
+    assert_eq!(mobile.resume_interrupted().unwrap(), 1);
+    wait_for(&mobile, "c completes", |d| {
+        d.id == c && d.state == DownloadState::Completed
+    });
+    // Finished downloads are not resumed again.
+    mobile.shutdown();
+    drop(mobile);
+    let mobile = Mobile::new(&config, backend()).unwrap();
+    assert_eq!(mobile.resume_interrupted().unwrap(), 0);
+    mobile.shutdown();
+}

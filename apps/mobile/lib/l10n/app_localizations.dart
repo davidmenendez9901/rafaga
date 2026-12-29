@@ -292,6 +292,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing here.'**
   String get emptyFilter;
+
+  /// No description provided for @addFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add it: {error}'**
+  String addFailed(String error);
 }
 
 class _AppLocalizationsDelegate

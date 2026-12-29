@@ -17,6 +17,9 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
   final _controller = TextEditingController();
   String? _error;
 
+  /// The engine checks the link (a request to the server) before adding.
+  bool _busy = false;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -30,8 +33,22 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
       setState(() => _error = l.invalidLink);
       return;
     }
-    await ref.read(downloadsRepositoryProvider).add(link);
-    if (mounted) Navigator.of(context).pop();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(downloadsRepositoryProvider).add(link);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      // e.g. the server answered 404, or there is no connection.
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = l.addFailed('$e');
+        });
+      }
+    }
   }
 
   @override
@@ -63,7 +80,8 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
               hintText: l.linkHint,
               errorText: _error,
             ),
-            onSubmitted: (_) => _submit(),
+            maxLines: 1,
+            onSubmitted: (_) => _busy ? null : _submit(),
           ),
           const SizedBox(height: 12),
           Row(
@@ -74,7 +92,10 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
                 child: Text(l.cancel),
               ),
               const SizedBox(width: 8),
-              FilledButton(onPressed: _submit, child: Text(l.add)),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Text(l.add),
+              ),
             ],
           ),
         ],

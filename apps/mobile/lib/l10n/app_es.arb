@@ -32,5 +32,6 @@
   "navActive": "Activas",
   "navCompleted": "Completadas",
   "navFailed": "Con error",
-  "emptyFilter": "Aquí no hay nada."
+  "emptyFilter": "Aquí no hay nada.",
+  "addFailed": "No se pudo añadir: {error}"
 }

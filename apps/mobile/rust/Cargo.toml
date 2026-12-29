@@ -17,6 +17,8 @@ crate-type = ["cdylib", "rlib"]
 # The crate, the Dart package and the codegen are pinned to the same version.
 flutter_rust_bridge = "=2.13.0"
 rafaga-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
 tracing.workspace = true
 

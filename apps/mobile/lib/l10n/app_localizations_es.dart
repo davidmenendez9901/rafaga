@@ -110,4 +110,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get emptyFilter => 'Aquí no hay nada.';
+
+  @override
+  String addFailed(String error) {
+    return 'No se pudo añadir: $error';
+  }
 }

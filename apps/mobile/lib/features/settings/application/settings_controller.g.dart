@@ -8,18 +8,21 @@ part of 'settings_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are held in memory for now.
 
 @ProviderFor(SettingsController)
 final settingsControllerProvider = SettingsControllerProvider._();
 
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are held in memory for now.
 final class SettingsControllerProvider
     extends $NotifierProvider<SettingsController, AppSettings> {
-  /// App settings. Held in memory for now; they move to the core's settings
-  /// table with the bridge.
+  /// App settings. Connections and downloads at once are saved by the engine
+  /// (its settings table, which the background job also reads); `main` seeds
+  /// them through [initial]. Theme and language are held in memory for now.
   SettingsControllerProvider._()
     : super(
         from: null,
@@ -48,10 +51,11 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'29e3da87c42b7e6c923e63f65ab0ddff963e2f37';
+    r'2b79a27ffe428556c06f60d70d032de00dd2b3c8';
 
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are held in memory for now.
 
 abstract class _$SettingsController extends $Notifier<AppSettings> {
   AppSettings build();

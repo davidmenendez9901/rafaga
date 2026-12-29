@@ -39,5 +39,13 @@
   "navActive": "Active",
   "navCompleted": "Completed",
   "navFailed": "Failed",
-  "emptyFilter": "Nothing here."
+  "emptyFilter": "Nothing here.",
+  "addFailed": "Couldn't add it: {error}",
+  "@addFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

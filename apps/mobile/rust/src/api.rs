@@ -83,6 +83,20 @@ pub fn start_engine(
     })
 }
 
+/// Starts again what was running when the app last stopped; returns how
+/// many. The app then makes sure the background job runs.
+pub fn resume_interrupted() -> Result<u32, String> {
+    mobile::global()?
+        .resume_interrupted()
+        .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// Saved connections per download and downloads at once.
+pub fn engine_settings() -> Result<Vec<u32>, String> {
+    let m = mobile::global()?;
+    Ok(vec![m.connections(), m.max_concurrent()])
+}
+
 /// Sends the whole list now and after every change (at most 4 times a
 /// second) until Dart cancels the stream.
 pub fn watch_downloads(sink: StreamSink<Vec<EngineDownload>>) -> Result<(), String> {

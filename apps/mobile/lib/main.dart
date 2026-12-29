@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'features/downloads/data/bridge_downloads_repository.dart';
 import 'features/settings/application/settings_controller.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'src/rust/api.dart' as engine;
@@ -15,7 +16,8 @@ Future<void> main() async {
   await RustLib.init();
   const settings = AppSettings();
   final data = await getApplicationSupportDirectory();
-  // App-specific folder for now; MediaStore Downloads comes with Sprint 19.
+  // App-specific folder (the same path Kotlin's Engine.kt uses); MediaStore
+  // Downloads comes later in Sprint 19.
   final downloads = Directory(
     '${(await getExternalStorageDirectory() ?? data).path}/Downloads',
   );
@@ -26,6 +28,14 @@ Future<void> main() async {
     connections: settings.connections,
     maxConcurrent: settings.maxConcurrent,
   );
+  // Saved values win over the defaults passed above.
+  final saved = await engine.engineSettings();
+  SettingsController.initial = settings.copyWith(
+    connections: saved[0],
+    maxConcurrent: saved[1],
+  );
+  // Downloads cut off by a kill or a reboot continue.
+  if (await engine.resumeInterrupted() > 0) await ensureBackground();
   SettingsController.onEngineChange = (s) {
     engine.setConnections(n: s.connections);
     engine.setMaxConcurrent(n: s.maxConcurrent);

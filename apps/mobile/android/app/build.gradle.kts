@@ -70,4 +70,6 @@ val rustlsAndroidVersion: String = run {
 
 dependencies {
     implementation("org.rustls:rustls-platform-verifier:$rustlsAndroidVersion")
+    // FileProvider, for the notification's Open action.
+    implementation("androidx.core:core:1.17.0")
 }

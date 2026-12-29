@@ -23,6 +23,15 @@ Future<void> startEngine({
   maxConcurrent: maxConcurrent,
 );
 
+/// Starts again what was running when the app last stopped; returns how
+/// many. The app then makes sure the background job runs.
+Future<int> resumeInterrupted() =>
+    RustLib.instance.api.crateApiResumeInterrupted();
+
+/// Saved connections per download and downloads at once.
+Future<Uint32List> engineSettings() =>
+    RustLib.instance.api.crateApiEngineSettings();
+
 /// Sends the whole list now and after every change (at most 4 times a
 /// second) until Dart cancels the stream.
 Stream<List<EngineDownload>> watchDownloads() =>
