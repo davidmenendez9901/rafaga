@@ -26,4 +26,14 @@ abstract class AppSettings with _$AppSettings {
     /// Download only while the phone is charging.
     @Default(false) bool chargingOnly,
   }) = _AppSettings;
+
+  /// Theme from its saved name; the phone's setting for anything else.
+  static ThemeMode themeFromSaved(String? name) => ThemeMode.values.firstWhere(
+    (m) => m.name == name,
+    orElse: () => ThemeMode.system,
+  );
+
+  /// Language from its saved code; the phone's language when unset.
+  static Locale? localeFromSaved(String? code) =>
+      code == null || code.isEmpty ? null : Locale(code);
 }

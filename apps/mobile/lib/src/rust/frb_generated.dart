@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -39416192;
+  int get rustContentHash => 2081223177;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -101,6 +101,13 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiSetConnections({required int n});
 
   Future<void> crateApiSetMaxConcurrent({required int n});
+
+  Future<void> crateApiSetUiSetting({
+    required String key,
+    required String value,
+  });
+
+  Future<String?> crateApiUiSetting({required String key});
 
   Stream<List<EngineDownload>> crateApiWatchDownloads();
 }
@@ -369,6 +376,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "set_max_concurrent", argNames: ["n"]);
 
   @override
+  Future<void> crateApiSetUiSetting({
+    required String key,
+    required String value,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          sse_encode_String(value, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiSetUiSettingConstMeta,
+        argValues: [key, value],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSetUiSettingConstMeta => const TaskConstMeta(
+    debugName: "set_ui_setting",
+    argNames: ["key", "value"],
+  );
+
+  @override
+  Future<String?> crateApiUiSetting({required String key}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiUiSettingConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiSettingConstMeta =>
+      const TaskConstMeta(debugName: "ui_setting", argNames: ["key"]);
+
+  @override
   Stream<List<EngineDownload>> crateApiWatchDownloads() {
     final sink = RustStreamSink<List<EngineDownload>>();
     unawaited(
@@ -380,7 +449,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 10,
+              funcId: 12,
               port: port_,
             );
           },

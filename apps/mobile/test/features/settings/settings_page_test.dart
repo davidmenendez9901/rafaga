@@ -22,6 +22,7 @@ void main() {
   tearDown(() {
     SettingsController.initial = const AppSettings();
     SettingsController.onConditionsChange = null;
+    SettingsController.onUiChange = null;
   });
 
   testWidgets('Wi-Fi only and charging only are hidden where unsupported', (
@@ -42,5 +43,22 @@ void main() {
     await tester.pump();
     expect(sent?.wifiOnly, isTrue);
     expect(sent?.chargingOnly, isFalse);
+  });
+
+  test('theme and language are saved and read back', () {
+    final saved = <String, String>{};
+    SettingsController.onUiChange = (k, v) => saved[k] = v;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final c = container.read(settingsControllerProvider.notifier);
+    c.setThemeMode(ThemeMode.dark);
+    c.setLocale(const Locale('es'));
+    expect(saved, {'theme': 'dark', 'locale': 'es'});
+    expect(AppSettings.themeFromSaved(saved['theme']), ThemeMode.dark);
+    expect(AppSettings.localeFromSaved(saved['locale']), const Locale('es'));
+    c.setLocale(null);
+    expect(AppSettings.localeFromSaved(saved['locale']), isNull);
+    expect(AppSettings.themeFromSaved(null), ThemeMode.system);
+    expect(AppSettings.themeFromSaved('nonsense'), ThemeMode.system);
   });
 }

@@ -17,7 +17,11 @@ Future<void> main() async {
   // Saved values win over the defaults.
   final saved = await engine.engineSettings();
   final conditions = await backgroundConditions();
+  final theme = await engine.uiSetting(key: 'theme');
+  final locale = await engine.uiSetting(key: 'locale');
   SettingsController.initial = settings.copyWith(
+    themeMode: AppSettings.themeFromSaved(theme),
+    locale: AppSettings.localeFromSaved(locale),
     connections: saved[0],
     maxConcurrent: saved[1],
     conditionsSupported: conditions.supported,
@@ -31,6 +35,8 @@ Future<void> main() async {
     wifiOnly: s.wifiOnly,
     chargingOnly: s.chargingOnly,
   );
+  SettingsController.onUiChange = (key, value) =>
+      engine.setUiSetting(key: key, value: value);
   SettingsController.onEngineChange = (s) {
     engine.setConnections(n: s.connections);
     engine.setMaxConcurrent(n: s.maxConcurrent);

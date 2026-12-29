@@ -47,6 +47,14 @@ Future<void> setConnections({required int n}) =>
 Future<void> setMaxConcurrent({required int n}) =>
     RustLib.instance.api.crateApiSetMaxConcurrent(n: n);
 
+/// An app preference (theme, language); null when never set.
+Future<String?> uiSetting({required String key}) =>
+    RustLib.instance.api.crateApiUiSetting(key: key);
+
+/// Saves an app preference; an empty value clears it.
+Future<void> setUiSetting({required String key, required String value}) =>
+    RustLib.instance.api.crateApiSetUiSetting(key: key, value: value);
+
 /// One row of the list (the Dart `Download`).
 class EngineDownload {
   final PlatformInt64 id;

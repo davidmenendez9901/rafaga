@@ -153,6 +153,7 @@ fn restarts_resume_interrupted_downloads_only() {
     let backend = || Arc::new(FdBackend::new(Arc::new(Files)));
 
     let mobile = Mobile::new(&config, backend()).unwrap();
+    mobile.set_ui_setting("theme", "dark");
     mobile.set_connections(2);
     mobile.set_max_concurrent(5);
     let running = mobile.add(&server.url("files/a.bin")).unwrap();
@@ -169,6 +170,8 @@ fn restarts_resume_interrupted_downloads_only() {
     let mobile = Mobile::new(&config, backend()).unwrap();
     assert_eq!(mobile.connections(), 2);
     assert_eq!(mobile.max_concurrent(), 5);
+    assert_eq!(mobile.ui_setting("theme").as_deref(), Some("dark"));
+    assert_eq!(mobile.ui_setting("locale"), None);
     // Paused in the database; the interrupted one shows as waiting.
     let state = |m: &Mobile, id| {
         m.list()

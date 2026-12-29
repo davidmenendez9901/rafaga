@@ -93,6 +93,9 @@ impl DownloadItem {
 /// Settings keys in the core's settings table.
 const KEY_CONNECTIONS: &str = "mobile.connections";
 const KEY_MAX_CONCURRENT: &str = "mobile.max_concurrent";
+/// Prefix for the app's own preferences (theme, language), kept apart
+/// from the engine's keys so the app can never overwrite them.
+const UI_PREFIX: &str = "mobile.ui.";
 /// Downloads the user wants running (comma-separated ids). A graceful stop
 /// (the system ending the background job, the app closing) leaves them
 /// `paused` in the database, so this marker is what tells "interrupted"
@@ -380,6 +383,19 @@ impl Mobile {
         let _rt = self.rt.enter();
         self.manager.set_max_concurrent(n as usize);
         let _ = self.db.set_setting(KEY_MAX_CONCURRENT, &n.to_string());
+    }
+
+    /// An app preference (theme, language) saved with [`Self::set_ui_setting`].
+    pub fn ui_setting(&self, key: &str) -> Option<String> {
+        self.db
+            .get_setting(&format!("{UI_PREFIX}{key}"))
+            .ok()
+            .flatten()
+    }
+
+    /// Saves an app preference; an empty value clears it.
+    pub fn set_ui_setting(&self, key: &str, value: &str) {
+        let _ = self.db.set_setting(&format!("{UI_PREFIX}{key}"), value);
     }
 
     fn want(&self, id: i64, on: bool) {

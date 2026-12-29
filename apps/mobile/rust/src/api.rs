@@ -119,3 +119,14 @@ pub fn set_max_concurrent(n: u32) -> Result<(), String> {
     mobile::global()?.set_max_concurrent(n);
     Ok(())
 }
+
+/// An app preference (theme, language); null when never set.
+pub fn ui_setting(key: String) -> Result<Option<String>, String> {
+    Ok(mobile::global()?.ui_setting(&key).filter(|v| !v.is_empty()))
+}
+
+/// Saves an app preference; an empty value clears it.
+pub fn set_ui_setting(key: String, value: String) -> Result<(), String> {
+    mobile::global()?.set_ui_setting(&key, &value);
+    Ok(())
+}
