@@ -155,5 +155,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "sharedFromApp": "Shared from another app",
+  "kindDisk": "Disk image",
+  "kindVideo": "Video",
+  "kindAudio": "Audio",
+  "kindArchive": "Archive",
+  "kindImage": "Image",
+  "kindApp": "Android app",
+  "kindDocument": "Document",
+  "kindOther": "File",
+  "download": "Download"
 }

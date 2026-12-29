@@ -97,5 +97,15 @@
   "noticeRestored": "Red restablecida, la descarga continúa",
   "noticeQueueFinished": "Terminaron todas las descargas",
   "noticeDataCap": "Tope de datos alcanzado",
-  "noticeQueueSummary": "{completed} completadas, {failed} con error"
+  "noticeQueueSummary": "{completed} completadas, {failed} con error",
+  "sharedFromApp": "Compartido desde otra app",
+  "kindDisk": "Imagen de disco",
+  "kindVideo": "Vídeo",
+  "kindAudio": "Audio",
+  "kindArchive": "Archivo comprimido",
+  "kindImage": "Imagen",
+  "kindApp": "App de Android",
+  "kindDocument": "Documento",
+  "kindOther": "Archivo",
+  "download": "Descargar"
 }

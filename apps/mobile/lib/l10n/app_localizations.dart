@@ -682,6 +682,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{completed} completed, {failed} failed'**
   String noticeQueueSummary(int completed, int failed);
+
+  /// No description provided for @sharedFromApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared from another app'**
+  String get sharedFromApp;
+
+  /// No description provided for @kindDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk image'**
+  String get kindDisk;
+
+  /// No description provided for @kindVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get kindVideo;
+
+  /// No description provided for @kindAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get kindAudio;
+
+  /// No description provided for @kindArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get kindArchive;
+
+  /// No description provided for @kindImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get kindImage;
+
+  /// No description provided for @kindApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Android app'**
+  String get kindApp;
+
+  /// No description provided for @kindDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get kindDocument;
+
+  /// No description provided for @kindOther.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get kindOther;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
 }
 
 class _AppLocalizationsDelegate

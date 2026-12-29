@@ -328,4 +328,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String noticeQueueSummary(int completed, int failed) {
     return '$completed completadas, $failed con error';
   }
+
+  @override
+  String get sharedFromApp => 'Compartido desde otra app';
+
+  @override
+  String get kindDisk => 'Imagen de disco';
+
+  @override
+  String get kindVideo => 'Vídeo';
+
+  @override
+  String get kindAudio => 'Audio';
+
+  @override
+  String get kindArchive => 'Archivo comprimido';
+
+  @override
+  String get kindImage => 'Imagen';
+
+  @override
+  String get kindApp => 'App de Android';
+
+  @override
+  String get kindDocument => 'Documento';
+
+  @override
+  String get kindOther => 'Archivo';
+
+  @override
+  String get download => 'Descargar';
 }

@@ -26,31 +26,35 @@ Color statusColor(RafagaColors c, DownloadStatus s) => switch (s) {
 
 const _tabular = [FontFeature.tabularFigures()];
 
-/// Icon for a file name, by extension (the redesign's row badge).
-IconData fileIcon(String name) {
+/// What a file is, from its extension (row badge, add-sheet preview).
+enum FileKind { disk, video, audio, archive, image, app, document, other }
+
+FileKind fileKindOf(String name) {
   final dot = name.lastIndexOf('.');
   final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
   return switch (ext) {
-    'iso' || 'img' || 'dmg' => Icons.album_outlined,
-    'mp4' || 'mkv' || 'mov' || 'webm' || 'avi' => Icons.movie_outlined,
-    'mp3' || 'flac' || 'm4a' || 'ogg' || 'wav' => Icons.music_note_outlined,
-    'zip' ||
-    'rar' ||
-    '7z' ||
-    'tar' ||
-    'gz' ||
-    'xz' => Icons.folder_zip_outlined,
-    'jpg' ||
-    'jpeg' ||
-    'png' ||
-    'gif' ||
-    'webp' ||
-    'heic' => Icons.image_outlined,
-    'apk' => Icons.android_outlined,
-    'pdf' || 'doc' || 'docx' || 'txt' || 'epub' => Icons.description_outlined,
-    _ => Icons.insert_drive_file_outlined,
+    'iso' || 'img' || 'dmg' => FileKind.disk,
+    'mp4' || 'mkv' || 'mov' || 'webm' || 'avi' => FileKind.video,
+    'mp3' || 'flac' || 'm4a' || 'ogg' || 'wav' => FileKind.audio,
+    'zip' || 'rar' || '7z' || 'tar' || 'gz' || 'xz' => FileKind.archive,
+    'jpg' || 'jpeg' || 'png' || 'gif' || 'webp' || 'heic' => FileKind.image,
+    'apk' => FileKind.app,
+    'pdf' || 'doc' || 'docx' || 'txt' || 'epub' => FileKind.document,
+    _ => FileKind.other,
   };
 }
+
+/// Icon for a file name, by extension (the redesign's row badge).
+IconData fileIcon(String name) => switch (fileKindOf(name)) {
+  FileKind.disk => Icons.album_outlined,
+  FileKind.video => Icons.movie_outlined,
+  FileKind.audio => Icons.music_note_outlined,
+  FileKind.archive => Icons.folder_zip_outlined,
+  FileKind.image => Icons.image_outlined,
+  FileKind.app => Icons.android_outlined,
+  FileKind.document => Icons.description_outlined,
+  FileKind.other => Icons.insert_drive_file_outlined,
+};
 
 /// One download, laid out like a desktop list row: name, a 4 px bar
 /// coloured by status, then sizes, speed and time left, with the status on

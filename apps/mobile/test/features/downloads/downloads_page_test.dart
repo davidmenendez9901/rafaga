@@ -8,6 +8,7 @@ import 'package:rafaga/features/downloads/application/downloads_providers.dart';
 import 'package:rafaga/features/downloads/data/memory_downloads_repository.dart';
 import 'package:rafaga/features/downloads/domain/download.dart';
 import 'package:rafaga/features/downloads/domain/downloads_repository.dart';
+import 'package:rafaga/features/downloads/presentation/add_download_sheet.dart';
 import 'package:rafaga/features/downloads/presentation/format.dart';
 
 Widget app(MemoryDownloadsRepository repo, {Stream<String>? shared}) =>
@@ -52,6 +53,12 @@ void main() {
     expect(normalizeLink('https://a.com/1 https://a.com/2'), isNull);
     expect(normalizeLink('not a link'), isNull);
     expect(normalizeLink(''), isNull);
+  });
+
+  test('the sheet previews the file name from the link', () {
+    expect(fileNameOf('https://a.com/dir/Mi%20foto.jpg?x=1'), 'Mi foto.jpg');
+    expect(fileNameOf('https://a.com/'), 'a.com');
+    expect(fileNameOf('https://a.com/bad%E0'), 'bad%E0');
   });
 
   test('the first link in shared text is found', () {
@@ -100,7 +107,7 @@ void main() {
     await tester.tap(find.byType(FloatingActionButton));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('link')), 'not a link');
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
     await settle(tester);
     expect(find.text('Paste a single http or https link.'), findsOneWidget);
 
@@ -108,7 +115,7 @@ void main() {
       find.byKey(const Key('link')),
       'https://example.com/files/big.iso',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
     await settle(tester);
     expect(find.text('big.iso'), findsOneWidget);
     expect(rowSemantics(tester), contains('Downloading'));
@@ -142,10 +149,10 @@ void main() {
       find.byKey(const Key('link')),
       'https://example.com/missing.bin',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
     await settle(tester);
     expect(find.text("Couldn't add it: HTTP 404"), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Download'), findsOneWidget);
   });
 
   testWidgets('a shared link opens the add sheet with it, over settings', (
@@ -166,7 +173,7 @@ void main() {
     expect(find.text('Settings'), findsNothing);
     final field = tester.widget<TextField>(find.byKey(const Key('link')));
     expect(field.controller!.text, 'https://example.com/files/shared.iso');
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
     await settle(tester);
     expect(find.text('shared.iso'), findsOneWidget);
 

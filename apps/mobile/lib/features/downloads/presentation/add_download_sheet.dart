@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/application/settings_controller.dart';
 import '../application/downloads_providers.dart';
 import '../domain/downloads_repository.dart';
+import 'download_tile.dart';
 
 /// Bottom sheet with one link field, filled in when the link was shared
 /// from another app.
@@ -17,7 +20,8 @@ class AddDownloadSheet extends ConsumerStatefulWidget {
 }
 
 class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
-  late final _controller = TextEditingController(text: widget.initialLink);
+  late final _controller = TextEditingController(text: widget.initialLink)
+    ..addListener(() => setState(() {}));
   String? _error;
 
   /// The engine checks the link (a request to the server) before adding.
@@ -57,26 +61,44 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final c = context.colors;
+    final link = normalizeLink(_controller.text);
+    final name = link == null ? null : fileNameOf(link);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        Space.s4,
         0,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        Space.s4,
+        Space.s4 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l.addTitle,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.addTitle,
+                  style: const TextStyle(
+                    fontSize: TextSize.lg + 1,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (widget.initialLink != null)
+                Chip(
+                  avatar: Icon(Icons.share_outlined, size: 16, color: c.accent),
+                  label: Text(l.sharedFromApp),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: Space.s3),
           TextField(
             key: const Key('link'),
             controller: _controller,
-            // A shared link only needs a tap on Add: no keyboard over it.
+            // A shared link only needs a tap on Download: no keyboard over it.
             autofocus: widget.initialLink == null,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
@@ -87,21 +109,135 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
             maxLines: 1,
             onSubmitted: (_) => _busy ? null : _submit(),
           ),
-          const SizedBox(height: 12),
+          if (name != null) ...[
+            const SizedBox(height: Space.s3),
+            _Preview(
+              name: name,
+              connections: ref.watch(settingsControllerProvider).connections,
+            ),
+          ],
+          const SizedBox(height: Space.s4),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(l.cancel),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l.cancel),
+                ),
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: Text(l.add),
+              const SizedBox(width: Space.s2),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l.download),
+                ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The file name a link will most likely get (the engine may still take a
+/// better one from the server's answer).
+String fileNameOf(String link) {
+  final uri = Uri.parse(link);
+  // The raw path: `pathSegments` would throw on a broken %-escape.
+  final last = uri.path.split('/').where((s) => s.isNotEmpty).lastOrNull;
+  if (last == null) return uri.host;
+  try {
+    return Uri.decodeComponent(last);
+  } on FormatException {
+    return last;
+  } on ArgumentError {
+    return last;
+  }
+}
+
+/// What the link will become: name, type, folder and connections.
+class _Preview extends StatelessWidget {
+  const _Preview({required this.name, required this.connections});
+
+  final String name;
+  final int connections;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = context.colors;
+    final kind = switch (fileKindOf(name)) {
+      FileKind.disk => l.kindDisk,
+      FileKind.video => l.kindVideo,
+      FileKind.audio => l.kindAudio,
+      FileKind.archive => l.kindArchive,
+      FileKind.image => l.kindImage,
+      FileKind.app => l.kindApp,
+      FileKind.document => l.kindDocument,
+      FileKind.other => l.kindOther,
+    };
+    Widget fact(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: Space.s2),
+      child: Row(
+        children: [
+          Text(label, style: TextStyle(color: c.textMuted)),
+          const Spacer(),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(Space.s3),
+      decoration: BoxDecoration(
+        color: c.bgPage,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(fileIcon(name), color: c.accent, size: 22),
+              ),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(kind, style: TextStyle(color: c.textMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          fact(l.savedInLabel, l.savedInValue),
+          fact(l.connectionsLabel, '$connections'),
         ],
       ),
     );
