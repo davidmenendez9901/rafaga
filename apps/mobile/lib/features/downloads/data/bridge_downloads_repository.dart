@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../src/rust/api.dart' as engine;
@@ -47,6 +48,9 @@ Future<void> ensureBackground() async {
     await _background.invokeMethod<void>('ensure');
   } on MissingPluginException {
     // Not on Android (tests, desktop runs).
+  } on PlatformException catch (e) {
+    // The download itself was added; only keeping it alive failed.
+    debugPrint('background: $e');
   }
 }
 

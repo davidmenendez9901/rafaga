@@ -169,6 +169,11 @@ impl Mobile {
             backend,
             EngineConfig {
                 connections: connections as usize,
+                // When Android sees no network it stops the background job
+                // and the downloads are suspended; a connection that only
+                // looks alive (captive portal, dead mobile cell) should not
+                // use up a fixed number of retries during a long download.
+                retry: rafaga_core::retry::RetryPolicy::infinite(),
                 ..Default::default()
             },
         )

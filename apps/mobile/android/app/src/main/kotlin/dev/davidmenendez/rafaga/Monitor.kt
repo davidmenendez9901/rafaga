@@ -60,6 +60,10 @@ class Monitor(
             if (status.optInt("active") > 0) {
                 idleTicks = 0
                 Notifier.updateProgress(context, status)
+            } else if (RafagaNative.resumeInterrupted() > 0) {
+                // A stop and a quick restart can cross: the previous job's
+                // suspend lands after this job's first resume. Pick them up.
+                idleTicks = 0
             } else if (++idleTicks >= 2) {
                 // Two quiet ticks: nothing was just about to start.
                 stopped = true
