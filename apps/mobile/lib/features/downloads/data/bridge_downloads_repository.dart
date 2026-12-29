@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../src/rust/api.dart' as engine;
 import '../domain/download.dart';
+import '../domain/notice.dart';
 import '../domain/downloads_repository.dart';
 
 /// The real repository: the Rust core through flutter_rust_bridge. The
@@ -36,7 +37,36 @@ class BridgeDownloadsRepository implements DownloadsRepository {
   @override
   Future<void> remove(int id, {bool deleteFile = false}) =>
       engine.removeDownload(id: id, deleteFile: deleteFile);
+
+  @override
+  Future<List<Notice>> notices() async => [
+    for (final n in await engine.notices())
+      Notice(
+        at: DateTime.fromMillisecondsSinceEpoch(n.at),
+        id: n.id,
+        kind: n.kind,
+        name: n.name,
+        detail: n.detail,
+        completed: n.completed,
+        failed: n.failed,
+      ),
+  ];
+
+  @override
+  Future<void> clearNotices() => engine.clearNotices();
+
+  @override
+  Future<DateTime?> noticesSeenAt() async {
+    final ms = int.tryParse(await engine.uiSetting(key: _seenKey) ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  @override
+  Future<void> markNoticesSeen(DateTime at) =>
+      engine.setUiSetting(key: _seenKey, value: '${at.millisecondsSinceEpoch}');
 }
+
+const _seenKey = 'noticesSeenAt';
 
 const _background = MethodChannel('rafaga/background');
 

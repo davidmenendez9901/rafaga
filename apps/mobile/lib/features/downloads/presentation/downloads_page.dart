@@ -92,6 +92,15 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         title: Text(l.downloadsTitle),
         actions: [
           IconButton(
+            tooltip: l.notifications,
+            icon: Badge(
+              isLabelVisible: ref.watch(noticesProvider).value?.unread ?? false,
+              smallSize: 8,
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
+            onPressed: () => context.go('/notices'),
+          ),
+          IconButton(
             tooltip: l.settings,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.go('/settings'),

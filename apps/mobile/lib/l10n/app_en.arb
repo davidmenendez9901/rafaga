@@ -130,5 +130,30 @@
   "stepsXiaomi": "1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.",
   "stepsSamsung": "1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.",
   "stepsHuawei": "1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.",
-  "stepsOther": "1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions."
+  "stepsOther": "1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.",
+  "notifications": "Notifications",
+  "notificationsEmpty": "Nothing yet. Finished and failed downloads show up here.",
+  "clearAll": "Clear",
+  "retry": "Retry",
+  "noticeCompleted": "Download completed",
+  "noticeFailed": "Download failed",
+  "noticeLinkExpired": "Link expired, needs a new link",
+  "noticeFileChanged": "File changed on the server",
+  "noticeChecksumMismatch": "Checksum doesn't match",
+  "noticeLowDiskSpace": "Low on storage (download paused)",
+  "noticeWaiting": "Waiting for network…",
+  "noticeRestored": "Network back, download resumed",
+  "noticeQueueFinished": "All downloads finished",
+  "noticeDataCap": "Data cap reached",
+  "noticeQueueSummary": "{completed} completed, {failed} failed",
+  "@noticeQueueSummary": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  }
 }

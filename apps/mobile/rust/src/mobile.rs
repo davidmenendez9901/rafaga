@@ -413,6 +413,15 @@ impl Mobile {
         let _ = self.db.set_setting(&format!("{UI_PREFIX}{key}"), value);
     }
 
+    /// The notification center's history, newest first.
+    pub fn notices(&self) -> Vec<crate::notices::Notice> {
+        crate::notices::load(&self.db)
+    }
+
+    pub fn clear_notices(&self) {
+        crate::notices::clear(&self.db);
+    }
+
     fn want(&self, id: i64, on: bool) {
         let mut w = self.wanted.lock().unwrap_or_else(|e| e.into_inner());
         let changed = if on { w.insert(id) } else { w.remove(&id) };
@@ -509,6 +518,9 @@ async fn track(
             Event::Completed { id, .. } | Event::Failed { id, .. } => Some(*id),
             _ => None,
         };
+        if let Some(n) = crate::notices::notice_for(&event, &db) {
+            crate::notices::record(&db, n);
+        }
         if let Some(id) = finished {
             let mut w = wanted.lock().unwrap_or_else(|e| e.into_inner());
             if w.remove(&id) {

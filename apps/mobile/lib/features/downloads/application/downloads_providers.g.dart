@@ -157,3 +157,55 @@ final class SharedTextSourceProvider
 }
 
 String _$sharedTextSourceHash() => r'ebc8d62986816e3da3dae8396fc5919f676b5a01';
+
+/// The notification center's history and whether any of it is new since
+/// the user last looked. Refreshed whenever the list changes, which is when
+/// the engine records a notice.
+
+@ProviderFor(notices)
+final noticesProvider = NoticesProvider._();
+
+/// The notification center's history and whether any of it is new since
+/// the user last looked. Refreshed whenever the list changes, which is when
+/// the engine records a notice.
+
+final class NoticesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<({List<Notice> notices, bool unread})>,
+          ({List<Notice> notices, bool unread}),
+          FutureOr<({List<Notice> notices, bool unread})>
+        >
+    with
+        $FutureModifier<({List<Notice> notices, bool unread})>,
+        $FutureProvider<({List<Notice> notices, bool unread})> {
+  /// The notification center's history and whether any of it is new since
+  /// the user last looked. Refreshed whenever the list changes, which is when
+  /// the engine records a notice.
+  NoticesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'noticesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$noticesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<({List<Notice> notices, bool unread})> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<({List<Notice> notices, bool unread})> create(Ref ref) {
+    return notices(ref);
+  }
+}
+
+String _$noticesHash() => r'83d8744824ecc0ae9cfaba37d1d62f2b232eb20e';

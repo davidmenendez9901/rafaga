@@ -280,4 +280,52 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get stepsOther =>
       '1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones.';
+
+  @override
+  String get notifications => 'Notificaciones';
+
+  @override
+  String get notificationsEmpty =>
+      'Nada por ahora. Aquí aparecen las descargas terminadas y las que fallan.';
+
+  @override
+  String get clearAll => 'Borrar';
+
+  @override
+  String get retry => 'Reintentar';
+
+  @override
+  String get noticeCompleted => 'Descarga completada';
+
+  @override
+  String get noticeFailed => 'La descarga falló';
+
+  @override
+  String get noticeLinkExpired => 'El enlace caducó, hace falta uno nuevo';
+
+  @override
+  String get noticeFileChanged => 'El archivo cambió en el servidor';
+
+  @override
+  String get noticeChecksumMismatch => 'La suma de verificación no coincide';
+
+  @override
+  String get noticeLowDiskSpace => 'Poco espacio (descarga en pausa)';
+
+  @override
+  String get noticeWaiting => 'Esperando a la red…';
+
+  @override
+  String get noticeRestored => 'Red restablecida, la descarga continúa';
+
+  @override
+  String get noticeQueueFinished => 'Terminaron todas las descargas';
+
+  @override
+  String get noticeDataCap => 'Tope de datos alcanzado';
+
+  @override
+  String noticeQueueSummary(int completed, int failed) {
+    return '$completed completadas, $failed con error';
+  }
 }

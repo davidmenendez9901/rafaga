@@ -133,3 +133,39 @@ pub fn set_ui_setting(key: String, value: String) -> Result<(), String> {
     mobile::global()?.set_ui_setting(&key, &value);
     Ok(())
 }
+
+/// One entry of the notification center (§6b).
+pub struct EngineNotice {
+    /// Milliseconds since the Unix epoch.
+    pub at: i64,
+    /// The download, or 0 for queue-wide notices.
+    pub id: i64,
+    /// The desktop's notice key: completed, failed, linkExpired, ...
+    pub kind: String,
+    pub name: String,
+    pub detail: Option<String>,
+    pub completed: u32,
+    pub failed: u32,
+}
+
+/// The notification center's history, newest first.
+pub fn notices() -> Result<Vec<EngineNotice>, String> {
+    Ok(mobile::global()?
+        .notices()
+        .into_iter()
+        .map(|n| EngineNotice {
+            at: n.at,
+            id: n.id,
+            kind: n.kind,
+            name: n.name,
+            detail: n.detail,
+            completed: n.completed,
+            failed: n.failed,
+        })
+        .collect())
+}
+
+pub fn clear_notices() -> Result<(), String> {
+    mobile::global()?.clear_notices();
+    Ok(())
+}

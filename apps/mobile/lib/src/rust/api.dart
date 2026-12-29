@@ -55,6 +55,11 @@ Future<String?> uiSetting({required String key}) =>
 Future<void> setUiSetting({required String key, required String value}) =>
     RustLib.instance.api.crateApiSetUiSetting(key: key, value: value);
 
+/// The notification center's history, newest first.
+Future<List<EngineNotice>> notices() => RustLib.instance.api.crateApiNotices();
+
+Future<void> clearNotices() => RustLib.instance.api.crateApiClearNotices();
+
 /// One row of the list (the Dart `Download`).
 class EngineDownload {
   final PlatformInt64 id;
@@ -109,6 +114,55 @@ class EngineDownload {
           error == other.error &&
           speed == other.speed &&
           segments == other.segments;
+}
+
+/// One entry of the notification center (§6b).
+class EngineNotice {
+  /// Milliseconds since the Unix epoch.
+  final PlatformInt64 at;
+
+  /// The download, or 0 for queue-wide notices.
+  final PlatformInt64 id;
+
+  /// The desktop's notice key: completed, failed, linkExpired, ...
+  final String kind;
+  final String name;
+  final String? detail;
+  final int completed;
+  final int failed;
+
+  const EngineNotice({
+    required this.at,
+    required this.id,
+    required this.kind,
+    required this.name,
+    this.detail,
+    required this.completed,
+    required this.failed,
+  });
+
+  @override
+  int get hashCode =>
+      at.hashCode ^
+      id.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      detail.hashCode ^
+      completed.hashCode ^
+      failed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineNotice &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          id == other.id &&
+          kind == other.kind &&
+          name == other.name &&
+          detail == other.detail &&
+          completed == other.completed &&
+          failed == other.failed;
 }
 
 /// Same states as the core's `Status` (the Dart `DownloadStatus`).

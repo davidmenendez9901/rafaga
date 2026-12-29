@@ -592,6 +592,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.'**
   String get stepsOther;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet. Finished and failed downloads show up here.'**
+  String get notificationsEmpty;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearAll;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @noticeCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Download completed'**
+  String get noticeCompleted;
+
+  /// No description provided for @noticeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get noticeFailed;
+
+  /// No description provided for @noticeLinkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Link expired, needs a new link'**
+  String get noticeLinkExpired;
+
+  /// No description provided for @noticeFileChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'File changed on the server'**
+  String get noticeFileChanged;
+
+  /// No description provided for @noticeChecksumMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Checksum doesn\'t match'**
+  String get noticeChecksumMismatch;
+
+  /// No description provided for @noticeLowDiskSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Low on storage (download paused)'**
+  String get noticeLowDiskSpace;
+
+  /// No description provided for @noticeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for network…'**
+  String get noticeWaiting;
+
+  /// No description provided for @noticeRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Network back, download resumed'**
+  String get noticeRestored;
+
+  /// No description provided for @noticeQueueFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'All downloads finished'**
+  String get noticeQueueFinished;
+
+  /// No description provided for @noticeDataCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Data cap reached'**
+  String get noticeDataCap;
+
+  /// No description provided for @noticeQueueSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} completed, {failed} failed'**
+  String noticeQueueSummary(int completed, int failed);
 }
 
 class _AppLocalizationsDelegate

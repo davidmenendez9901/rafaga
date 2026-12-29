@@ -82,5 +82,20 @@
   "stepsXiaomi": "1. Abre la información de la app › Ahorro de batería › Sin restricciones.\n2. Activa Inicio automático.\n3. En las apps recientes, desliza Ráfaga hacia abajo para bloquearla.",
   "stepsSamsung": "1. Abre la información de la app › Batería › Sin restricciones.\n2. Ajustes › Batería › Límites de uso en segundo plano: comprueba que Ráfaga no esté en Apps inactivas ni en Apps en suspensión profunda.",
   "stepsHuawei": "1. Ajustes › Batería › Inicio de aplicaciones › Ráfaga.\n2. Desactiva Gestionar automáticamente.\n3. Activa Inicio automático, Inicio secundario y Ejecutar en segundo plano.",
-  "stepsOther": "1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones."
+  "stepsOther": "1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones.",
+  "notifications": "Notificaciones",
+  "notificationsEmpty": "Nada por ahora. Aquí aparecen las descargas terminadas y las que fallan.",
+  "clearAll": "Borrar",
+  "retry": "Reintentar",
+  "noticeCompleted": "Descarga completada",
+  "noticeFailed": "La descarga falló",
+  "noticeLinkExpired": "El enlace caducó, hace falta uno nuevo",
+  "noticeFileChanged": "El archivo cambió en el servidor",
+  "noticeChecksumMismatch": "La suma de verificación no coincide",
+  "noticeLowDiskSpace": "Poco espacio (descarga en pausa)",
+  "noticeWaiting": "Esperando a la red…",
+  "noticeRestored": "Red restablecida, la descarga continúa",
+  "noticeQueueFinished": "Terminaron todas las descargas",
+  "noticeDataCap": "Tope de datos alcanzado",
+  "noticeQueueSummary": "{completed} completadas, {failed} con error"
 }

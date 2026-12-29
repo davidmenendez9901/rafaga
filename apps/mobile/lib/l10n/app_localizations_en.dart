@@ -276,4 +276,52 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stepsOther =>
       '1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get notificationsEmpty =>
+      'Nothing yet. Finished and failed downloads show up here.';
+
+  @override
+  String get clearAll => 'Clear';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get noticeCompleted => 'Download completed';
+
+  @override
+  String get noticeFailed => 'Download failed';
+
+  @override
+  String get noticeLinkExpired => 'Link expired, needs a new link';
+
+  @override
+  String get noticeFileChanged => 'File changed on the server';
+
+  @override
+  String get noticeChecksumMismatch => 'Checksum doesn\'t match';
+
+  @override
+  String get noticeLowDiskSpace => 'Low on storage (download paused)';
+
+  @override
+  String get noticeWaiting => 'Waiting for network…';
+
+  @override
+  String get noticeRestored => 'Network back, download resumed';
+
+  @override
+  String get noticeQueueFinished => 'All downloads finished';
+
+  @override
+  String get noticeDataCap => 'Data cap reached';
+
+  @override
+  String noticeQueueSummary(int completed, int failed) {
+    return '$completed completed, $failed failed';
+  }
 }

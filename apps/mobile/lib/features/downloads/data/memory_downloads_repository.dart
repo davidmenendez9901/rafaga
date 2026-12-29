@@ -1,16 +1,38 @@
 import 'dart:async';
 
 import '../domain/download.dart';
+import '../domain/notice.dart';
 import '../domain/downloads_repository.dart';
 
 /// Keeps downloads in memory and never transfers anything. Used by tests
 /// and until the Rust bridge is built for Android.
 class MemoryDownloadsRepository implements DownloadsRepository {
-  MemoryDownloadsRepository([List<Download> initial = const []])
-    : _items = [...initial],
-      _nextId = initial.fold(0, (m, d) => d.id > m ? d.id : m) + 1;
+  MemoryDownloadsRepository([
+    List<Download> initial = const [],
+    List<Notice> notices = const [],
+  ]) : _items = [...initial],
+       _notices = [...notices],
+       _nextId = initial.fold(0, (m, d) => d.id > m ? d.id : m) + 1;
 
   final List<Download> _items;
+  final List<Notice> _notices;
+  DateTime? _seenAt;
+
+  @override
+  Future<List<Notice>> notices() async => List.unmodifiable(_notices);
+
+  @override
+  Future<void> clearNotices() async {
+    _notices.clear();
+    _emit();
+  }
+
+  @override
+  Future<DateTime?> noticesSeenAt() async => _seenAt;
+
+  @override
+  Future<void> markNoticesSeen(DateTime at) async => _seenAt = at;
+
   int _nextId;
   final _changes = StreamController<List<Download>>.broadcast();
 

@@ -41,6 +41,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineDownload dco_decode_engine_download(dynamic raw);
 
   @protected
+  EngineNotice dco_decode_engine_notice(dynamic raw);
+
+  @protected
   EngineState dco_decode_engine_state(dynamic raw);
 
   @protected
@@ -54,6 +57,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EngineDownload> dco_decode_list_engine_download(dynamic raw);
+
+  @protected
+  List<EngineNotice> dco_decode_list_engine_notice(dynamic raw);
 
   @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
@@ -99,6 +105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineDownload sse_decode_engine_download(SseDeserializer deserializer);
 
   @protected
+  EngineNotice sse_decode_engine_notice(SseDeserializer deserializer);
+
+  @protected
   EngineState sse_decode_engine_state(SseDeserializer deserializer);
 
   @protected
@@ -112,6 +121,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EngineDownload> sse_decode_list_engine_download(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<EngineNotice> sse_decode_list_engine_notice(
     SseDeserializer deserializer,
   );
 
@@ -170,6 +184,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_notice(EngineNotice self, SseSerializer serializer);
+
+  @protected
   void sse_encode_engine_state(EngineState self, SseSerializer serializer);
 
   @protected
@@ -184,6 +201,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_engine_download(
     List<EngineDownload> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_engine_notice(
+    List<EngineNotice> self,
     SseSerializer serializer,
   );
 

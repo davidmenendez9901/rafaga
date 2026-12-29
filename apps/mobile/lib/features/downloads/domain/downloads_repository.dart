@@ -1,4 +1,5 @@
 import 'download.dart';
+import 'notice.dart';
 
 /// What the UI needs from the engine. The real implementation talks to the
 /// Rust core through flutter_rust_bridge; tests use an in-memory one.
@@ -16,6 +17,17 @@ abstract interface class DownloadsRepository {
 
   /// Removes it from the list; with [deleteFile], also the file on disk.
   Future<void> remove(int id, {bool deleteFile = false});
+
+  /// The notification center's history, newest first.
+  Future<List<Notice>> notices();
+
+  Future<void> clearNotices();
+
+  /// When the user last opened the notification center (for the dot on
+  /// the bell); null if never.
+  Future<DateTime?> noticesSeenAt();
+
+  Future<void> markNoticesSeen(DateTime at);
 }
 
 /// The link the add sheet accepts: one http(s) URL, trimmed.

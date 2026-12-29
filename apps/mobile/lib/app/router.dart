@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../features/about/presentation/about_page.dart';
 import '../features/downloads/presentation/download_details_page.dart';
 import '../features/downloads/presentation/downloads_page.dart';
+import '../features/notices/presentation/notices_page.dart';
 import '../features/settings/presentation/battery_guide_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 
@@ -17,6 +18,10 @@ GoRouter router(Ref ref) {
         path: '/',
         builder: (context, state) => const DownloadsPage(),
         routes: [
+          GoRoute(
+            path: 'notices',
+            builder: (context, state) => const NoticesPage(),
+          ),
           GoRoute(
             path: 'download/:id',
             builder: (context, state) => DownloadDetailsPage(
