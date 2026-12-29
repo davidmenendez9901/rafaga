@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,10 +10,16 @@ import 'package:rafaga/features/downloads/domain/download.dart';
 import 'package:rafaga/features/downloads/domain/downloads_repository.dart';
 import 'package:rafaga/features/downloads/presentation/format.dart';
 
-Widget app(MemoryDownloadsRepository repo) => ProviderScope(
-  overrides: [downloadsRepositoryProvider.overrideWithValue(repo)],
-  child: const RafagaApp(),
-);
+Widget app(MemoryDownloadsRepository repo, {Stream<String>? shared}) =>
+    ProviderScope(
+      overrides: [
+        downloadsRepositoryProvider.overrideWithValue(repo),
+        sharedTextSourceProvider.overrideWithValue(
+          () => shared ?? const Stream.empty(),
+        ),
+      ],
+      child: const RafagaApp(),
+    );
 
 /// Lets taps and streams land. Not `pumpAndSettle`: a download with an
 /// unknown size shows an endless progress animation.
@@ -32,6 +40,21 @@ void main() {
     expect(normalizeLink('https://a.com/1 https://a.com/2'), isNull);
     expect(normalizeLink('not a link'), isNull);
     expect(normalizeLink(''), isNull);
+  });
+
+  test('the first link in shared text is found', () {
+    expect(findLink('https://a.com/f.zip'), 'https://a.com/f.zip');
+    expect(
+      findLink('Look at this: https://a.com/f.zip.'),
+      'https://a.com/f.zip',
+    );
+    expect(findLink('Ubuntu (https://u.com/x.iso)'), 'https://u.com/x.iso');
+    expect(
+      findLink('Title\nHTTPS://A.com/1 https://a.com/2'),
+      'HTTPS://A.com/1',
+    );
+    expect(findLink('magnet:?xt=urn:btih:abc'), isNull);
+    expect(findLink('no links here'), isNull);
   });
 
   test('sizes use binary units', () {
@@ -107,6 +130,33 @@ void main() {
     await settle(tester);
     expect(find.text("Couldn't add it: HTTP 404"), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+  });
+
+  testWidgets('a shared link opens the add sheet with it, over settings', (
+    tester,
+  ) async {
+    final shares = StreamController<String>();
+    final repo = MemoryDownloadsRepository();
+    await tester.pumpWidget(app(repo, shared: shares.stream));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+
+    shares.add('Big file https://example.com/files/shared.iso');
+    // The settings page slides away under the sheet.
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Settings'), findsNothing);
+    final field = tester.widget<TextField>(find.byKey(const Key('link')));
+    expect(field.controller!.text, 'https://example.com/files/shared.iso');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(find.text('shared.iso'), findsOneWidget);
+
+    shares.add('just words');
+    await settle(tester);
+    expect(find.text('No link found in what was shared.'), findsOneWidget);
+    await shares.close();
   });
 
   testWidgets('settings change the language', (tester) async {

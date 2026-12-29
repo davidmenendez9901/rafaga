@@ -37,5 +37,6 @@
   "wifiOnly": "Solo con Wi-Fi",
   "wifiOnlyHint": "Espera a tener Wi-Fi en vez de usar datos móviles.",
   "chargingOnly": "Solo cargando",
-  "chargingOnlyHint": "Espera a que el teléfono esté enchufado."
+  "chargingOnlyHint": "Espera a que el teléfono esté enchufado.",
+  "noSharedLink": "No hay ningún enlace en lo que se compartió."
 }

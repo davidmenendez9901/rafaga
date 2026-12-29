@@ -128,4 +128,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chargingOnlyHint => 'Espera a que el teléfono esté enchufado.';
+
+  @override
+  String get noSharedLink => 'No hay ningún enlace en lo que se compartió.';
 }

@@ -105,3 +105,55 @@ final class DownloadsProvider
 }
 
 String _$downloadsHash() => r'a10d6977a5aaf149e6fae65b1d1b66a187033d08';
+
+/// Text shared from other apps, for the add sheet (tests override it).
+
+@ProviderFor(sharedTextSource)
+final sharedTextSourceProvider = SharedTextSourceProvider._();
+
+/// Text shared from other apps, for the add sheet (tests override it).
+
+final class SharedTextSourceProvider
+    extends
+        $FunctionalProvider<
+          Stream<String> Function(),
+          Stream<String> Function(),
+          Stream<String> Function()
+        >
+    with $Provider<Stream<String> Function()> {
+  /// Text shared from other apps, for the add sheet (tests override it).
+  SharedTextSourceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sharedTextSourceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sharedTextSourceHash();
+
+  @$internal
+  @override
+  $ProviderElement<Stream<String> Function()> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  Stream<String> Function() create(Ref ref) {
+    return sharedTextSource(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Stream<String> Function() value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Stream<String> Function()>(value),
+    );
+  }
+}
+
+String _$sharedTextSourceHash() => r'ebc8d62986816e3da3dae8396fc5919f676b5a01';

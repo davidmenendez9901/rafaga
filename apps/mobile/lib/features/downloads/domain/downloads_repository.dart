@@ -27,3 +27,18 @@ String? normalizeLink(String text) {
   if (uri.scheme != 'http' && uri.scheme != 'https') return null;
   return t;
 }
+
+/// The first http(s) link in text shared from another app, which may wrap
+/// it in words ("Look at this: https://…"). Null when there is none.
+String? findLink(String text) {
+  for (final m in RegExp(
+    r'https?://\S+',
+    caseSensitive: false,
+  ).allMatches(text)) {
+    // Punctuation that ends a sentence or closes brackets around the link.
+    final candidate = m[0]!.replaceFirst(RegExp(r'''[.,;:!?)\]}>'"»]+$'''), '');
+    final link = normalizeLink(candidate);
+    if (link != null) return link;
+  }
+  return null;
+}

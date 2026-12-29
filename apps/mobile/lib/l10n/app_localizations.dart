@@ -322,6 +322,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait until the phone is plugged in.'**
   String get chargingOnlyHint;
+
+  /// No description provided for @noSharedLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No link found in what was shared.'**
+  String get noSharedLink;
 }
 
 class _AppLocalizationsDelegate

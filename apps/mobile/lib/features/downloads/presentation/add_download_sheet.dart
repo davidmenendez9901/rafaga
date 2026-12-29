@@ -5,16 +5,19 @@ import '../../../l10n/app_localizations.dart';
 import '../application/downloads_providers.dart';
 import '../domain/downloads_repository.dart';
 
-/// Bottom sheet with one link field.
+/// Bottom sheet with one link field, filled in when the link was shared
+/// from another app.
 class AddDownloadSheet extends ConsumerStatefulWidget {
-  const AddDownloadSheet({super.key});
+  const AddDownloadSheet({super.key, this.initialLink});
+
+  final String? initialLink;
 
   @override
   ConsumerState<AddDownloadSheet> createState() => _AddDownloadSheetState();
 }
 
 class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialLink);
   String? _error;
 
   /// The engine checks the link (a request to the server) before adding.
@@ -73,7 +76,8 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
           TextField(
             key: const Key('link'),
             controller: _controller,
-            autofocus: true,
+            // A shared link only needs a tap on Add: no keyboard over it.
+            autofocus: widget.initialLink == null,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
               labelText: l.linkLabel,

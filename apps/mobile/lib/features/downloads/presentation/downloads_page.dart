@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/downloads_providers.dart';
 import '../domain/download.dart';
+import '../domain/downloads_repository.dart';
 import 'add_download_sheet.dart';
 import 'download_tile.dart';
 
@@ -40,6 +43,41 @@ class DownloadsPage extends ConsumerStatefulWidget {
 
 class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   var _filter = DownloadFilter.all;
+  StreamSubscription<String>? _shares;
+
+  @override
+  void initState() {
+    super.initState();
+    _shares = ref.read(sharedTextSourceProvider)().listen(_onShared);
+  }
+
+  @override
+  void dispose() {
+    _shares?.cancel();
+    super.dispose();
+  }
+
+  /// "Share → Ráfaga": the add sheet with the link, over whatever was open.
+  void _onShared(String text) {
+    if (!mounted) return;
+    final link = findLink(text);
+    if (link == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).noSharedLink)),
+      );
+      return;
+    }
+    // Closes open sheets and dialogs, and the settings page.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openAddSheet(link);
+  }
+
+  void _openAddSheet([String? link]) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => AddDownloadSheet(initialLink: link),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -94,12 +132,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
       },
       floatingActionButton: FloatingActionButton(
         tooltip: l.add,
-        onPressed: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          showDragHandle: true,
-          builder: (_) => const AddDownloadSheet(),
-        ),
+        onPressed: _openAddSheet,
         child: const Icon(Icons.add_rounded),
       ),
     );
