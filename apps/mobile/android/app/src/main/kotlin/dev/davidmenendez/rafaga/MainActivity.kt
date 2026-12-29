@@ -1,10 +1,14 @@
 package dev.davidmenendez.rafaga
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -65,6 +69,21 @@ class MainActivity : FlutterActivity() {
                         "wifiOnly" to Background.wifiOnly(this),
                         "chargingOnly" to Background.chargingOnly(this),
                     ))
+                    // Battery guide: is the app exempt from battery
+                    // optimisation, and which brand is the phone.
+                    "battery" -> result.success(mapOf(
+                        "exempt" to getSystemService(PowerManager::class.java)
+                            .isIgnoringBatteryOptimizations(packageName),
+                        "manufacturer" to Build.MANUFACTURER.lowercase(),
+                    ))
+                    // The system list of apps under battery optimisation (no
+                    // special permission, unlike asking for an exemption).
+                    "openBatterySettings" -> result.success(open(
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))
+                    // App info: battery, autostart on Xiaomi and others.
+                    "openAppSettings" -> result.success(open(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null))))
                     "setConditions" -> {
                         Background.setConditions(
                             this,
@@ -76,6 +95,13 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun open(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 
     /** Android 13+: progress and completion notifications need the user's OK. */

@@ -221,4 +221,63 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get linkCopied => 'Enlace copiado';
+
+  @override
+  String get batteryTitle => 'Descargas en segundo plano';
+
+  @override
+  String get batteryIntro =>
+      'Algunos móviles detienen las apps en segundo plano para ahorrar batería, y eso pausa las descargas con la pantalla apagada. Estos pasos mantienen Ráfaga funcionando.';
+
+  @override
+  String get batteryExempt =>
+      'Android deja que Ráfaga funcione en segundo plano.';
+
+  @override
+  String get batteryNotExempt =>
+      'Android puede pausar Ráfaga para ahorrar batería.';
+
+  @override
+  String get batteryOpen => 'Quitar la restricción de batería';
+
+  @override
+  String get batteryAppInfo => 'Abrir información de la app';
+
+  @override
+  String get batteryYourPhone => 'Tu móvil';
+
+  @override
+  String get batteryMore => 'Más ayuda para esta marca';
+
+  @override
+  String get batteryCantOpen =>
+      'Este móvil no tiene esa pantalla. Búscala en Ajustes › Aplicaciones › Ráfaga.';
+
+  @override
+  String get brandXiaomi => 'Xiaomi, Redmi y POCO';
+
+  @override
+  String get brandSamsung => 'Samsung';
+
+  @override
+  String get brandHuawei => 'Huawei y Honor';
+
+  @override
+  String get brandOther => 'Otros móviles';
+
+  @override
+  String get stepsXiaomi =>
+      '1. Abre la información de la app › Ahorro de batería › Sin restricciones.\n2. Activa Inicio automático.\n3. En las apps recientes, desliza Ráfaga hacia abajo para bloquearla.';
+
+  @override
+  String get stepsSamsung =>
+      '1. Abre la información de la app › Batería › Sin restricciones.\n2. Ajustes › Batería › Límites de uso en segundo plano: comprueba que Ráfaga no esté en Apps inactivas ni en Apps en suspensión profunda.';
+
+  @override
+  String get stepsHuawei =>
+      '1. Ajustes › Batería › Inicio de aplicaciones › Ráfaga.\n2. Desactiva Gestionar automáticamente.\n3. Activa Inicio automático, Inicio secundario y Ejecutar en segundo plano.';
+
+  @override
+  String get stepsOther =>
+      '1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones.';
 }

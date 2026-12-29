@@ -113,5 +113,22 @@
   "savedInLabel": "Saved in",
   "savedInValue": "Download/Ráfaga",
   "copyLink": "Copy link",
-  "linkCopied": "Link copied"
+  "linkCopied": "Link copied",
+  "batteryTitle": "Background downloads",
+  "batteryIntro": "Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.",
+  "batteryExempt": "Android lets Ráfaga run in the background.",
+  "batteryNotExempt": "Android may pause Ráfaga to save battery.",
+  "batteryOpen": "Remove battery restriction",
+  "batteryAppInfo": "Open app info",
+  "batteryYourPhone": "Your phone",
+  "batteryMore": "More help for this brand",
+  "batteryCantOpen": "This phone has no such screen. Look under Settings › Apps › Ráfaga.",
+  "brandXiaomi": "Xiaomi, Redmi and POCO",
+  "brandSamsung": "Samsung",
+  "brandHuawei": "Huawei and Honor",
+  "brandOther": "Other phones",
+  "stepsXiaomi": "1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.",
+  "stepsSamsung": "1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.",
+  "stepsHuawei": "1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.",
+  "stepsOther": "1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions."
 }

@@ -219,4 +219,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkCopied => 'Link copied';
+
+  @override
+  String get batteryTitle => 'Background downloads';
+
+  @override
+  String get batteryIntro =>
+      'Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.';
+
+  @override
+  String get batteryExempt => 'Android lets Ráfaga run in the background.';
+
+  @override
+  String get batteryNotExempt => 'Android may pause Ráfaga to save battery.';
+
+  @override
+  String get batteryOpen => 'Remove battery restriction';
+
+  @override
+  String get batteryAppInfo => 'Open app info';
+
+  @override
+  String get batteryYourPhone => 'Your phone';
+
+  @override
+  String get batteryMore => 'More help for this brand';
+
+  @override
+  String get batteryCantOpen =>
+      'This phone has no such screen. Look under Settings › Apps › Ráfaga.';
+
+  @override
+  String get brandXiaomi => 'Xiaomi, Redmi and POCO';
+
+  @override
+  String get brandSamsung => 'Samsung';
+
+  @override
+  String get brandHuawei => 'Huawei and Honor';
+
+  @override
+  String get brandOther => 'Other phones';
+
+  @override
+  String get stepsXiaomi =>
+      '1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.';
+
+  @override
+  String get stepsSamsung =>
+      '1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.';
+
+  @override
+  String get stepsHuawei =>
+      '1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.';
+
+  @override
+  String get stepsOther =>
+      '1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.';
 }

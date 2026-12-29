@@ -3,9 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rafaga/features/downloads/presentation/download_details_page.dart';
 
 void main() {
-  testWidgets('one bar per connection, filled to its progress', (
-    tester,
-  ) async {
+  testWidgets('one bar per connection, filled to its progress', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(

@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../features/about/presentation/about_page.dart';
 import '../features/downloads/presentation/download_details_page.dart';
 import '../features/downloads/presentation/downloads_page.dart';
+import '../features/settings/presentation/battery_guide_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 
 part 'router.g.dart';
@@ -26,6 +27,10 @@ GoRouter router(Ref ref) {
             path: 'settings',
             builder: (context, state) => const SettingsPage(),
             routes: [
+              GoRoute(
+                path: 'battery',
+                builder: (context, state) => const BatteryGuidePage(),
+              ),
               GoRoute(
                 path: 'about',
                 builder: (context, state) => const AboutPage(),

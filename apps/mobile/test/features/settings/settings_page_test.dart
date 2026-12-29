@@ -39,6 +39,8 @@ void main() {
     SettingsController.onConditionsChange = (s) => sent = s;
     await tester.pumpWidget(page());
     await tester.scrollUntilVisible(find.text('Wi-Fi only'), 100);
+    await tester.ensureVisible(find.text('Wi-Fi only'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Wi-Fi only'));
     await tester.pump();
     expect(sent?.wifiOnly, isTrue);

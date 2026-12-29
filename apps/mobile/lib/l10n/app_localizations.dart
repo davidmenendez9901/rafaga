@@ -490,6 +490,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link copied'**
   String get linkCopied;
+
+  /// No description provided for @batteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background downloads'**
+  String get batteryTitle;
+
+  /// No description provided for @batteryIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.'**
+  String get batteryIntro;
+
+  /// No description provided for @batteryExempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Android lets Ráfaga run in the background.'**
+  String get batteryExempt;
+
+  /// No description provided for @batteryNotExempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Android may pause Ráfaga to save battery.'**
+  String get batteryNotExempt;
+
+  /// No description provided for @batteryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove battery restriction'**
+  String get batteryOpen;
+
+  /// No description provided for @batteryAppInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app info'**
+  String get batteryAppInfo;
+
+  /// No description provided for @batteryYourPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone'**
+  String get batteryYourPhone;
+
+  /// No description provided for @batteryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More help for this brand'**
+  String get batteryMore;
+
+  /// No description provided for @batteryCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has no such screen. Look under Settings › Apps › Ráfaga.'**
+  String get batteryCantOpen;
+
+  /// No description provided for @brandXiaomi.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi, Redmi and POCO'**
+  String get brandXiaomi;
+
+  /// No description provided for @brandSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung'**
+  String get brandSamsung;
+
+  /// No description provided for @brandHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'Huawei and Honor'**
+  String get brandHuawei;
+
+  /// No description provided for @brandOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other phones'**
+  String get brandOther;
+
+  /// No description provided for @stepsXiaomi.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.'**
+  String get stepsXiaomi;
+
+  /// No description provided for @stepsSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.'**
+  String get stepsSamsung;
+
+  /// No description provided for @stepsHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.'**
+  String get stepsHuawei;
+
+  /// No description provided for @stepsOther.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.'**
+  String get stepsOther;
 }
 
 class _AppLocalizationsDelegate

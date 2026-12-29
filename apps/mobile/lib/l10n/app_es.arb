@@ -65,5 +65,22 @@
   "savedInLabel": "Guardado en",
   "savedInValue": "Descargas/Ráfaga",
   "copyLink": "Copiar enlace",
-  "linkCopied": "Enlace copiado"
+  "linkCopied": "Enlace copiado",
+  "batteryTitle": "Descargas en segundo plano",
+  "batteryIntro": "Algunos móviles detienen las apps en segundo plano para ahorrar batería, y eso pausa las descargas con la pantalla apagada. Estos pasos mantienen Ráfaga funcionando.",
+  "batteryExempt": "Android deja que Ráfaga funcione en segundo plano.",
+  "batteryNotExempt": "Android puede pausar Ráfaga para ahorrar batería.",
+  "batteryOpen": "Quitar la restricción de batería",
+  "batteryAppInfo": "Abrir información de la app",
+  "batteryYourPhone": "Tu móvil",
+  "batteryMore": "Más ayuda para esta marca",
+  "batteryCantOpen": "Este móvil no tiene esa pantalla. Búscala en Ajustes › Aplicaciones › Ráfaga.",
+  "brandXiaomi": "Xiaomi, Redmi y POCO",
+  "brandSamsung": "Samsung",
+  "brandHuawei": "Huawei y Honor",
+  "brandOther": "Otros móviles",
+  "stepsXiaomi": "1. Abre la información de la app › Ahorro de batería › Sin restricciones.\n2. Activa Inicio automático.\n3. En las apps recientes, desliza Ráfaga hacia abajo para bloquearla.",
+  "stepsSamsung": "1. Abre la información de la app › Batería › Sin restricciones.\n2. Ajustes › Batería › Límites de uso en segundo plano: comprueba que Ráfaga no esté en Apps inactivas ni en Apps en suspensión profunda.",
+  "stepsHuawei": "1. Ajustes › Batería › Inicio de aplicaciones › Ráfaga.\n2. Desactiva Gestionar automáticamente.\n3. Activa Inicio automático, Inicio secundario y Ejecutar en segundo plano.",
+  "stepsOther": "1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones."
 }

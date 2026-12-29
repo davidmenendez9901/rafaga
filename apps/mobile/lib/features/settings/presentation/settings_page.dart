@@ -83,8 +83,14 @@ class SettingsPage extends ConsumerWidget {
               trailing: Text('${s.maxConcurrent}'),
             ),
           ]),
-          if (s.conditionsSupported)
-            _Section(l.sectionNetwork, [
+          _Section(l.sectionNetwork, [
+            ListTile(
+              leading: const Icon(Icons.battery_saver_outlined),
+              title: Text(l.batteryTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/settings/battery'),
+            ),
+            if (s.conditionsSupported) ...[
               SwitchListTile(
                 title: Text(l.wifiOnly),
                 subtitle: Text(l.wifiOnlyHint),
@@ -97,7 +103,8 @@ class SettingsPage extends ConsumerWidget {
                 value: s.chargingOnly,
                 onChanged: c.setChargingOnly,
               ),
-            ]),
+            ],
+          ]),
           _Section(l.sectionInfo, [
             ListTile(
               leading: const Icon(Icons.info_outline),
