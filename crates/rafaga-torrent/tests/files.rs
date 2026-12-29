@@ -83,7 +83,10 @@ async fn a_skipped_file_leaves_the_folder_and_comes_back_when_included() {
     // Include it again after completion: it is fetched and lands in the
     // download folder, with the bytes kept in the parts folder reused.
     r.stop_seeding_and_wait(&record.info_hash).await;
+    // Paused for the change, not stopped by the user: it may share again.
+    tokio::time::sleep(Duration::from_millis(300)).await;
     let record = db.torrent(id).unwrap().unwrap();
+    assert!(!record.seed.done, "sharing marked as finished");
     let sel = r.select_files(&record, &path, None).await.unwrap();
     assert_eq!(sel.total, 5 * EPISODE as u64);
     assert!(sel.downloaded >= 4 * EPISODE as u64);
@@ -106,11 +109,16 @@ async fn a_skipped_file_leaves_the_folder_and_comes_back_when_included() {
     assert_eq!(m.get(id).unwrap().status, Status::Completed);
     let progress = r.file_progress(&record.info_hash).unwrap();
     assert!(progress.iter().all(|&b| b == EPISODE as u64));
+    assert!(r.stop_seeding(&record.info_hash), "not sharing again");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn in_order_completes_the_files_one_after_another() {
-    let files = episodes();
+    // Names whose byte order (E1, E10, E11, E2 …) differs from the order
+    // people read them in, so the torrent's own order is not name order
+    // (APFS lists a folder in byte order; ext4 in hash order).
+    const SIZE: usize = 6 * 256 * 1024;
+    let files: Vec<(String, usize)> = (1..=11).map(|i| (format!("E{i}.mkv"), SIZE)).collect();
     let seed = seed_files(&files).await;
     let data = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();
@@ -123,11 +131,11 @@ async fn in_order_completes_the_files_one_after_another() {
     let hash = t.info_hash.clone();
     let id = m.add_torrent(&t, false).unwrap();
     db.set_torrent_sequential(id, true).unwrap();
-    m.engine().set_download_limit(id, 1024 * 1024).unwrap();
+    m.engine().set_download_limit(id, 4 * 1024 * 1024).unwrap();
     m.start(id).unwrap();
 
-    // Positions in name order: E1 … E5.
-    let order: Vec<usize> = (1..=5)
+    // Positions in name order: E1 … E11.
+    let order: Vec<usize> = (1..=11)
         .map(|i| index_of(&seed.bytes, &format!("E{i}.mkv")))
         .collect();
     let mut completed: Vec<usize> = Vec::new();
@@ -144,7 +152,7 @@ async fn in_order_completes_the_files_one_after_another() {
                 assert!(tokio::time::Instant::now() < deadline, "not completed");
                 let Some(p) = r.file_progress(&hash) else { continue };
                 for (pos, &i) in order.iter().enumerate() {
-                    if p[i] == EPISODE as u64 && !completed.contains(&pos) {
+                    if p[i] == SIZE as u64 && !completed.contains(&pos) {
                         // Only the next two files are fetched at a time.
                         for earlier in 0..pos.saturating_sub(1) {
                             assert!(
@@ -155,10 +163,11 @@ async fn in_order_completes_the_files_one_after_another() {
                             );
                         }
                         if completed.is_empty() {
-                            // At most the piece E5 shares with a neighbour.
+                            // At most the pieces E11 shares with its
+                            // neighbours in the torrent.
                             assert!(
-                                p[order[4]] < 256 * 1024,
-                                "E5 fetched while E1 was downloading"
+                                p[order[10]] <= 2 * 256 * 1024,
+                                "E11 fetched while E1 was downloading"
                             );
                         }
                         completed.push(pos);

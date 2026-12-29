@@ -37,7 +37,8 @@ pub(crate) struct SplitStorageFactory {
     pub output: PathBuf,
     /// Where unselected files go ([`parts_dir`]).
     pub parts: PathBuf,
-    /// Selected file indices; `None` = all.
+    /// Selected file indices when the torrent was added; `None` = all.
+    /// Only for the first storage: later the pool knows where files are.
     pub selected: Option<HashSet<usize>>,
     /// The torrent's open files, shared with the runner (which moves them
     /// when the selection changes) and kept across re-adds.
@@ -166,11 +167,18 @@ impl FilePool {
         self.open.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// New paths (the torrent was added again); closes every file.
+    /// The torrent's storage was created (again); closes every file.
+    ///
+    /// Once known, the pool's paths win over `paths`: they follow every
+    /// [`relocate`](Self::relocate), while librqbit may re-create storage
+    /// (restart after an error) through a factory that still holds the
+    /// selection it was added with.
     pub(crate) fn reset(&self, paths: Vec<Option<PathBuf>>) {
         let mut open = self.lock();
         open.files.clear();
-        open.paths = paths;
+        if open.paths.len() != paths.len() {
+            open.paths = paths;
+        }
     }
 
     /// Whether the torrent was added this session (the paths are known).
@@ -452,5 +460,22 @@ mod tests {
         let fresh = FilePool::with_capacity(vec![Some(dir.path().join("none"))], 4);
         fresh.relocate(0, dir.path().join("moved")).unwrap();
         assert_eq!(fresh.path(0).unwrap(), Some(dir.path().join("moved")));
+    }
+
+    #[test]
+    fn storage_created_again_keeps_moved_files_where_they_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let shown = dir.path().join("dl/e1.mkv");
+        let part = dir.path().join("parts/abc/0");
+        let pool = FilePool::with_capacity(vec![Some(shown.clone())], 4);
+        write_at(&pool.get(0).unwrap().unwrap(), 0, b"abc").unwrap();
+        pool.relocate(0, part.clone()).unwrap();
+        // librqbit restarts the torrent after an error through the factory it
+        // was added with, whose selection still has the file in the folder.
+        pool.reset(vec![Some(shown.clone())]);
+        assert_eq!(pool.path(0).unwrap(), Some(part.clone()));
+        write_at(&pool.get(0).unwrap().unwrap(), 3, b"d").unwrap();
+        assert!(!shown.exists());
+        assert_eq!(std::fs::read(&part).unwrap(), b"abcd");
     }
 }

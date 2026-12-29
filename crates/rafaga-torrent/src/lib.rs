@@ -82,6 +82,49 @@ fn peer_opts() -> Option<PeerConnectionOptions> {
 /// starts while the last pieces of the current one trickle in.
 const IN_ORDER: usize = 2;
 
+/// Orders names as people read them: numbers by value (E2 before E10),
+/// letters ignoring case. Same order as the desktop file list.
+fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (a.peek().copied(), b.peek().copied()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let take = |it: &mut std::iter::Peekable<std::str::Chars>| {
+                    let mut n = String::new();
+                    while let Some(c) = it.next_if(char::is_ascii_digit) {
+                        n.push(c);
+                    }
+                    n.trim_start_matches('0').to_owned()
+                };
+                let (m, n) = (take(&mut a), take(&mut b));
+                let o = m.len().cmp(&n.len()).then_with(|| m.cmp(&n));
+                if o != Ordering::Equal {
+                    return o;
+                }
+            }
+            (Some(x), Some(y)) => {
+                let o = x.to_lowercase().cmp(y.to_lowercase());
+                if o != Ordering::Equal {
+                    return o;
+                }
+                a.next();
+                b.next();
+            }
+        }
+    }
+}
+
+/// Sorts file indices by path in [`natural_cmp`] order.
+fn by_name(indices: &mut [usize], files: &[(PathBuf, u64)]) {
+    indices.sort_by(|&x, &y| {
+        natural_cmp(&files[x].0.to_string_lossy(), &files[y].0.to_string_lossy())
+    });
+}
+
 /// The selected files (`wanted`, in download order) not complete yet.
 fn missing_files(wanted: &[usize], progress: &[u64], files: &[(PathBuf, u64)]) -> Vec<usize> {
     wanted
@@ -298,6 +341,9 @@ struct Inner {
     file_progress: Mutex<HashMap<String, Vec<u64>>>,
     /// Torrents downloading their files in order (info hash).
     in_order: Mutex<HashSet<String>>,
+    /// Seeders being stopped for a selection change, not by the user: they
+    /// may share again once the torrent completes again (info hash).
+    pausing_seeders: Arc<Mutex<HashSet<String>>>,
 }
 
 impl LibrqbitRunner {
@@ -315,6 +361,7 @@ impl LibrqbitRunner {
                 pools: Default::default(),
                 file_progress: Default::default(),
                 in_order: Default::default(),
+                pausing_seeders: Default::default(),
             }),
         }
     }
@@ -367,17 +414,23 @@ impl LibrqbitRunner {
     }
 
     /// Stops sharing (if it is) and waits until the torrent is no longer
-    /// seeding, so it can run again.
+    /// seeding, so it can run again. Unlike [`stop_seeding`](Self::stop_seeding)
+    /// it may share again when it completes again.
     pub async fn stop_seeding_and_wait(&self, info_hash: &str) {
+        let pausing = self.inner.pausing_seeders.clone();
+        pausing.lock().unwrap().insert(info_hash.to_owned());
         if !self.stop_seeding(info_hash) {
+            pausing.lock().unwrap().remove(info_hash);
             return;
         }
         for _ in 0..200 {
             if !self.inner.seeders.lock().unwrap().contains_key(info_hash) {
-                return;
+                break;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+        // A seeder that ended another way did not take the flag.
+        pausing.lock().unwrap().remove(info_hash);
     }
 
     /// The user stopped sharing this torrent; it will not seed again.
@@ -532,7 +585,7 @@ impl Inner {
         let mut wanted: Vec<usize> = (0..info.files.len())
             .filter(|i| only.as_deref().is_none_or(|f| f.contains(i)))
             .collect();
-        wanted.sort_by(|a, b| info.files[*a].0.cmp(&info.files[*b].0));
+        by_name(&mut wanted, &info.files);
         let all_wanted: HashSet<usize> = wanted.iter().copied().collect();
         // What librqbit is told to fetch: in order, the next files missing
         // as of the last run, from the start (not a second later).
@@ -828,6 +881,7 @@ impl Inner {
         let policy = self.seed_policy.clone();
         let seeders = self.seeders.clone();
         let closing = self.closing.clone();
+        let pausing = self.pausing_seeders.clone();
         tokio::spawn(async move {
             tracing::info!(id, "seeding");
             // Upload counters of the live torrent from now on (what was
@@ -880,8 +934,10 @@ impl Inner {
                 let over_cap = usage.as_ref().is_some_and(|u| u.over_cap());
                 if user_stop || policy.reached(&state, size) || over_cap {
                     let _ = session.pause(&handle).await;
-                    // Over the data cap it seeds again at a later launch.
-                    state.done = user_stop || !over_cap;
+                    // Over the data cap it seeds again at a later launch;
+                    // paused for a selection change, once it completes again.
+                    let paused = user_stop && pausing.lock().unwrap().remove(&info_hash);
+                    state.done = !paused && (user_stop || !over_cap);
                     tracing::info!(id, uploaded = state.uploaded, over_cap, "seeding stopped");
                     finish(state, false);
                     seeders.lock().unwrap().remove(&info_hash);
@@ -1147,20 +1203,29 @@ impl Inner {
         }
         let pool = self.pool(&record.info_hash);
         let loaded = pool.is_set();
-        for i in 0..count {
-            let (was, is) = (old.contains(&i), new.contains(&i));
-            if was == is {
-                continue;
-            }
-            let relative = &info.files[i].0;
-            let to = storage::file_path(&output, &parts, i, relative, is);
-            let moved = if loaded {
-                pool.relocate(i, to)
+        let place = |i: usize, selected: bool| {
+            storage::file_path(&output, &parts, i, &info.files[i].0, selected)
+        };
+        let shift = |i: usize, from: bool, to: bool| {
+            if loaded {
+                pool.relocate(i, place(i, to))
             } else {
-                let from = storage::file_path(&output, &parts, i, relative, was);
-                storage::move_file(&from, &to)
-            };
-            moved.map_err(|e| Error::Torrent(format!("could not move {relative:?}: {e}")))?;
+                storage::move_file(&place(i, from), &place(i, to))
+            }
+        };
+        let changed: Vec<usize> = (0..count)
+            .filter(|i| old.contains(i) != new.contains(i))
+            .collect();
+        for (n, &i) in changed.iter().enumerate() {
+            if let Err(e) = shift(i, old.contains(&i), new.contains(&i)) {
+                // Put back the files already moved: the stored selection
+                // stays the old one, so they must be where it says.
+                for &j in &changed[..n] {
+                    let _ = shift(j, new.contains(&j), old.contains(&j));
+                }
+                let relative = &info.files[i].0;
+                return Err(Error::Torrent(format!("could not move {relative:?}: {e}")));
+            }
         }
         if let (Some(h), Some(session)) = (&handle, self.session.get()) {
             session.update_only_files(h, &new).await.map_err(err)?;
@@ -1233,6 +1298,20 @@ mod tests {
     }
 
     #[test]
+    fn names_sort_as_people_read_them() {
+        let mut names = vec![
+            "E10.mkv", "e2.mkv", "E1.mkv", "S02/E1", "S10/E1", "S2/E3", "E02.mkv",
+        ];
+        names.sort_by(|a, b| natural_cmp(a, b));
+        assert_eq!(
+            names,
+            [
+                "E1.mkv", "e2.mkv", "E02.mkv", "E10.mkv", "S02/E1", "S2/E3", "S10/E1"
+            ]
+        );
+    }
+
+    #[test]
     fn in_order_fetches_the_next_missing_files_by_name() {
         // Torrent order differs from name order.
         let files: Vec<(PathBuf, u64)> = [("E3", 10), ("E1", 10), ("E4", 10), ("E2", 10)]
@@ -1240,7 +1319,7 @@ mod tests {
             .map(|(n, l)| (PathBuf::from(n), *l))
             .collect();
         let mut wanted: Vec<usize> = vec![0, 1, 3]; // E4 skipped
-        wanted.sort_by(|a, b| files[*a].0.cmp(&files[*b].0));
+        by_name(&mut wanted, &files);
         assert_eq!(wanted, vec![1, 3, 0]); // E1, E2, E3
         let all: HashSet<usize> = wanted.iter().copied().collect();
         let fetch = |progress: &[u64], in_order| {
