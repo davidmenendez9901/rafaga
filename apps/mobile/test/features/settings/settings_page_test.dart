@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,23 @@ void main() {
     await tester.pumpWidget(page());
     expect(find.text('Wi-Fi only'), findsNothing);
     expect(find.text('Only while charging'), findsNothing);
+  });
+
+  testWidgets('on iOS the empty Network section is not shown', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await tester.pumpWidget(page());
+    expect(find.text('NETWORK'), findsNothing);
+    expect(find.text('Background downloads'), findsNothing);
+    expect(find.text('About Ráfaga'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('on Android the battery guide is under Network', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await tester.pumpWidget(page());
+    expect(find.text('NETWORK'), findsOneWidget);
+    expect(find.text('Background downloads'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('switching Wi-Fi only tells Android', (tester) async {

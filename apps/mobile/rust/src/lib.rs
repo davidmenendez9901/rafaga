@@ -19,5 +19,6 @@ pub mod fd;
 mod frb_generated;
 pub mod mobile;
 pub mod notices;
+pub mod relocate;
 
 pub use mobile::{DownloadItem, DownloadState, Mobile, MobileConfig, global, init};

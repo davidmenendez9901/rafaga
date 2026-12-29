@@ -9,6 +9,7 @@ import '../application/downloads_providers.dart';
 import '../domain/download.dart';
 import 'download_tile.dart';
 import 'format.dart';
+import '../../../app/widgets/side_insets.dart';
 
 const _tabular = [FontFeature.tabularFigures()];
 
@@ -27,9 +28,11 @@ class DownloadDetailsPage extends StatelessWidget {
       titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
           ?.copyWith(fontSize: TextSize.lg + 1),
     ),
-    body: DownloadDetailsView(
-      id: id,
-      onRemoved: () => Navigator.of(context).maybePop(),
+    body: SideInsets(
+      child: DownloadDetailsView(
+        id: id,
+        onRemoved: () => Navigator.of(context).maybePop(),
+      ),
     ),
   );
 }

@@ -2,7 +2,7 @@
 //! runtime and a synchronous API that the bridge calls from any thread.
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -167,6 +167,8 @@ impl Mobile {
         };
         let connections = setting(KEY_CONNECTIONS, config.connections).clamp(1, 16);
         let max_concurrent = setting(KEY_MAX_CONCURRENT, config.max_concurrent).max(1);
+        // iOS moved the app's container (reinstall, update): follow it.
+        crate::relocate::follow_moved_folder(&db, Path::new(&config.download_dir));
         // Read before `Manager::new` resets running rows to paused: rows
         // still `downloading`/`queued` mean the process died mid-download.
         let rows = db.list().map_err(err)?;

@@ -326,7 +326,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String noticeQueueSummary(int completed, int failed) {
-    return '$completed completadas, $failed con error';
+    String _temp0 = intl.Intl.pluralLogic(
+      completed,
+      locale: localeName,
+      other: '$completed completadas',
+      one: '1 completada',
+    );
+    return '$_temp0, $failed con error';
   }
 
   @override

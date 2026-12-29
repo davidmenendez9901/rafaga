@@ -15,6 +15,7 @@ import 'add_download_sheet.dart';
 import 'download_details_page.dart';
 import 'download_tile.dart';
 import 'format.dart';
+import '../../../app/widgets/side_insets.dart';
 
 /// The desktop sidebar's filters (torrents come with the torrent support).
 enum DownloadFilter {
@@ -167,44 +168,49 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          // An unfolded foldable or a tablet: list and detail side by side.
-          final wide = box.maxWidth >= 720;
-          final twoPane = wide && (downloads.value?.isNotEmpty ?? false);
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: switch (downloads) {
-                  AsyncData(:final value) when value.isEmpty => _Empty(
-                    l.emptyList,
-                  ),
-                  AsyncData(:final value) when wide => _TwoPane(
-                    list: (selected, onSelect) =>
-                        _list(value, selected: selected, onSelect: onSelect),
-                    ids: [for (final d in value) d.id],
-                  ),
-                  AsyncData(:final value) => _list(value),
-                  AsyncError(:final error) => _Empty('$error', color: c.danger),
-                  _ => const Center(child: CircularProgressIndicator()),
-                },
-              ),
-              // With two panes the button belongs to the list: over the
-              // detail it would cover its actions.
-              Positioned(
-                right: twoPane
-                    ? box.maxWidth - _listWidth + Space.s4
-                    : Space.s4,
-                bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
-                child: FloatingActionButton(
-                  tooltip: l.add,
-                  onPressed: _openAddSheet,
-                  child: const Icon(Icons.add_rounded),
+      body: SideInsets(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // An unfolded foldable or a tablet: list and detail side by side.
+            final wide = box.maxWidth >= 720;
+            final twoPane = wide && (downloads.value?.isNotEmpty ?? false);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: switch (downloads) {
+                    AsyncData(:final value) when value.isEmpty => _Empty(
+                      l.emptyList,
+                    ),
+                    AsyncData(:final value) when wide => _TwoPane(
+                      list: (selected, onSelect) =>
+                          _list(value, selected: selected, onSelect: onSelect),
+                      ids: [for (final d in value) d.id],
+                    ),
+                    AsyncData(:final value) => _list(value),
+                    AsyncError(:final error) => _Empty(
+                      '$error',
+                      color: c.danger,
+                    ),
+                    _ => const Center(child: CircularProgressIndicator()),
+                  },
                 ),
-              ),
-            ],
-          );
-        },
+                // With two panes the button belongs to the list: over the
+                // detail it would cover its actions.
+                Positioned(
+                  right: twoPane
+                      ? box.maxWidth - _listWidth + Space.s4
+                      : Space.s4,
+                  bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
+                  child: FloatingActionButton(
+                    tooltip: l.add,
+                    onPressed: _openAddSheet,
+                    child: const Icon(Icons.add_rounded),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

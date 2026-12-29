@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/widgets/side_insets.dart';
 
 /// Links on the About page. Public on purpose: the developer chose them.
 abstract final class AboutLinks {
@@ -44,96 +45,98 @@ class AboutPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l.about)),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        children: [
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Image.asset(
-                'assets/icon.png',
-                width: 72,
-                height: 72,
-                semanticLabel: 'Ráfaga',
+      body: SideInsets(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset(
+                  'assets/icon.png',
+                  width: 72,
+                  height: 72,
+                  semanticLabel: 'Ráfaga',
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              'Ráfaga',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          ),
-          FutureBuilder<String>(
-            future: version(),
-            builder: (context, snap) => Center(
+            const SizedBox(height: 12),
+            Center(
               child: Text(
-                snap.hasData ? l.versionLabel(snap.data!) : ' ',
+                'Ráfaga',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            FutureBuilder<String>(
+              future: version(),
+              builder: (context, snap) => Center(
+                child: Text(
+                  snap.hasData ? l.versionLabel(snap.data!) : ' ',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+              child: Text(
+                l.aboutTagline,
+                textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-            child: Text(
-              l.aboutTagline,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: scheme.onSurfaceVariant),
+            _Header(l.developer),
+            const ListTile(
+              leading: Icon(Icons.person_outline),
+              title: Text('David Menendez'),
             ),
-          ),
-          _Header(l.developer),
-          const ListTile(
-            leading: Icon(Icons.person_outline),
-            title: Text('David Menendez'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.code),
-            title: const Text('GitHub'),
-            subtitle: const Text('github.com/davidmenendez9901'),
-            onTap: () => go(AboutLinks.github),
-          ),
-          ListTile(
-            leading: const Icon(Icons.public),
-            title: Text(l.website),
-            subtitle: const Text('davidmenendez.dev'),
-            onTap: () => go(AboutLinks.website),
-          ),
-          ListTile(
-            leading: const Icon(Icons.mail_outline),
-            title: Text(l.contact),
-            subtitle: const Text(AboutLinks.email),
-            onTap: () => go('mailto:${AboutLinks.email}'),
-          ),
-          _Header('Ráfaga'),
-          ListTile(
-            leading: const Icon(Icons.source_outlined),
-            title: Text(l.sourceCode),
-            onTap: () => go(AboutLinks.source),
-          ),
-          ListTile(
-            leading: const Icon(Icons.bug_report_outlined),
-            title: Text(l.reportProblem),
-            onTap: () => go(AboutLinks.issues),
-          ),
-          ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(l.openSourceLicenses),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'Ráfaga',
-              applicationLegalese: l.licenseNotice,
+            ListTile(
+              leading: const Icon(Icons.code),
+              title: const Text('GitHub'),
+              subtitle: const Text('github.com/davidmenendez9901'),
+              onTap: () => go(AboutLinks.github),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-            child: Text(
-              l.licenseNotice,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: Text(l.website),
+              subtitle: const Text('davidmenendez.dev'),
+              onTap: () => go(AboutLinks.website),
             ),
-          ),
-        ],
+            ListTile(
+              leading: const Icon(Icons.mail_outline),
+              title: Text(l.contact),
+              subtitle: const Text(AboutLinks.email),
+              onTap: () => go('mailto:${AboutLinks.email}'),
+            ),
+            _Header('Ráfaga'),
+            ListTile(
+              leading: const Icon(Icons.source_outlined),
+              title: Text(l.sourceCode),
+              onTap: () => go(AboutLinks.source),
+            ),
+            ListTile(
+              leading: const Icon(Icons.bug_report_outlined),
+              title: Text(l.reportProblem),
+              onTap: () => go(AboutLinks.issues),
+            ),
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: Text(l.openSourceLicenses),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Ráfaga',
+                applicationLegalese: l.licenseNotice,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+              child: Text(
+                l.licenseNotice,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

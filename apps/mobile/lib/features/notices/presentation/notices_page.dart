@@ -8,6 +8,7 @@ import '../../../app/widgets/surface_card.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../downloads/application/downloads_providers.dart';
 import '../../downloads/domain/notice.dart';
+import '../../../app/widgets/side_insets.dart';
 
 /// The in-app notification center (plan.md §6b): what finished or went
 /// wrong, kept after the system notification is gone.
@@ -55,52 +56,54 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
             ),
         ],
       ),
-      body: notices.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.s5),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.notifications_none_rounded,
-                      size: 40,
-                      color: c.textMuted,
-                    ),
-                    const SizedBox(height: Space.s3),
-                    Text(
-                      l.notificationsEmpty,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                Space.s4,
-                Space.s2,
-                Space.s4,
-                Space.s5,
-              ),
-              children: [
-                SurfaceCard(
+      body: SideInsets(
+        child: notices.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s5),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final (i, n) in notices.indexed) ...[
-                        if (i > 0) const Divider(indent: 60),
-                        _NoticeRow(
-                          notice: n,
-                          alive: alive.contains(n.id),
-                          onRetry: () => repo.resume(n.id),
-                        ),
-                      ],
+                      Icon(
+                        Icons.notifications_none_rounded,
+                        size: 40,
+                        color: c.textMuted,
+                      ),
+                      const SizedBox(height: Space.s3),
+                      Text(
+                        l.notificationsEmpty,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: c.textMuted),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s4,
+                  Space.s2,
+                  Space.s4,
+                  Space.s5,
+                ),
+                children: [
+                  SurfaceCard(
+                    child: Column(
+                      children: [
+                        for (final (i, n) in notices.indexed) ...[
+                          if (i > 0) const Divider(indent: 60),
+                          _NoticeRow(
+                            notice: n,
+                            alive: alive.contains(n.id),
+                            onRetry: () => repo.resume(n.id),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

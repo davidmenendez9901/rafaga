@@ -749,6 +749,16 @@ impl Db {
         )
     }
 
+    /// Points a download at another file, for when the app's folder moved
+    /// (iOS gives an app a new container path on reinstall and on updates).
+    pub fn set_file_path(&self, id: i64, path: &Path) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE downloads SET file_path = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, path.to_string_lossy(), now()],
+        )?;
+        Ok(())
+    }
+
     /// Deletes a download and its segments. Returns whether it existed.
     pub fn delete(&self, id: i64) -> rusqlite::Result<bool> {
         Ok(self

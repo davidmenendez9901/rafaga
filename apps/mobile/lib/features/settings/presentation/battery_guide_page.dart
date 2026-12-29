@@ -5,6 +5,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/surface_card.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/battery.dart';
+import '../../../app/widgets/side_insets.dart';
 
 typedef BatteryStatus = ({bool exempt, PhoneBrand brand});
 
@@ -76,94 +77,96 @@ class _BatteryGuidePageState extends State<BatteryGuidePage>
         titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
             ?.copyWith(fontSize: TextSize.lg + 1),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s4,
-          Space.s2,
-          Space.s4,
-          Space.s5,
-        ),
-        children: [
-          Text(l.batteryIntro, style: TextStyle(color: c.textMuted)),
-          const SizedBox(height: Space.s4),
-          if (s != null)
-            SurfaceCard(
-              padding: const EdgeInsets.all(Space.s4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        s.exempt
-                            ? Icons.check_circle_rounded
-                            : Icons.battery_alert_rounded,
-                        color: s.exempt ? c.success : c.warning,
-                      ),
-                      const SizedBox(width: Space.s3),
-                      Expanded(
-                        child: Text(
-                          s.exempt ? l.batteryExempt : l.batteryNotExempt,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+      body: SideInsets(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s4,
+            Space.s2,
+            Space.s4,
+            Space.s5,
+          ),
+          children: [
+            Text(l.batteryIntro, style: TextStyle(color: c.textMuted)),
+            const SizedBox(height: Space.s4),
+            if (s != null)
+              SurfaceCard(
+                padding: const EdgeInsets.all(Space.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          s.exempt
+                              ? Icons.check_circle_rounded
+                              : Icons.battery_alert_rounded,
+                          color: s.exempt ? c.success : c.warning,
                         ),
+                        const SizedBox(width: Space.s3),
+                        Expanded(
+                          child: Text(
+                            s.exempt ? l.batteryExempt : l.batteryNotExempt,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!s.exempt) ...[
+                      const SizedBox(height: Space.s3),
+                      FilledButton(
+                        onPressed: () => _go(widget.openBattery),
+                        child: Text(l.batteryOpen),
                       ),
                     ],
-                  ),
-                  if (!s.exempt) ...[
-                    const SizedBox(height: Space.s3),
-                    FilledButton(
-                      onPressed: () => _go(widget.openBattery),
-                      child: Text(l.batteryOpen),
+                    const SizedBox(height: Space.s2),
+                    OutlinedButton(
+                      onPressed: () => _go(widget.openApp),
+                      child: Text(l.batteryAppInfo),
                     ),
                   ],
-                  const SizedBox(height: Space.s2),
-                  OutlinedButton(
-                    onPressed: () => _go(widget.openApp),
-                    child: Text(l.batteryAppInfo),
-                  ),
+                ),
+              ),
+            const SizedBox(height: Space.s4),
+            SurfaceCard(
+              child: Column(
+                children: [
+                  for (final (i, b) in brands.indexed) ...[
+                    if (i > 0) const Divider(),
+                    ExpansionTile(
+                      key: PageStorageKey(b),
+                      initiallyExpanded: s != null && b == mine,
+                      shape: const Border(),
+                      collapsedShape: const Border(),
+                      title: Text(_brandName(l, b)),
+                      subtitle: s != null && b == mine
+                          ? Text(l.batteryYourPhone)
+                          : null,
+                      childrenPadding: const EdgeInsets.fromLTRB(
+                        Space.s4,
+                        0,
+                        Space.s4,
+                        Space.s3,
+                      ),
+                      expandedAlignment: Alignment.centerLeft,
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_steps(l, b), style: const TextStyle(height: 1.5)),
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () => launchUrl(
+                            Uri.parse(_moreHelp(b)),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: Text(l.batteryMore),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
-          const SizedBox(height: Space.s4),
-          SurfaceCard(
-            child: Column(
-              children: [
-                for (final (i, b) in brands.indexed) ...[
-                  if (i > 0) const Divider(),
-                  ExpansionTile(
-                    key: PageStorageKey(b),
-                    initiallyExpanded: s != null && b == mine,
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    title: Text(_brandName(l, b)),
-                    subtitle: s != null && b == mine
-                        ? Text(l.batteryYourPhone)
-                        : null,
-                    childrenPadding: const EdgeInsets.fromLTRB(
-                      Space.s4,
-                      0,
-                      Space.s4,
-                      Space.s3,
-                    ),
-                    expandedAlignment: Alignment.centerLeft,
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_steps(l, b), style: const TextStyle(height: 1.5)),
-                      TextButton(
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                        onPressed: () => launchUrl(
-                          Uri.parse(_moreHelp(b)),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                        child: Text(l.batteryMore),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rafaga/app/app.dart';
+import 'package:rafaga/app/widgets/side_insets.dart';
 
 void main() {
   testWidgets('screens stay clear of a side inset (iPhone Duo closed)', (
