@@ -341,9 +341,9 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
 - [ ] Background execution via user-initiated data transfer jobs (`JobScheduler.setUserInitiated`, Android 14+); `dataSync` foreground service only as fallback on older versions (Android 15 caps `dataSync` at ~6 h per 24 h). Validate multi-hour downloads on Android 15 and 16.
 - [ ] Share sheet and `magnet:` intents.
 - [ ] Storage via MediaStore (Downloads) or folder picker (SAF); no all-files access.
-- [ ] Battery-optimization exclusion guide (Xiaomi, Samsung, Huawei).
+- [x] Battery-optimization exclusion guide (Xiaomi, Samsung, Huawei).
 - [ ] Wi-Fi-only and charging-only options.
-- [ ] Notifications per §6b: channels by event group, actions (Open, Retry, Show in folder), notification center.
+- [x] Notifications per §6b: channels by event group, actions (Open, Retry, Show in folder), notification center.
 - **AC:** a 1 GB download continues with the screen off and resumes after a phone reboot; a download longer than 6 hours is not killed; completion and error notifications fire with working actions.
 
 **Sprint 20 — Telegram, updates and APK release on Android**
