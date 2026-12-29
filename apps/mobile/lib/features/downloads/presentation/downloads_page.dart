@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/tokens.dart';
+import '../../../app/widgets/surface_card.dart';
+import '../../settings/application/settings_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/downloads_providers.dart';
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
 import 'add_download_sheet.dart';
 import 'download_tile.dart';
+import 'format.dart';
 
 /// The desktop sidebar's filters (torrents come with the torrent support).
 enum DownloadFilter {
@@ -99,6 +102,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         AsyncData(:final value) when value.isEmpty => _Empty(l.emptyList),
         AsyncData(:final value) => Column(
           children: [
+            _Summary(downloads: value),
             _FilterBar(
               selected: _filter,
               counts: {
@@ -112,15 +116,26 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 builder: (context) {
                   final shown = value.where(_filter.matches).toList();
                   if (shown.isEmpty) return _Empty(l.emptyFilter);
-                  return ListView.separated(
+                  return ListView(
                     // Room for the add button over the last row.
-                    padding: const EdgeInsets.only(bottom: 88),
-                    itemCount: shown.length,
-                    separatorBuilder: (_, _) => const Divider(),
-                    itemBuilder: (context, i) => DownloadTile(
-                      key: ValueKey(shown[i].id),
-                      download: shown[i],
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.s4,
+                      Space.s2,
+                      Space.s4,
+                      88,
                     ),
+                    children: [
+                      SurfaceCard(
+                        child: Column(
+                          children: [
+                            for (final (i, d) in shown.indexed) ...[
+                              if (i > 0) const Divider(indent: 68),
+                              DownloadTile(key: ValueKey(d.id), download: d),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -139,7 +154,75 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   }
 }
 
-/// Filter chips with counts, on the toolbar colour like the desktop sidebar.
+/// Total speed and what is running, above the filters (redesign).
+class _Summary extends ConsumerWidget {
+  const _Summary({required this.downloads});
+
+  final List<Download> downloads;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final c = context.colors;
+    final connections = ref.watch(
+      settingsControllerProvider.select((s) => s.connections),
+    );
+    final running = downloads
+        .where((d) => d.status == DownloadStatus.downloading)
+        .toList();
+    final queued = downloads
+        .where((d) => d.status == DownloadStatus.queued)
+        .length;
+    final speed = running.fold<int>(0, (sum, d) => sum + d.speed);
+    final idle = running.isEmpty && queued == 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.s4, Space.s1, Space.s4, 0),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(Space.s4),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: c.bgSelected,
+                borderRadius: BorderRadius.circular(Radii.lg),
+              ),
+              child: Icon(Icons.speed_rounded, color: c.accent),
+            ),
+            const SizedBox(width: Space.s4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.perSecond(formatBytes(speed)),
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: c.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    idle
+                        ? l.summaryIdle
+                        : l.summaryLine(running.length, queued, connections),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: TextSize.sm, color: c.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Filter pills with counts; the selected one is filled (redesign).
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.selected,
@@ -155,42 +238,96 @@ class _FilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bgSidebar,
-        border: Border(bottom: BorderSide(color: c.border)),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        Space.s4,
+        Space.s4,
+        Space.s4,
+        Space.s2,
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.s3,
-          vertical: Space.s2,
+      child: Row(
+        children: [
+          for (final f in DownloadFilter.values)
+            Padding(
+              padding: const EdgeInsets.only(right: Space.s2),
+              child: _Pill(
+                label: f.label(l),
+                count: counts[f] ?? 0,
+                selected: f == selected,
+                onTap: () => onChanged(f),
+                colors: c,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    required this.colors,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  final RafagaColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors;
+    final fg = selected ? c.bgElevated : c.text;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.text : c.bgElevated,
+        shape: StadiumBorder(
+          side: selected ? BorderSide.none : BorderSide(color: c.border),
         ),
-        child: Row(
-          children: [
-            for (final f in DownloadFilter.values)
-              Padding(
-                padding: const EdgeInsets.only(right: Space.s2),
-                child: ChoiceChip(
-                  selected: f == selected,
-                  onSelected: (_) => onChanged(f),
-                  label: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: f.label(l)),
-                        TextSpan(
-                          text: '  ${counts[f] ?? 0}',
-                          style: TextStyle(
-                            color: c.textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(
+                widthFactor: 1,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: label,
+                        style: TextStyle(
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
-                      ],
-                    ),
+                      ),
+                      TextSpan(
+                        text: '  $count',
+                        style: TextStyle(
+                          color: selected
+                              ? fg.withValues(alpha: 0.7)
+                              : c.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
+                  style: TextStyle(color: fg, fontSize: 14),
                 ),
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );

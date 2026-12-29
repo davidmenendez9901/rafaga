@@ -394,6 +394,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version}'**
   String versionLabel(String version);
+
+  /// No description provided for @summaryIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing downloading'**
+  String get summaryIdle;
+
+  /// No description provided for @summaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} downloading · {queued} queued · {connections} connections'**
+  String summaryLine(int active, int queued, int connections);
+
+  /// No description provided for @sectionAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get sectionAppearance;
+
+  /// No description provided for @sectionDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get sectionDownloads;
+
+  /// No description provided for @sectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get sectionNetwork;
+
+  /// No description provided for @sectionInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get sectionInfo;
 }
 
 class _AppLocalizationsDelegate

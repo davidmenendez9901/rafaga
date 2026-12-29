@@ -70,5 +70,24 @@
         "type": "String"
       }
     }
-  }
+  },
+  "summaryIdle": "Nothing downloading",
+  "summaryLine": "{active} downloading · {queued} queued · {connections} connections",
+  "@summaryLine": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "queued": {
+        "type": "int"
+      },
+      "connections": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionAppearance": "Appearance",
+  "sectionDownloads": "Downloads",
+  "sectionNetwork": "Network",
+  "sectionInfo": "Information"
 }

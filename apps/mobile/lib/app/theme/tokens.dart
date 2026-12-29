@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 class RafagaColors extends ThemeExtension<RafagaColors> {
   const RafagaColors({
     required this.bg,
+    required this.bgPage,
     required this.bgSidebar,
     required this.bgElevated,
     required this.bgSelected,
@@ -26,6 +27,9 @@ class RafagaColors extends ThemeExtension<RafagaColors> {
   });
 
   final Color bg;
+
+  /// Behind the cards (redesign 2026-12-29): a step darker than [bg].
+  final Color bgPage;
 
   /// Toolbars and the filter bar (the desktop sidebar's colour).
   final Color bgSidebar;
@@ -45,6 +49,7 @@ class RafagaColors extends ThemeExtension<RafagaColors> {
 
   static const light = RafagaColors(
     bg: Color(0xFFFFFFFF),
+    bgPage: Color(0xFFF6F6F8),
     bgSidebar: Color(0xFFF4F4F6),
     bgElevated: Color(0xFFFFFFFF),
     bgSelected: Color(0x1F2563EB), // accent at 12 %
@@ -61,8 +66,9 @@ class RafagaColors extends ThemeExtension<RafagaColors> {
 
   static const dark = RafagaColors(
     bg: Color(0xFF1E1E20),
+    bgPage: Color(0xFF161618),
     bgSidebar: Color(0xFF252528),
-    bgElevated: Color(0xFF2C2C2F),
+    bgElevated: Color(0xFF232326),
     bgSelected: Color(0x2E60A5FA), // accent at 18 %
     border: Color(0x1AFFFFFF), // white at 10 %
     text: Color(0xFFF5F5F7),
@@ -84,6 +90,7 @@ class RafagaColors extends ThemeExtension<RafagaColors> {
     Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return RafagaColors(
       bg: l(bg, other.bg),
+      bgPage: l(bgPage, other.bgPage),
       bgSidebar: l(bgSidebar, other.bgSidebar),
       bgElevated: l(bgElevated, other.bgElevated),
       bgSelected: l(bgSelected, other.bgSelected),
@@ -131,7 +138,15 @@ const progressHeight = 4.0;
 const quick = Duration(milliseconds: 120);
 
 extension RafagaTheme on BuildContext {
-  RafagaColors get colors => Theme.of(this).extension<RafagaColors>()!;
+  /// The app's colours; outside the app's theme (a bare test MaterialApp),
+  /// the light or dark set by brightness.
+  RafagaColors get colors {
+    final theme = Theme.of(this);
+    return theme.extension<RafagaColors>() ??
+        (theme.brightness == Brightness.dark
+            ? RafagaColors.dark
+            : RafagaColors.light);
+  }
 }
 
 /// The app's [ThemeData], built from the tokens rather than a Material seed
@@ -172,20 +187,21 @@ ThemeData buildTheme(Brightness brightness) {
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
   return base.copyWith(
     extensions: [c],
-    scaffoldBackgroundColor: c.bg,
+    scaffoldBackgroundColor: c.bgPage,
     textTheme: base.textTheme.apply(bodyColor: c.text, displayColor: c.text),
     appBarTheme: AppBarTheme(
-      backgroundColor: c.bgSidebar,
+      // Redesign: the bar is the page, with a large bold title.
+      backgroundColor: c.bgPage,
       foregroundColor: c.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: c.text,
-        fontSize: TextSize.lg + 3,
+        fontSize: 28,
         fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
       ),
-      shape: Border(bottom: BorderSide(color: c.border)),
     ),
     dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(

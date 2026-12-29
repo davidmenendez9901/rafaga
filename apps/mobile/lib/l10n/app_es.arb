@@ -49,5 +49,11 @@
   "openSourceLicenses": "Licencias de código abierto",
   "licenseNotice": "Software libre con licencia GPL-3.0 o posterior.",
   "linkFailed": "No se pudo abrir el enlace.",
-  "versionLabel": "Versión {version}"
+  "versionLabel": "Versión {version}",
+  "summaryIdle": "Nada descargando",
+  "summaryLine": "{active} descargando · {queued} en cola · {connections} conexiones",
+  "sectionAppearance": "Apariencia",
+  "sectionDownloads": "Descargas",
+  "sectionNetwork": "Red",
+  "sectionInfo": "Información"
 }

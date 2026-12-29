@@ -167,4 +167,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String versionLabel(String version) {
     return 'Versión $version';
   }
+
+  @override
+  String get summaryIdle => 'Nada descargando';
+
+  @override
+  String summaryLine(int active, int queued, int connections) {
+    return '$active descargando · $queued en cola · $connections conexiones';
+  }
+
+  @override
+  String get sectionAppearance => 'Apariencia';
+
+  @override
+  String get sectionDownloads => 'Descargas';
+
+  @override
+  String get sectionNetwork => 'Red';
+
+  @override
+  String get sectionInfo => 'Información';
 }

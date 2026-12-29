@@ -25,6 +25,32 @@ Color statusColor(RafagaColors c, DownloadStatus s) => switch (s) {
 
 const _tabular = [FontFeature.tabularFigures()];
 
+/// Icon for a file name, by extension (the redesign's row badge).
+IconData fileIcon(String name) {
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  return switch (ext) {
+    'iso' || 'img' || 'dmg' => Icons.album_outlined,
+    'mp4' || 'mkv' || 'mov' || 'webm' || 'avi' => Icons.movie_outlined,
+    'mp3' || 'flac' || 'm4a' || 'ogg' || 'wav' => Icons.music_note_outlined,
+    'zip' ||
+    'rar' ||
+    '7z' ||
+    'tar' ||
+    'gz' ||
+    'xz' => Icons.folder_zip_outlined,
+    'jpg' ||
+    'jpeg' ||
+    'png' ||
+    'gif' ||
+    'webp' ||
+    'heic' => Icons.image_outlined,
+    'apk' => Icons.android_outlined,
+    'pdf' || 'doc' || 'docx' || 'txt' || 'epub' => Icons.description_outlined,
+    _ => Icons.insert_drive_file_outlined,
+  };
+}
+
 /// One download, laid out like a desktop list row: name, a 4 px bar
 /// coloured by status, then sizes, speed and time left, with the status on
 /// the right. Tap opens the details sheet (the desktop's inspector).
@@ -55,12 +81,26 @@ class DownloadTile extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           Space.s4,
-          Space.s3,
+          Space.s3 + 2,
           Space.s1,
-          Space.s3,
+          Space.s3 + 2,
         ),
         child: Row(
           children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: statusColor(c, d.status).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                fileIcon(d.fileName),
+                size: 20,
+                color: statusColor(c, d.status),
+              ),
+            ),
+            const SizedBox(width: Space.s3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,7 +111,7 @@ class DownloadTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: TextSize.md,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: c.text,
                     ),
                   ),
@@ -81,6 +121,9 @@ class DownloadTile extends ConsumerWidget {
                     child: LinearProgressIndicator(
                       // Unknown size while downloading: indeterminate.
                       value: pct ?? (running ? null : 0),
+                      // The status for screen readers (the row only writes
+                      // it when not downloading).
+                      semanticsLabel: statusLabel(l, d.status),
                       color: statusColor(c, d.status),
                       minHeight: progressHeight,
                     ),
@@ -90,28 +133,19 @@ class DownloadTile extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          [
-                            sizes,
-                            if (pct != null &&
-                                d.status != DownloadStatus.completed)
-                              '${(pct * 100).toStringAsFixed(1)} %',
-                            if (running) l.perSecond(formatBytes(d.speed)),
-                            if (running)
-                              formatEta(
-                                d.totalSize == null
-                                    ? null
-                                    : d.totalSize! - d.downloaded,
-                                d.speed,
-                              ),
-                          ].join(' · '),
+                          sizes,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: meta,
                         ),
                       ),
                       const SizedBox(width: Space.s3),
+                      // While downloading the bar shows the status, so the
+                      // right side gives speed and time left instead.
                       Text(
-                        statusLabel(l, d.status),
+                        running
+                            ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
+                            : statusLabel(l, d.status),
                         style: meta.copyWith(
                           color: switch (d.status) {
                             DownloadStatus.completed => c.success,

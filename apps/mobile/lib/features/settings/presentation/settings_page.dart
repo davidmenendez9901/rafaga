@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/theme/tokens.dart';
+import '../../../app/widgets/surface_card.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/settings_controller.dart';
 
@@ -16,89 +18,136 @@ class SettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l.settings)),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(Space.s4, 0, Space.s4, Space.s5),
         children: [
-          ListTile(
-            title: Text(l.theme),
-            trailing: DropdownButton<ThemeMode>(
-              value: s.themeMode,
-              onChanged: (m) => m == null ? null : c.setThemeMode(m),
-              items: [
-                DropdownMenuItem(
-                  value: ThemeMode.system,
-                  child: Text(l.themeSystem),
-                ),
-                DropdownMenuItem(
-                  value: ThemeMode.light,
-                  child: Text(l.themeLight),
-                ),
-                DropdownMenuItem(
-                  value: ThemeMode.dark,
-                  child: Text(l.themeDark),
-                ),
-              ],
-            ),
-          ),
-          ListTile(
-            title: Text(l.language),
-            trailing: DropdownButton<String>(
-              value: s.locale?.languageCode ?? '',
-              onChanged: (code) => c.setLocale(
-                code == null || code.isEmpty ? null : Locale(code),
+          _Section(l.sectionAppearance, [
+            ListTile(
+              title: Text(l.theme),
+              trailing: DropdownButton<ThemeMode>(
+                value: s.themeMode,
+                onChanged: (m) => m == null ? null : c.setThemeMode(m),
+                items: [
+                  DropdownMenuItem(
+                    value: ThemeMode.system,
+                    child: Text(l.themeSystem),
+                  ),
+                  DropdownMenuItem(
+                    value: ThemeMode.light,
+                    child: Text(l.themeLight),
+                  ),
+                  DropdownMenuItem(
+                    value: ThemeMode.dark,
+                    child: Text(l.themeDark),
+                  ),
+                ],
               ),
-              items: [
-                DropdownMenuItem(value: '', child: Text(l.languageSystem)),
-                const DropdownMenuItem(value: 'es', child: Text('Español')),
-                const DropdownMenuItem(value: 'en', child: Text('English')),
-              ],
             ),
-          ),
-          ListTile(
-            title: Text(l.connections),
-            subtitle: Slider(
-              value: s.connections.toDouble(),
-              min: 1,
-              max: 16,
-              divisions: 15,
-              label: '${s.connections}',
-              onChanged: (v) => c.setConnections(v.round()),
+            ListTile(
+              title: Text(l.language),
+              trailing: DropdownButton<String>(
+                value: s.locale?.languageCode ?? '',
+                onChanged: (code) => c.setLocale(
+                  code == null || code.isEmpty ? null : Locale(code),
+                ),
+                items: [
+                  DropdownMenuItem(value: '', child: Text(l.languageSystem)),
+                  const DropdownMenuItem(value: 'es', child: Text('Español')),
+                  const DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+              ),
             ),
-            trailing: Text('${s.connections}'),
-          ),
-          ListTile(
-            title: Text(l.maxConcurrent),
-            subtitle: Slider(
-              value: s.maxConcurrent.toDouble(),
-              min: 1,
-              max: 10,
-              divisions: 9,
-              label: '${s.maxConcurrent}',
-              onChanged: (v) => c.setMaxConcurrent(v.round()),
+          ]),
+          _Section(l.sectionDownloads, [
+            ListTile(
+              title: Text(l.connections),
+              subtitle: Slider(
+                value: s.connections.toDouble(),
+                min: 1,
+                max: 16,
+                divisions: 15,
+                label: '${s.connections}',
+                onChanged: (v) => c.setConnections(v.round()),
+              ),
+              trailing: Text('${s.connections}'),
             ),
-            trailing: Text('${s.maxConcurrent}'),
-          ),
-          if (s.conditionsSupported) ...[
-            SwitchListTile(
-              title: Text(l.wifiOnly),
-              subtitle: Text(l.wifiOnlyHint),
-              value: s.wifiOnly,
-              onChanged: c.setWifiOnly,
+            ListTile(
+              title: Text(l.maxConcurrent),
+              subtitle: Slider(
+                value: s.maxConcurrent.toDouble(),
+                min: 1,
+                max: 10,
+                divisions: 9,
+                label: '${s.maxConcurrent}',
+                onChanged: (v) => c.setMaxConcurrent(v.round()),
+              ),
+              trailing: Text('${s.maxConcurrent}'),
             ),
-            SwitchListTile(
-              title: Text(l.chargingOnly),
-              subtitle: Text(l.chargingOnlyHint),
-              value: s.chargingOnly,
-              onChanged: c.setChargingOnly,
+          ]),
+          if (s.conditionsSupported)
+            _Section(l.sectionNetwork, [
+              SwitchListTile(
+                title: Text(l.wifiOnly),
+                subtitle: Text(l.wifiOnlyHint),
+                value: s.wifiOnly,
+                onChanged: c.setWifiOnly,
+              ),
+              SwitchListTile(
+                title: Text(l.chargingOnly),
+                subtitle: Text(l.chargingOnlyHint),
+                value: s.chargingOnly,
+                onChanged: c.setChargingOnly,
+              ),
+            ]),
+          _Section(l.sectionInfo, [
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(l.about),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/settings/about'),
             ),
-          ],
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(l.about),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go('/settings/about'),
-          ),
+          ]),
         ],
       ),
+    );
+  }
+}
+
+/// A titled group of settings in one card (redesign).
+class _Section extends StatelessWidget {
+  const _Section(this.title, this.children);
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.s4, Space.s5, 0, Space.s2),
+          child: Text(
+            title.toUpperCase(),
+            style: TextStyle(
+              fontSize: TextSize.xs,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.6,
+              color: c.textMuted,
+            ),
+          ),
+        ),
+        SurfaceCard(
+          child: Column(
+            children: [
+              for (final (i, w) in children.indexed) ...[
+                if (i > 0) const Divider(indent: Space.s4),
+                w,
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -29,6 +29,10 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// What a screen reader announces for the first row.
+String rowSemantics(WidgetTester tester) =>
+    tester.getSemantics(find.byType(LinearProgressIndicator).first).label;
+
 void main() {
   test('only single http(s) links are accepted', () {
     expect(
@@ -78,6 +82,7 @@ void main() {
   });
 
   testWidgets('add, pause, resume and remove a download', (tester) async {
+    final semantics = tester.ensureSemantics();
     final repo = MemoryDownloadsRepository();
     await tester.pumpWidget(app(repo));
     await settle(tester);
@@ -97,7 +102,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await settle(tester);
     expect(find.text('big.iso'), findsOneWidget);
-    expect(find.textContaining('Downloading'), findsOneWidget);
+    expect(rowSemantics(tester), contains('Downloading'));
 
     await tester.tap(find.byTooltip('Pause'));
     await settle(tester);
@@ -105,7 +110,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Resume'));
     await settle(tester);
-    expect(find.textContaining('Downloading'), findsOneWidget);
+    expect(rowSemantics(tester), contains('Downloading'));
 
     // The row opens the details sheet (the desktop's inspector).
     await tester.tap(find.text('big.iso'));
@@ -113,6 +118,7 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Remove'));
     await settle(tester);
     expect(find.text('big.iso'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('a link the server rejects shows why and keeps the sheet open', (
