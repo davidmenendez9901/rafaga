@@ -1,6 +1,6 @@
 # Privacy policy — Ráfaga
 
-*Last updated: 2026-12-18. [Español más abajo](#política-de-privacidad--ráfaga).*
+*Last updated: 2026-12-29. [Español más abajo](#política-de-privacidad--ráfaga).*
 
 Ráfaga is a download manager that runs on your computer. It has no account,
 no server of its own, no analytics and no telemetry. What it knows stays on
@@ -34,6 +34,9 @@ The files you download are written only where you choose.
   Releases, and downloads the update if you accept it. Updates are signed;
   Ráfaga refuses an update whose signature does not match. GitHub sees the
   request like any web visit (your IP address); Ráfaga sends no identifier.
+  On Android, the copy installed from GitHub checks only when you tap
+  "Check for updates" (About), and Android itself asks you before
+  installing; the Google Play copy never checks (the Play Store updates it).
 - **Torrents** (only once you add one). BitTorrent is peer-to-peer:
   **other people downloading the same torrent see your IP address and
   which pieces you have**, and so can trackers and the DHT network. Ráfaga
@@ -82,7 +85,7 @@ issue in the project's GitHub repository.
 
 # Política de privacidad — Ráfaga
 
-*Última actualización: 2026-12-18.*
+*Última actualización: 2026-12-29.*
 
 Ráfaga es un gestor de descargas que funciona en tu ordenador. No tiene
 cuentas ni servidor propio, ni analíticas ni telemetría. Lo que sabe se
@@ -117,6 +120,10 @@ Los archivos que descargas se escriben solo donde tú eliges.
   aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no
   coincida. GitHub ve la petición como cualquier visita web (tu dirección
   IP); Ráfaga no envía ningún identificador.
+  En Android, la copia instalada desde GitHub solo consulta cuando tocas
+  "Buscar actualizaciones" (Acerca de), y el propio Android te pregunta
+  antes de instalar; la copia de Google Play nunca consulta (la actualiza la
+  Play Store).
 - **Torrents** (solo cuando añades uno). BitTorrent es de igual a igual:
   **las demás personas que descargan el mismo torrent ven tu dirección IP y
   qué partes tienes**, y también los trackers y la red DHT. Ráfaga contacta

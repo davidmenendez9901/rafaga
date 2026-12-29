@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ch_progress">Descargas en curso</string>
+    <string name="ch_completed">Descargas completadas</string>
+    <string name="ch_failed">Descargas con error</string>
+    <plurals name="downloading">
+        <item quantity="one">%d descarga</item>
+        <item quantity="many">%d descargas</item>
+        <item quantity="other">%d descargas</item>
+    </plurals>
+    <string name="completed">Descarga completada</string>
+    <string name="failed">La descarga falló: %s</string>
+    <string name="open">Abrir</string>
+    <string name="retry">Reintentar</string>
+    <string name="show_in_folder">Mostrar en la carpeta</string>
+</resources>

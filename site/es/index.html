@@ -23,43 +23,58 @@
 
     <main>
       <div class="hero">
-        <h1>Descargas que terminan.</h1>
-        <p>Ráfaga divide cada archivo en varias conexiones, sigue donde se quedó
-          tras un corte de red o un reinicio, y toma las descargas de Chrome, con
-          tu sesión incluida. Gratis, de código abierto, y todo se queda en tu Mac.</p>
-        <div class="actions">
-          <a class="button" href="https://github.com/davidmenendez9901/rafaga/releases/latest">Descargar para Mac</a>
-          <a class="button secondary" href="https://chromewebstore.google.com/search/R%C3%A1faga">Extensión de Chrome</a>
+        <div>
+          <h1>Descargas que terminan.</h1>
+          <p class="lede">Ráfaga reparte cada archivo entre varias conexiones, sigue donde
+            se quedó tras un corte de red o un reinicio, y recoge las descargas de
+            Chrome con tu sesión incluida. Gratis, de código abierto, y todo se queda
+            en tu Mac.</p>
+          <div class="actions">
+            <span class="soon">Próximamente para Mac</span>
+            <a class="text-link" href="https://github.com/davidmenendez9901/rafaga">Sigue el desarrollo en GitHub</a>
+          </div>
+          <p class="note">macOS 13 o posterior · Apple silicon</p>
         </div>
-        <p class="note">macOS 13 o posterior · Apple silicon · firmada y notarizada por Apple</p>
+        <figure class="card" aria-label="Una descarga en Ráfaga: 16 conexiones llenan el archivo por partes">
+          <div class="card-head">
+            <span class="file">ubuntu-24.04-desktop-amd64.iso</span>
+            <span class="size">5,7 GB</span>
+          </div>
+          <div class="segments" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="card-foot"><span>16 conexiones</span><span>se reanuda desde el último byte</span></div>
+        </figure>
       </div>
 
       <section>
         <h2>Qué hace</h2>
-        <div class="grid">
-          <div><h3>Más rápido</h3><p>Varias conexiones por archivo, ajustadas sobre la marcha, cuando el servidor lo permite.</p></div>
-          <div><h3>Reanuda</h3><p>Pausa, pierde el Wi-Fi, cierra o reinicia: la descarga sigue desde el último byte guardado.</p></div>
-          <div><h3>Desde tu navegador</h3><p>La extensión de Chrome y Edge pasa las descargas a Ráfaga con las cookies de tu sesión, así que también funcionan los archivos privados.</p></div>
-          <div><h3>Cola y prioridades</h3><p>Elige cuántas van a la vez, reordena arrastrando y guarda cada archivo en una carpeta según su tipo.</p></div>
-          <div><h3>Horarios y límites</h3><p>Empieza o pausa a ciertas horas, limita la velocidad en total o por descarga, y suspende el Mac al acabar la cola.</p></div>
-          <div><h3>Ahorro de datos</h3><p>Límites diarios y mensuales, aviso antes de archivos grandes y una sola descarga a la vez con conexiones lentas.</p></div>
-        </div>
+        <dl class="features">
+          <div><dt>Más rápido</dt><dd>Hasta 16 conexiones por archivo, que se reparten el trabajo sobre la marcha cuando el servidor lo permite.</dd></div>
+          <div><dt>Reanuda</dt><dd>Pausa, pierde el Wi-Fi, cierra o reinicia: la descarga sigue desde el último byte guardado.</dd></div>
+          <div><dt>Desde tu navegador</dt><dd>La extensión de Chrome y Edge pasa las descargas a Ráfaga con las cookies de tu sesión, así que también funcionan los archivos privados.</dd></div>
+          <div><dt>Cola, horarios y límites</dt><dd>Elige cuántas van a la vez, reordena arrastrando, programa a qué hora empiezan, limita la velocidad y suspende el Mac al acabar.</dd></div>
+          <div><dt>Ahorro de datos</dt><dd>Límites diarios y mensuales, aviso antes de archivos grandes y una sola descarga a la vez con conexiones lentas.</dd></div>
+        </dl>
       </section>
 
       <section>
-        <h2>Privado desde el diseño</h2>
-        <p>Sin cuenta, sin analíticas, sin telemetría. Ráfaga solo habla con los sitios
-          de los que descargas y, una vez al día si lo permites, con GitHub para buscar
-          actualizaciones. Las cookies del navegador se borran al terminar cada descarga.
-          <a href="../privacy/#política-de-privacidad--ráfaga">Lee la política de privacidad</a>.</p>
+        <h2>Sin cuenta ni telemetría</h2>
+        <p>Ráfaga solo habla con los sitios de los que descargas y, una vez al día si
+          lo permites, con GitHub para buscar actualizaciones. Las cookies del navegador
+          se borran al terminar cada descarga.
+          <a href="../privacy/#política-de-privacidad--ráfaga">Política de privacidad</a>.</p>
       </section>
 
       <section>
         <h2>Lo próximo</h2>
         <ul class="plain">
-          <li>Extensión para Safari (1.1)</li>
-          <li>Torrents (1.2)</li>
-          <li>Windows y Android</li>
+          <li>Extensión para Safari <span>1.1</span></li>
+          <li>Torrents <span>1.2</span></li>
+          <li>Windows <span>después</span></li>
+          <li>Android, en pruebas: las descargas siguen con la pantalla apagada,
+            una guía para los ajustes de batería de cada marca, notificaciones, y
+            lista y detalle lado a lado en plegables y tabletas. En español e inglés.
+            <span>después de Mac</span></li>
+          <li>iPhone, también el plegable, sin torrents <span>después de Android</span></li>
         </ul>
       </section>
     </main>

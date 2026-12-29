@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Rust core built by scripts/build-android-rust.sh (never committed).
+/android/app/src/main/jniLibs/
+
+# The Rust core built for iOS (scripts/build-ios-rust.sh); never committed.
+/ios/rust/
+*.xcframework/
+*.a

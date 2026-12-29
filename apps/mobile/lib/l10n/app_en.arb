@@ -20,7 +20,13 @@
   "statusCompleted": "Completed",
   "statusFailed": "Failed",
   "perSecond": "{speed}/s",
-  "@perSecond": { "placeholders": { "speed": { "type": "String" } } },
+  "@perSecond": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
   "theme": "Theme",
   "themeSystem": "System",
   "themeLight": "Light",
@@ -28,5 +34,190 @@
   "language": "Language",
   "languageSystem": "Phone language",
   "connections": "Connections per download",
-  "maxConcurrent": "Downloads at the same time"
+  "maxConcurrent": "Downloads at the same time",
+  "navAll": "All",
+  "navActive": "Active",
+  "navCompleted": "Completed",
+  "navFailed": "Failed",
+  "emptyFilter": "Nothing here.",
+  "addFailed": "Couldn't add it: {error}",
+  "@addFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "wifiOnly": "Wi-Fi only",
+  "wifiOnlyHint": "Wait for Wi-Fi instead of using mobile data.",
+  "chargingOnly": "Only while charging",
+  "chargingOnlyHint": "Wait until the phone is plugged in.",
+  "noSharedLink": "No link found in what was shared.",
+  "about": "About Ráfaga",
+  "aboutTagline": "Fast downloads, free and open source.",
+  "developer": "Developer",
+  "website": "Website",
+  "contact": "Contact",
+  "sourceCode": "Source code",
+  "reportProblem": "Report a problem",
+  "openSourceLicenses": "Open source licenses",
+  "licenseNotice": "Free software under the GPL-3.0-or-later license.",
+  "linkFailed": "Couldn't open the link.",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "summaryIdle": "Nothing downloading",
+  "summaryLine": "{active} downloading · {queued} queued · {connections} connections",
+  "@summaryLine": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "queued": {
+        "type": "int"
+      },
+      "connections": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionAppearance": "Appearance",
+  "sectionDownloads": "Downloads",
+  "sectionNetwork": "Network",
+  "sectionInfo": "Information",
+  "detailsTitle": "Details",
+  "timeLeft": "{eta} left",
+  "@timeLeft": {
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsLabel": "Connections",
+  "segmentsSummary": "{count} parts",
+  "@segmentsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadedLabel": "Downloaded",
+  "serverLabel": "Server",
+  "savedInLabel": "Saved in",
+  "savedInValue": "Download/Ráfaga",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied",
+  "batteryTitle": "Background downloads",
+  "batteryIntro": "Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.",
+  "batteryExempt": "Android lets Ráfaga run in the background.",
+  "batteryNotExempt": "Android may pause Ráfaga to save battery.",
+  "batteryOpen": "Remove battery restriction",
+  "batteryAppInfo": "Open app info",
+  "batteryYourPhone": "Your phone",
+  "batteryMore": "More help for this brand",
+  "batteryCantOpen": "This phone has no such screen. Look under Settings › Apps › Ráfaga.",
+  "brandXiaomi": "Xiaomi, Redmi and POCO",
+  "brandSamsung": "Samsung",
+  "brandHuawei": "Huawei and Honor",
+  "brandOther": "Other phones",
+  "stepsXiaomi": "1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.",
+  "stepsSamsung": "1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.",
+  "stepsHuawei": "1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.",
+  "stepsOther": "1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.",
+  "notifications": "Notifications",
+  "notificationsEmpty": "Nothing yet. Finished and failed downloads show up here.",
+  "clearAll": "Clear",
+  "retry": "Retry",
+  "noticeCompleted": "Download completed",
+  "noticeFailed": "Download failed",
+  "noticeLinkExpired": "Link expired, needs a new link",
+  "noticeFileChanged": "File changed on the server",
+  "noticeChecksumMismatch": "Checksum doesn't match",
+  "noticeLowDiskSpace": "Low on storage (download paused)",
+  "noticeWaiting": "Waiting for network…",
+  "noticeRestored": "Network back, download resumed",
+  "noticeQueueFinished": "All downloads finished",
+  "noticeDataCap": "Data cap reached",
+  "noticeQueueSummary": "{completed} completed, {failed} failed",
+  "@noticeQueueSummary": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedFromApp": "Shared from another app",
+  "kindDisk": "Disk image",
+  "kindVideo": "Video",
+  "kindAudio": "Audio",
+  "kindArchive": "Archive",
+  "kindImage": "Image",
+  "kindApp": "Android app",
+  "kindDocument": "Document",
+  "kindOther": "File",
+  "download": "Download",
+  "savedInValueIos": "On My iPhone › Ráfaga",
+  "sectionBackup": "Backup",
+  "exportBackup": "Export settings and queue",
+  "exportBackupHint": "Unfinished downloads and settings, without cookies",
+  "importBackup": "Import settings and queue",
+  "importBackupHint": "From a file exported by Ráfaga",
+  "backupSaved": "Backup saved",
+  "backupFailed": "Could not save or read the file",
+  "backupInvalid": "This file is not a Ráfaga backup",
+  "backupImported": "{added, plural, =1{1 download added} other{{added} downloads added}}, {skipped} already there",
+  "@backupImported": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "checkUpdates": "Check for updates",
+  "checkingUpdates": "Checking…",
+  "upToDate": "You have the latest version",
+  "updateCheckFailed": "Could not reach GitHub",
+  "updateAvailableTitle": "Ráfaga {version} is available",
+  "updateAvailableBody": "It downloads {size} and installs over this one. Your downloads and settings stay.",
+  "updateNotes": "What's new",
+  "updateLater": "Later",
+  "updateInstall": "Update",
+  "updateDownloading": "Downloading the update… {percent}%",
+  "updateNeedsPermission": "Allow Ráfaga to install apps, then tap Update again",
+  "updateInvalid": "The download is not a valid update; nothing was installed",
+  "updateDownloadFailed": "Could not download the update",
+  "@updateAvailableTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@updateAvailableBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  }
 }

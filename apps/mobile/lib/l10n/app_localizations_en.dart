@@ -94,4 +94,350 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get maxConcurrent => 'Downloads at the same time';
+
+  @override
+  String get navAll => 'All';
+
+  @override
+  String get navActive => 'Active';
+
+  @override
+  String get navCompleted => 'Completed';
+
+  @override
+  String get navFailed => 'Failed';
+
+  @override
+  String get emptyFilter => 'Nothing here.';
+
+  @override
+  String addFailed(String error) {
+    return 'Couldn\'t add it: $error';
+  }
+
+  @override
+  String get wifiOnly => 'Wi-Fi only';
+
+  @override
+  String get wifiOnlyHint => 'Wait for Wi-Fi instead of using mobile data.';
+
+  @override
+  String get chargingOnly => 'Only while charging';
+
+  @override
+  String get chargingOnlyHint => 'Wait until the phone is plugged in.';
+
+  @override
+  String get noSharedLink => 'No link found in what was shared.';
+
+  @override
+  String get about => 'About Ráfaga';
+
+  @override
+  String get aboutTagline => 'Fast downloads, free and open source.';
+
+  @override
+  String get developer => 'Developer';
+
+  @override
+  String get website => 'Website';
+
+  @override
+  String get contact => 'Contact';
+
+  @override
+  String get sourceCode => 'Source code';
+
+  @override
+  String get reportProblem => 'Report a problem';
+
+  @override
+  String get openSourceLicenses => 'Open source licenses';
+
+  @override
+  String get licenseNotice =>
+      'Free software under the GPL-3.0-or-later license.';
+
+  @override
+  String get linkFailed => 'Couldn\'t open the link.';
+
+  @override
+  String versionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get summaryIdle => 'Nothing downloading';
+
+  @override
+  String summaryLine(int active, int queued, int connections) {
+    return '$active downloading · $queued queued · $connections connections';
+  }
+
+  @override
+  String get sectionAppearance => 'Appearance';
+
+  @override
+  String get sectionDownloads => 'Downloads';
+
+  @override
+  String get sectionNetwork => 'Network';
+
+  @override
+  String get sectionInfo => 'Information';
+
+  @override
+  String get detailsTitle => 'Details';
+
+  @override
+  String timeLeft(String eta) {
+    return '$eta left';
+  }
+
+  @override
+  String get connectionsLabel => 'Connections';
+
+  @override
+  String segmentsSummary(int count) {
+    return '$count parts';
+  }
+
+  @override
+  String get downloadedLabel => 'Downloaded';
+
+  @override
+  String get serverLabel => 'Server';
+
+  @override
+  String get savedInLabel => 'Saved in';
+
+  @override
+  String get savedInValue => 'Download/Ráfaga';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get linkCopied => 'Link copied';
+
+  @override
+  String get batteryTitle => 'Background downloads';
+
+  @override
+  String get batteryIntro =>
+      'Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.';
+
+  @override
+  String get batteryExempt => 'Android lets Ráfaga run in the background.';
+
+  @override
+  String get batteryNotExempt => 'Android may pause Ráfaga to save battery.';
+
+  @override
+  String get batteryOpen => 'Remove battery restriction';
+
+  @override
+  String get batteryAppInfo => 'Open app info';
+
+  @override
+  String get batteryYourPhone => 'Your phone';
+
+  @override
+  String get batteryMore => 'More help for this brand';
+
+  @override
+  String get batteryCantOpen =>
+      'This phone has no such screen. Look under Settings › Apps › Ráfaga.';
+
+  @override
+  String get brandXiaomi => 'Xiaomi, Redmi and POCO';
+
+  @override
+  String get brandSamsung => 'Samsung';
+
+  @override
+  String get brandHuawei => 'Huawei and Honor';
+
+  @override
+  String get brandOther => 'Other phones';
+
+  @override
+  String get stepsXiaomi =>
+      '1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.';
+
+  @override
+  String get stepsSamsung =>
+      '1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.';
+
+  @override
+  String get stepsHuawei =>
+      '1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.';
+
+  @override
+  String get stepsOther =>
+      '1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get notificationsEmpty =>
+      'Nothing yet. Finished and failed downloads show up here.';
+
+  @override
+  String get clearAll => 'Clear';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get noticeCompleted => 'Download completed';
+
+  @override
+  String get noticeFailed => 'Download failed';
+
+  @override
+  String get noticeLinkExpired => 'Link expired, needs a new link';
+
+  @override
+  String get noticeFileChanged => 'File changed on the server';
+
+  @override
+  String get noticeChecksumMismatch => 'Checksum doesn\'t match';
+
+  @override
+  String get noticeLowDiskSpace => 'Low on storage (download paused)';
+
+  @override
+  String get noticeWaiting => 'Waiting for network…';
+
+  @override
+  String get noticeRestored => 'Network back, download resumed';
+
+  @override
+  String get noticeQueueFinished => 'All downloads finished';
+
+  @override
+  String get noticeDataCap => 'Data cap reached';
+
+  @override
+  String noticeQueueSummary(int completed, int failed) {
+    return '$completed completed, $failed failed';
+  }
+
+  @override
+  String get sharedFromApp => 'Shared from another app';
+
+  @override
+  String get kindDisk => 'Disk image';
+
+  @override
+  String get kindVideo => 'Video';
+
+  @override
+  String get kindAudio => 'Audio';
+
+  @override
+  String get kindArchive => 'Archive';
+
+  @override
+  String get kindImage => 'Image';
+
+  @override
+  String get kindApp => 'Android app';
+
+  @override
+  String get kindDocument => 'Document';
+
+  @override
+  String get kindOther => 'File';
+
+  @override
+  String get download => 'Download';
+
+  @override
+  String get savedInValueIos => 'On My iPhone › Ráfaga';
+
+  @override
+  String get sectionBackup => 'Backup';
+
+  @override
+  String get exportBackup => 'Export settings and queue';
+
+  @override
+  String get exportBackupHint =>
+      'Unfinished downloads and settings, without cookies';
+
+  @override
+  String get importBackup => 'Import settings and queue';
+
+  @override
+  String get importBackupHint => 'From a file exported by Ráfaga';
+
+  @override
+  String get backupSaved => 'Backup saved';
+
+  @override
+  String get backupFailed => 'Could not save or read the file';
+
+  @override
+  String get backupInvalid => 'This file is not a Ráfaga backup';
+
+  @override
+  String backupImported(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added downloads added',
+      one: '1 download added',
+    );
+    return '$_temp0, $skipped already there';
+  }
+
+  @override
+  String get checkUpdates => 'Check for updates';
+
+  @override
+  String get checkingUpdates => 'Checking…';
+
+  @override
+  String get upToDate => 'You have the latest version';
+
+  @override
+  String get updateCheckFailed => 'Could not reach GitHub';
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'Ráfaga $version is available';
+  }
+
+  @override
+  String updateAvailableBody(String size) {
+    return 'It downloads $size and installs over this one. Your downloads and settings stay.';
+  }
+
+  @override
+  String get updateNotes => 'What\'s new';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateInstall => 'Update';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Downloading the update… $percent%';
+  }
+
+  @override
+  String get updateNeedsPermission =>
+      'Allow Ráfaga to install apps, then tap Update again';
+
+  @override
+  String get updateInvalid =>
+      'The download is not a valid update; nothing was installed';
+
+  @override
+  String get updateDownloadFailed => 'Could not download the update';
 }

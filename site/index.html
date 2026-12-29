@@ -23,44 +23,57 @@
 
     <main>
       <div class="hero">
-        <h1>Downloads that finish.</h1>
-        <p>Ráfaga splits each file across several connections, picks up where it
-          left off after a dropped network or a restart, and takes downloads over
-          from Chrome, logins included. Free, open source, and everything stays on
-          your Mac.</p>
-        <div class="actions">
-          <a class="button" href="https://github.com/davidmenendez9901/rafaga/releases/latest">Download for Mac</a>
-          <a class="button secondary" href="https://chromewebstore.google.com/search/R%C3%A1faga">Chrome extension</a>
+        <div>
+          <h1>Downloads that finish.</h1>
+          <p class="lede">Ráfaga splits each file across several connections, picks up
+            where it left off after a dropped network or a restart, and takes downloads
+            over from Chrome, logins included. Free, open source, and everything stays
+            on your Mac.</p>
+          <div class="actions">
+            <span class="soon">Coming soon for Mac</span>
+            <a class="text-link" href="https://github.com/davidmenendez9901/rafaga">Follow along on GitHub</a>
+          </div>
+          <p class="note">macOS 13 or later · Apple silicon</p>
         </div>
-        <p class="note">macOS 13 or later · Apple silicon · signed and notarized by Apple</p>
+        <figure class="card" aria-label="A download in Ráfaga: 16 connections fill the file in parts">
+          <div class="card-head">
+            <span class="file">ubuntu-24.04-desktop-amd64.iso</span>
+            <span class="size">5.7 GB</span>
+          </div>
+          <div class="segments" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="card-foot"><span>16 connections</span><span>resumes from the last byte</span></div>
+        </figure>
       </div>
 
       <section>
         <h2>What it does</h2>
-        <div class="grid">
-          <div><h3>Faster</h3><p>Several connections per file, adjusted as it goes, when the server allows it.</p></div>
-          <div><h3>Resumes</h3><p>Pause, lose Wi-Fi, quit or restart: the download continues from the last byte saved.</p></div>
-          <div><h3>From your browser</h3><p>The Chrome and Edge extension hands downloads to Ráfaga with your session cookies, so private files work too.</p></div>
-          <div><h3>Queue and priorities</h3><p>Choose how many run at once, reorder by dragging, and sort files into folders by type.</p></div>
-          <div><h3>Schedules and limits</h3><p>Start or pause at set times, cap the speed overall or per download, and sleep the Mac when the queue ends.</p></div>
-          <div><h3>Data saver</h3><p>Daily and monthly caps, a warning before large files, and one download at a time on slow links.</p></div>
-        </div>
+        <dl class="features">
+          <div><dt>Faster</dt><dd>Up to 16 connections per file, sharing the work as it goes when the server allows it.</dd></div>
+          <div><dt>Resumes</dt><dd>Pause, lose Wi-Fi, quit or restart: the download continues from the last byte saved.</dd></div>
+          <div><dt>From your browser</dt><dd>The Chrome and Edge extension hands downloads to Ráfaga with your session cookies, so private files work too.</dd></div>
+          <div><dt>Queue, schedules and limits</dt><dd>Choose how many run at once, reorder by dragging, set when they start, cap the speed, and sleep the Mac when the queue ends.</dd></div>
+          <div><dt>Data saver</dt><dd>Daily and monthly caps, a warning before large files, and one download at a time on slow links.</dd></div>
+        </dl>
       </section>
 
       <section>
-        <h2>Private by design</h2>
-        <p>No account, no analytics, no telemetry. Ráfaga talks only to the sites you
-          download from and, once a day if you allow it, to GitHub to check for
-          updates. Cookies from the browser are erased when a download completes.
-          <a href="privacy/">Read the privacy policy</a>.</p>
+        <h2>No account, no telemetry</h2>
+        <p>Ráfaga talks only to the sites you download from and, once a day if you
+          allow it, to GitHub to check for updates. Cookies from the browser are erased
+          when a download completes. <a href="privacy/">Privacy policy</a>.</p>
       </section>
 
       <section>
         <h2>Coming next</h2>
         <ul class="plain">
-          <li>Safari extension (1.1)</li>
-          <li>Torrents (1.2)</li>
-          <li>Windows and Android</li>
+          <li>Safari extension <span>1.1</span></li>
+          <li>Torrents <span>1.2</span></li>
+          <li>Windows <span>later</span></li>
+          <li>Android, in testing: downloads keep going with the screen off, a
+            guide to each brand's battery settings, notifications, and list and
+            detail side by side on foldables and tablets. In English and Spanish.
+            <span>after Mac</span></li>
+          <li>iPhone, the foldable one included, without torrents <span>after Android</span></li>
         </ul>
       </section>
     </main>

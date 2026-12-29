@@ -47,6 +47,9 @@ dirs.workspace = true
 sys-locale.workspace = true
 jiff.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr.workspace = true
 objc2-service-management.workspace = true

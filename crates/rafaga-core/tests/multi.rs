@@ -200,6 +200,30 @@ async fn reduces_connections_when_server_answers_429() {
     assert_eq!(file_sha256(&path), expected_sha256(len, 6));
 }
 
+/// Resuming probes the server first; a busy answer there must be retried,
+/// not fail the download (seen on a public mirror after many downloads).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_server_at_probe_time_is_retryable() {
+    let server = TestServer::start(
+        generated(1024, 1),
+        ServerConfig {
+            max_connections: Some(0),
+            ..Default::default()
+        },
+    )
+    .await;
+    let e = engine(1, 64 * 1024);
+    let err = e
+        .probe(&server.url("f.bin"), &Default::default())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, rafaga_core::Error::Throttled { status: 429, .. }),
+        "{err:?}"
+    );
+    assert!(rafaga_core::retry::is_retryable(&err));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn single_connection_on_range_server() {
     let len = 3 * 1024 * 1024;

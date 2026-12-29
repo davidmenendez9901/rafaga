@@ -65,7 +65,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get statusCompleted => 'Completada';
 
   @override
-  String get statusFailed => 'Falló';
+  String get statusFailed => 'Error';
 
   @override
   String perSecond(String speed) {
@@ -95,4 +95,359 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get maxConcurrent => 'Descargas a la vez';
+
+  @override
+  String get navAll => 'Todas';
+
+  @override
+  String get navActive => 'Activas';
+
+  @override
+  String get navCompleted => 'Completadas';
+
+  @override
+  String get navFailed => 'Con error';
+
+  @override
+  String get emptyFilter => 'Aquí no hay nada.';
+
+  @override
+  String addFailed(String error) {
+    return 'No se pudo añadir: $error';
+  }
+
+  @override
+  String get wifiOnly => 'Solo con Wi-Fi';
+
+  @override
+  String get wifiOnlyHint =>
+      'Espera a tener Wi-Fi en vez de usar datos móviles.';
+
+  @override
+  String get chargingOnly => 'Solo cargando';
+
+  @override
+  String get chargingOnlyHint => 'Espera a que el teléfono esté enchufado.';
+
+  @override
+  String get noSharedLink => 'No hay ningún enlace en lo que se compartió.';
+
+  @override
+  String get about => 'Acerca de Ráfaga';
+
+  @override
+  String get aboutTagline => 'Descargas rápidas, libre y de código abierto.';
+
+  @override
+  String get developer => 'Desarrollador';
+
+  @override
+  String get website => 'Sitio web';
+
+  @override
+  String get contact => 'Contacto';
+
+  @override
+  String get sourceCode => 'Código fuente';
+
+  @override
+  String get reportProblem => 'Informar de un problema';
+
+  @override
+  String get openSourceLicenses => 'Licencias de código abierto';
+
+  @override
+  String get licenseNotice =>
+      'Software libre con licencia GPL-3.0 o posterior.';
+
+  @override
+  String get linkFailed => 'No se pudo abrir el enlace.';
+
+  @override
+  String versionLabel(String version) {
+    return 'Versión $version';
+  }
+
+  @override
+  String get summaryIdle => 'Nada descargando';
+
+  @override
+  String summaryLine(int active, int queued, int connections) {
+    return '$active descargando · $queued en cola · $connections conexiones';
+  }
+
+  @override
+  String get sectionAppearance => 'Apariencia';
+
+  @override
+  String get sectionDownloads => 'Descargas';
+
+  @override
+  String get sectionNetwork => 'Red';
+
+  @override
+  String get sectionInfo => 'Información';
+
+  @override
+  String get detailsTitle => 'Detalle';
+
+  @override
+  String timeLeft(String eta) {
+    return 'quedan $eta';
+  }
+
+  @override
+  String get connectionsLabel => 'Conexiones';
+
+  @override
+  String segmentsSummary(int count) {
+    return '$count partes';
+  }
+
+  @override
+  String get downloadedLabel => 'Descargado';
+
+  @override
+  String get serverLabel => 'Servidor';
+
+  @override
+  String get savedInLabel => 'Guardado en';
+
+  @override
+  String get savedInValue => 'Descargas/Ráfaga';
+
+  @override
+  String get copyLink => 'Copiar enlace';
+
+  @override
+  String get linkCopied => 'Enlace copiado';
+
+  @override
+  String get batteryTitle => 'Descargas en segundo plano';
+
+  @override
+  String get batteryIntro =>
+      'Algunos móviles detienen las apps en segundo plano para ahorrar batería, y eso pausa las descargas con la pantalla apagada. Estos pasos mantienen Ráfaga funcionando.';
+
+  @override
+  String get batteryExempt =>
+      'Android deja que Ráfaga funcione en segundo plano.';
+
+  @override
+  String get batteryNotExempt =>
+      'Android puede pausar Ráfaga para ahorrar batería.';
+
+  @override
+  String get batteryOpen => 'Quitar la restricción de batería';
+
+  @override
+  String get batteryAppInfo => 'Abrir información de la app';
+
+  @override
+  String get batteryYourPhone => 'Tu móvil';
+
+  @override
+  String get batteryMore => 'Más ayuda para esta marca';
+
+  @override
+  String get batteryCantOpen =>
+      'Este móvil no tiene esa pantalla. Búscala en Ajustes › Aplicaciones › Ráfaga.';
+
+  @override
+  String get brandXiaomi => 'Xiaomi, Redmi y POCO';
+
+  @override
+  String get brandSamsung => 'Samsung';
+
+  @override
+  String get brandHuawei => 'Huawei y Honor';
+
+  @override
+  String get brandOther => 'Otros móviles';
+
+  @override
+  String get stepsXiaomi =>
+      '1. Abre la información de la app › Ahorro de batería › Sin restricciones.\n2. Activa Inicio automático.\n3. En las apps recientes, desliza Ráfaga hacia abajo para bloquearla.';
+
+  @override
+  String get stepsSamsung =>
+      '1. Abre la información de la app › Batería › Sin restricciones.\n2. Ajustes › Batería › Límites de uso en segundo plano: comprueba que Ráfaga no esté en Apps inactivas ni en Apps en suspensión profunda.';
+
+  @override
+  String get stepsHuawei =>
+      '1. Ajustes › Batería › Inicio de aplicaciones › Ráfaga.\n2. Desactiva Gestionar automáticamente.\n3. Activa Inicio automático, Inicio secundario y Ejecutar en segundo plano.';
+
+  @override
+  String get stepsOther =>
+      '1. Abre la información de la app › Batería › Sin restricciones.\n2. Si tu móvil tiene ahorro de batería, añade Ráfaga a sus excepciones.';
+
+  @override
+  String get notifications => 'Notificaciones';
+
+  @override
+  String get notificationsEmpty =>
+      'Nada por ahora. Aquí aparecen las descargas terminadas y las que fallan.';
+
+  @override
+  String get clearAll => 'Borrar';
+
+  @override
+  String get retry => 'Reintentar';
+
+  @override
+  String get noticeCompleted => 'Descarga completada';
+
+  @override
+  String get noticeFailed => 'La descarga falló';
+
+  @override
+  String get noticeLinkExpired => 'El enlace caducó, hace falta uno nuevo';
+
+  @override
+  String get noticeFileChanged => 'El archivo cambió en el servidor';
+
+  @override
+  String get noticeChecksumMismatch => 'La suma de verificación no coincide';
+
+  @override
+  String get noticeLowDiskSpace => 'Poco espacio (descarga en pausa)';
+
+  @override
+  String get noticeWaiting => 'Esperando a la red…';
+
+  @override
+  String get noticeRestored => 'Red restablecida, la descarga continúa';
+
+  @override
+  String get noticeQueueFinished => 'Terminaron todas las descargas';
+
+  @override
+  String get noticeDataCap => 'Tope de datos alcanzado';
+
+  @override
+  String noticeQueueSummary(int completed, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      completed,
+      locale: localeName,
+      other: '$completed completadas',
+      one: '1 completada',
+    );
+    return '$_temp0, $failed con error';
+  }
+
+  @override
+  String get sharedFromApp => 'Compartido desde otra app';
+
+  @override
+  String get kindDisk => 'Imagen de disco';
+
+  @override
+  String get kindVideo => 'Vídeo';
+
+  @override
+  String get kindAudio => 'Audio';
+
+  @override
+  String get kindArchive => 'Archivo comprimido';
+
+  @override
+  String get kindImage => 'Imagen';
+
+  @override
+  String get kindApp => 'App de Android';
+
+  @override
+  String get kindDocument => 'Documento';
+
+  @override
+  String get kindOther => 'Archivo';
+
+  @override
+  String get download => 'Descargar';
+
+  @override
+  String get savedInValueIos => 'En mi iPhone › Ráfaga';
+
+  @override
+  String get sectionBackup => 'Copia de seguridad';
+
+  @override
+  String get exportBackup => 'Exportar ajustes y cola';
+
+  @override
+  String get exportBackupHint =>
+      'Descargas sin terminar y ajustes, sin cookies';
+
+  @override
+  String get importBackup => 'Importar ajustes y cola';
+
+  @override
+  String get importBackupHint => 'Desde un archivo exportado por Ráfaga';
+
+  @override
+  String get backupSaved => 'Copia guardada';
+
+  @override
+  String get backupFailed => 'No se pudo guardar o leer el archivo';
+
+  @override
+  String get backupInvalid => 'Ese archivo no es una copia de Ráfaga';
+
+  @override
+  String backupImported(int added, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added descargas añadidas',
+      one: '1 descarga añadida',
+    );
+    return '$_temp0, $skipped ya estaban';
+  }
+
+  @override
+  String get checkUpdates => 'Buscar actualizaciones';
+
+  @override
+  String get checkingUpdates => 'Buscando…';
+
+  @override
+  String get upToDate => 'Tienes la última versión';
+
+  @override
+  String get updateCheckFailed => 'No se pudo consultar GitHub';
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'Ráfaga $version está disponible';
+  }
+
+  @override
+  String updateAvailableBody(String size) {
+    return 'Se descargan $size y se instala sobre esta. Tus descargas y ajustes se conservan.';
+  }
+
+  @override
+  String get updateNotes => 'Novedades';
+
+  @override
+  String get updateLater => 'Más tarde';
+
+  @override
+  String get updateInstall => 'Actualizar';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Descargando la actualización… $percent %';
+  }
+
+  @override
+  String get updateNeedsPermission =>
+      'Permite que Ráfaga instale apps y vuelve a tocar Actualizar';
+
+  @override
+  String get updateInvalid =>
+      'La descarga no es una actualización válida; no se instaló nada';
+
+  @override
+  String get updateDownloadFailed => 'No se pudo descargar la actualización';
 }

@@ -262,6 +262,624 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloads at the same time'**
   String get maxConcurrent;
+
+  /// No description provided for @navAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get navAll;
+
+  /// No description provided for @navActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get navActive;
+
+  /// No description provided for @navCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get navCompleted;
+
+  /// No description provided for @navFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get navFailed;
+
+  /// No description provided for @emptyFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.'**
+  String get emptyFilter;
+
+  /// No description provided for @addFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add it: {error}'**
+  String addFailed(String error);
+
+  /// No description provided for @wifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get wifiOnly;
+
+  /// No description provided for @wifiOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi instead of using mobile data.'**
+  String get wifiOnlyHint;
+
+  /// No description provided for @chargingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while charging'**
+  String get chargingOnly;
+
+  /// No description provided for @chargingOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the phone is plugged in.'**
+  String get chargingOnlyHint;
+
+  /// No description provided for @noSharedLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No link found in what was shared.'**
+  String get noSharedLink;
+
+  /// No description provided for @about.
+  ///
+  /// In en, this message translates to:
+  /// **'About Ráfaga'**
+  String get about;
+
+  /// No description provided for @aboutTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast downloads, free and open source.'**
+  String get aboutTagline;
+
+  /// No description provided for @developer.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get developer;
+
+  /// No description provided for @website.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get website;
+
+  /// No description provided for @contact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get contact;
+
+  /// No description provided for @sourceCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get sourceCode;
+
+  /// No description provided for @reportProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportProblem;
+
+  /// No description provided for @openSourceLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licenses'**
+  String get openSourceLicenses;
+
+  /// No description provided for @licenseNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Free software under the GPL-3.0-or-later license.'**
+  String get licenseNotice;
+
+  /// No description provided for @linkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the link.'**
+  String get linkFailed;
+
+  /// No description provided for @versionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String versionLabel(String version);
+
+  /// No description provided for @summaryIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing downloading'**
+  String get summaryIdle;
+
+  /// No description provided for @summaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} downloading · {queued} queued · {connections} connections'**
+  String summaryLine(int active, int queued, int connections);
+
+  /// No description provided for @sectionAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get sectionAppearance;
+
+  /// No description provided for @sectionDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get sectionDownloads;
+
+  /// No description provided for @sectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get sectionNetwork;
+
+  /// No description provided for @sectionInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get sectionInfo;
+
+  /// No description provided for @detailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get detailsTitle;
+
+  /// No description provided for @timeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{eta} left'**
+  String timeLeft(String eta);
+
+  /// No description provided for @connectionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get connectionsLabel;
+
+  /// No description provided for @segmentsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} parts'**
+  String segmentsSummary(int count);
+
+  /// No description provided for @downloadedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get downloadedLabel;
+
+  /// No description provided for @serverLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverLabel;
+
+  /// No description provided for @savedInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in'**
+  String get savedInLabel;
+
+  /// No description provided for @savedInValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Download/Ráfaga'**
+  String get savedInValue;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLink;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get linkCopied;
+
+  /// No description provided for @batteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background downloads'**
+  String get batteryTitle;
+
+  /// No description provided for @batteryIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Some phones stop apps in the background to save battery, which pauses downloads with the screen off. These steps keep Ráfaga running.'**
+  String get batteryIntro;
+
+  /// No description provided for @batteryExempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Android lets Ráfaga run in the background.'**
+  String get batteryExempt;
+
+  /// No description provided for @batteryNotExempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Android may pause Ráfaga to save battery.'**
+  String get batteryNotExempt;
+
+  /// No description provided for @batteryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove battery restriction'**
+  String get batteryOpen;
+
+  /// No description provided for @batteryAppInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app info'**
+  String get batteryAppInfo;
+
+  /// No description provided for @batteryYourPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone'**
+  String get batteryYourPhone;
+
+  /// No description provided for @batteryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More help for this brand'**
+  String get batteryMore;
+
+  /// No description provided for @batteryCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has no such screen. Look under Settings › Apps › Ráfaga.'**
+  String get batteryCantOpen;
+
+  /// No description provided for @brandXiaomi.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi, Redmi and POCO'**
+  String get brandXiaomi;
+
+  /// No description provided for @brandSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung'**
+  String get brandSamsung;
+
+  /// No description provided for @brandHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'Huawei and Honor'**
+  String get brandHuawei;
+
+  /// No description provided for @brandOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other phones'**
+  String get brandOther;
+
+  /// No description provided for @stepsXiaomi.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery saver › No restrictions.\n2. Turn on Autostart.\n3. In recent apps, pull Ráfaga down to lock it.'**
+  String get stepsXiaomi;
+
+  /// No description provided for @stepsSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery › Unrestricted.\n2. Settings › Battery › Background usage limits: make sure Ráfaga is not in Sleeping or Deep sleeping apps.'**
+  String get stepsSamsung;
+
+  /// No description provided for @stepsHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Settings › Battery › App launch › Ráfaga.\n2. Turn off Manage automatically.\n3. Turn on Auto-launch, Secondary launch and Run in background.'**
+  String get stepsHuawei;
+
+  /// No description provided for @stepsOther.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app info › Battery › Unrestricted.\n2. If your phone has a battery saver, add Ráfaga to its exceptions.'**
+  String get stepsOther;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet. Finished and failed downloads show up here.'**
+  String get notificationsEmpty;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearAll;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @noticeCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Download completed'**
+  String get noticeCompleted;
+
+  /// No description provided for @noticeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get noticeFailed;
+
+  /// No description provided for @noticeLinkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Link expired, needs a new link'**
+  String get noticeLinkExpired;
+
+  /// No description provided for @noticeFileChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'File changed on the server'**
+  String get noticeFileChanged;
+
+  /// No description provided for @noticeChecksumMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Checksum doesn\'t match'**
+  String get noticeChecksumMismatch;
+
+  /// No description provided for @noticeLowDiskSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Low on storage (download paused)'**
+  String get noticeLowDiskSpace;
+
+  /// No description provided for @noticeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for network…'**
+  String get noticeWaiting;
+
+  /// No description provided for @noticeRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Network back, download resumed'**
+  String get noticeRestored;
+
+  /// No description provided for @noticeQueueFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'All downloads finished'**
+  String get noticeQueueFinished;
+
+  /// No description provided for @noticeDataCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Data cap reached'**
+  String get noticeDataCap;
+
+  /// No description provided for @noticeQueueSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} completed, {failed} failed'**
+  String noticeQueueSummary(int completed, int failed);
+
+  /// No description provided for @sharedFromApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared from another app'**
+  String get sharedFromApp;
+
+  /// No description provided for @kindDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk image'**
+  String get kindDisk;
+
+  /// No description provided for @kindVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get kindVideo;
+
+  /// No description provided for @kindAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get kindAudio;
+
+  /// No description provided for @kindArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get kindArchive;
+
+  /// No description provided for @kindImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get kindImage;
+
+  /// No description provided for @kindApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Android app'**
+  String get kindApp;
+
+  /// No description provided for @kindDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get kindDocument;
+
+  /// No description provided for @kindOther.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get kindOther;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
+
+  /// No description provided for @savedInValueIos.
+  ///
+  /// In en, this message translates to:
+  /// **'On My iPhone › Ráfaga'**
+  String get savedInValueIos;
+
+  /// No description provided for @sectionBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get sectionBackup;
+
+  /// No description provided for @exportBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Export settings and queue'**
+  String get exportBackup;
+
+  /// No description provided for @exportBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished downloads and settings, without cookies'**
+  String get exportBackupHint;
+
+  /// No description provided for @importBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Import settings and queue'**
+  String get importBackup;
+
+  /// No description provided for @importBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From a file exported by Ráfaga'**
+  String get importBackupHint;
+
+  /// No description provided for @backupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get backupSaved;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save or read the file'**
+  String get backupFailed;
+
+  /// No description provided for @backupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a Ráfaga backup'**
+  String get backupInvalid;
+
+  /// No description provided for @backupImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{added, plural, =1{1 download added} other{{added} downloads added}}, {skipped} already there'**
+  String backupImported(int added, int skipped);
+
+  /// No description provided for @checkUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get checkUpdates;
+
+  /// No description provided for @checkingUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get checkingUpdates;
+
+  /// No description provided for @upToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You have the latest version'**
+  String get upToDate;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach GitHub'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ráfaga {version} is available'**
+  String updateAvailableTitle(String version);
+
+  /// No description provided for @updateAvailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It downloads {size} and installs over this one. Your downloads and settings stay.'**
+  String updateAvailableBody(String size);
+
+  /// No description provided for @updateNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateNotes;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateInstall;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the update… {percent}%'**
+  String updateDownloading(int percent);
+
+  /// No description provided for @updateNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Ráfaga to install apps, then tap Update again'**
+  String get updateNeedsPermission;
+
+  /// No description provided for @updateInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The download is not a valid update; nothing was installed'**
+  String get updateInvalid;
+
+  /// No description provided for @updateDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the update'**
+  String get updateDownloadFailed;
 }
 
 class _AppLocalizationsDelegate

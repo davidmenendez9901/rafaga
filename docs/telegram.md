@@ -40,7 +40,7 @@ Until the user decides, no code is built on grammers APIs (login, session store,
 
 ## Needs a real account (waits on the user)
 
-1. An `api_id` / `api_hash` from my.telegram.org (the user's own; put them in the git-ignored `.env` as `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`, never committed).
+1. An `api_id` / `api_hash` from my.telegram.org (the user's own; put them in the git-ignored `.env` as `RAFAGA_TG_API_ID` / `RAFAGA_TG_API_HASH`, never committed).
 2. One login with the user's account on their Mac (phone code or QR). The session stays in their Keychain.
 3. Then the remaining spike measurements:
    - real throughput with 1, 4 and 8 workers on a ~1 GB channel file (non-Premium);

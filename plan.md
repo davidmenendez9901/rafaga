@@ -11,11 +11,11 @@
 - **Never lose progress:** pause/resume across app restarts, network drops and reboots, including on slow, unstable connections.
 - **Protocols:** HTTP/HTTPS, magnet links, `.torrent` files and Telegram files.
 - **Control:** queue with priorities, schedules, global and per-download speed limits, data caps.
-- **Capture:** browser extensions on desktop (Chrome and Safari first); "Share → Ráfaga" and magnet links on Android.
+- **Capture:** browser extensions on desktop (Chrome and Safari first); "Share → Ráfaga" and magnet links on Android; a Share extension on iOS.
 - **Users:** the author (daily desktop use on macOS) first; later a group of friends who mainly download from Telegram.
 - **Delivery in two stages:**
   - **Stage A — macOS:** HTTP engine, desktop app, Chrome extension, queue and limits → **Ráfaga 1.0 for macOS**. Then Safari extension and torrents as 1.x updates.
-  - **Stage B — everything else:** Telegram, Windows, Android, Google Play, YouTube.
+  - **Stage B — everything else:** Telegram, Windows, Android, Google Play, iOS, YouTube.
 - **Out of scope for v1:** FTP. YouTube is a later optional module (GitHub/desktop builds only).
 
 ## 2. Architecture
@@ -56,7 +56,7 @@ Android app (Flutter) ──flutter_rust_bridge───────────
 | Telegram | grammers (MTProto client in Rust); TDLib is plan B |
 | Persistence | SQLite via rusqlite (owned by the core) |
 | Desktop | Tauri 2 + React + Vite + TypeScript |
-| Mobile | Flutter + flutter_rust_bridge 2; Riverpod 3 (codegen), feature-first clean architecture, go_router, Freezed |
+| Mobile (Android, iOS) | Flutter + flutter_rust_bridge 2; Riverpod 3 (codegen), feature-first clean architecture, go_router, Freezed |
 | Extension bridge | Chrome/Firefox/Edge: Native Messaging + `rafaga-host`. Safari: Safari Web Extension + Swift appex |
 | Extension | WebExtension Manifest V3, TypeScript (shared code for Chrome, Safari, Firefox, Edge) |
 | Access server | Supabase (table + edge function) for Telegram invite codes |
@@ -341,9 +341,9 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
 - [ ] Background execution via user-initiated data transfer jobs (`JobScheduler.setUserInitiated`, Android 14+); `dataSync` foreground service only as fallback on older versions (Android 15 caps `dataSync` at ~6 h per 24 h). Validate multi-hour downloads on Android 15 and 16.
 - [ ] Share sheet and `magnet:` intents.
 - [ ] Storage via MediaStore (Downloads) or folder picker (SAF); no all-files access.
-- [ ] Battery-optimization exclusion guide (Xiaomi, Samsung, Huawei).
+- [x] Battery-optimization exclusion guide (Xiaomi, Samsung, Huawei).
 - [ ] Wi-Fi-only and charging-only options.
-- [ ] Notifications per §6b: channels by event group, actions (Open, Retry, Show in folder), notification center.
+- [x] Notifications per §6b: channels by event group, actions (Open, Retry, Show in folder), notification center.
 - **AC:** a 1 GB download continues with the screen off and resumes after a phone reboot; a download longer than 6 hours is not killed; completion and error notifications fire with working actions.
 
 **Sprint 20 — Telegram, updates and APK release on Android**
@@ -361,9 +361,41 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
 - [ ] Closed testing track with at least 12 testers for 14 consecutive days (required for new personal developer accounts before production).
 - **AC:** Play approves the app and a friend installs and updates it from the store.
 
-### Phase 11 — YouTube (post v1)
+### Phase 11 — iOS (decided 2026-12-29, after Android)
 
-**Sprint 22+ — Optional module**
+Same Flutter app and Rust engine as Android; iPhone only (iPad runs the iPhone layout). Designs: the "iOS" page of the redesign canvas.
+
+Platform limits that shape the design:
+- **Background:** iOS gives an app no open-ended background execution. While the app is open, the Rust engine runs with up to 16 connections. When it goes to the background, active downloads are handed to a background `URLSession` (one connection per file, scheduled by the system, may wait for Wi-Fi or power); when the app returns, the engine takes them back from the bytes already written. The UI says which mode each download is in.
+- **Files:** saved in the app's Documents folder, shown in the Files app under "On My iPhone › Ráfaga" (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`). No shared Downloads folder.
+- **Capture:** a Share extension ("Download with Ráfaga") hands the link to the app through an App Group; no `magnet:` handling.
+- **Scope:** HTTP(S) downloads (and Telegram if it ships on Android). No torrents and no YouTube in the iOS build (App Review guidelines 5.2.3 and 2.5.x).
+- **Charging-only:** not offered (no reliable API); Wi-Fi-only maps to `allowsCellularAccess = false`.
+
+**Sprint 22 — iOS app and engine**
+- [ ] Build `rafaga-core` for `aarch64-apple-ios` and the simulator targets; flutter_rust_bridge on iOS; Storage backend over plain files in Documents.
+- [ ] iOS look from the design canvas: large titles, "+" in the navigation bar, swipe actions on rows, grouped settings, SF Symbols-style icons; same tokens as Android and desktop.
+- [ ] Files app visibility; "Show in Files" and the share sheet for completed files.
+- [ ] Layout by available width, not device: one pane below 600 px, list + detail side by side above it (iPhone Duo open, iPad, Android foldables); tabletop posture puts the active download above the fold and controls below; selection survives folding. Asymmetric safe areas. Designs: "iPhone Duo" page of the canvas.
+- [ ] First-run "Ráfaga en iPhone" screen (what changes vs Android/desktop), a local notification when leaving the app with active downloads, and a banner on return naming what downloaded slowly.
+- **AC:** HTTP downloads with 16 connections work end to end on a physical iPhone and the file opens from the Files app.
+
+**Sprint 23 — Background transfers, Share extension and notifications**
+- [ ] Hand-off to a background `URLSession` on `sceneDidEnterBackground`, Range requests from the bytes on disk; take back on return; relaunch handling (`handleEventsForBackgroundURLSession`).
+- [ ] Per-row state "Continúa en segundo plano" and a one-time explanation sheet.
+- [ ] Share extension with the compact add sheet; App Group handoff.
+- [ ] Local notifications for completed and failed downloads (actions Open, Retry).
+- **AC:** a 1 GB download started in the app finishes with the app in the background and the phone locked; it resumes at full speed when the app returns; a link shared from Safari starts a download.
+
+**Sprint 24 — TestFlight and App Store**
+- [ ] Bundle `dev.davidmenendez.rafaga`, App Group, signing with the existing team (Apple IDs and profiles registered only with the author's OK).
+- [ ] TestFlight for friends first (external testing, no App Store review of the listing yet).
+- [ ] Neutral App Store listing (a file download manager; no promises of media from third-party services), privacy labels, review notes explaining background transfers.
+- **AC:** a friend installs it from TestFlight; the App Store either approves it or the rejection reason is documented and TestFlight stays the distribution channel.
+
+### Phase 12 — YouTube (post v1)
+
+**Sprint 25+ — Optional module**
 - [ ] `youtube` feature with yt-dlp, GitHub and desktop builds only.
 - [ ] yt-dlp updatable without a new app release.
 
@@ -380,6 +412,6 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
 
 ## 9. Not planned
 
-- iOS / App Store and Mac App Store (guideline 5.2.3, no real background downloads on iOS, sandbox limits). macOS ships as a notarized `.dmg`.
+- Mac App Store (sandbox limits). macOS ships as a notarized `.dmg`. iOS moved into the plan on 2026-12-29 (Phase 11); its background limits are handled there.
 - Routing Telegram traffic through the author's server.
 - Any option to bypass Telegram's protected content.

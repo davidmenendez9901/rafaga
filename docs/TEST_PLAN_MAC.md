@@ -1,7 +1,7 @@
 # Manual test plan — Ráfaga 1.0 for macOS
 
 Run before every 1.0.x release, on the signed and notarized build (not
-`pnpm tauri dev`). Tick each box; write the build, macOS version and any
+`pnpm app:dev`). Tick each box; write the build, macOS version and any
 failure in the record at the end. Automated tests cover the engine; this pass
 covers what only a person on a real Mac can see.
 

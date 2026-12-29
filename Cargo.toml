@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 rafaga-core = { path = "crates/rafaga-core" }
 rafaga-torrent = { path = "crates/rafaga-torrent" }
+libc = "0.2"
 librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
 rafaga-telegram = { path = "crates/rafaga-telegram" }
 rafaga-testkit = { path = "crates/rafaga-testkit" }
@@ -58,6 +59,8 @@ tempfile = "3"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
+# flutter_rust_bridge's `#[frb]` attribute expands to `cfg(frb_expand)`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(frb_expand)"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

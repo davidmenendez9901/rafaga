@@ -17,7 +17,7 @@
     </header>
     <main><article>
 <h1 id="privacy-policy--ráfaga">Privacy policy — Ráfaga</h1>
-<p><em>Last updated: 2026-12-18. <a href="#política-de-privacidad--ráfaga">Español más abajo</a>.</em></p>
+<p><em>Last updated: 2026-12-29. <a href="#política-de-privacidad--ráfaga">Español más abajo</a>.</em></p>
 <p>Ráfaga is a download manager that runs on your computer. It has no account, no server of its own, no analytics and no telemetry. What it knows stays on your device.</p>
 <h2 id="what-ráfaga-stores-and-where">What Ráfaga stores, and where</h2>
 <p>Everything is kept in your user folder on macOS, <code>~/Library/Application Support/app.rafaga.desktop/</code>, and in your download folders:</p>
@@ -36,7 +36,7 @@
 <h2 id="what-goes-over-the-network">What goes over the network</h2>
 <ul>
 <li><strong>The servers you download from.</strong> Ráfaga connects to the link you add (or the browser extension hands over), with the cookies and headers that came with it, and to nothing else for that download.</li>
-<li><strong>Update checks</strong> (turn off &quot;Check for updates automatically&quot; in Settings). Once a day, Ráfaga fetches a small file describing the latest release from GitHub Releases, and downloads the update if you accept it. Updates are signed; Ráfaga refuses an update whose signature does not match. GitHub sees the request like any web visit (your IP address); Ráfaga sends no identifier.</li>
+<li><strong>Update checks</strong> (turn off &quot;Check for updates automatically&quot; in Settings). Once a day, Ráfaga fetches a small file describing the latest release from GitHub Releases, and downloads the update if you accept it. Updates are signed; Ráfaga refuses an update whose signature does not match. GitHub sees the request like any web visit (your IP address); Ráfaga sends no identifier. On Android, the copy installed from GitHub checks only when you tap &quot;Check for updates&quot; (About), and Android itself asks you before installing; the Google Play copy never checks (the Play Store updates it).</li>
 <li><strong>Torrents</strong> (only once you add one). BitTorrent is peer-to-peer: <strong>other people downloading the same torrent see your IP address and which pieces you have</strong>, and so can trackers and the DHT network. Ráfaga contacts the torrent's trackers, the DHT and the peers they list, and sends pieces of the files you download to other peers while the torrent is active. After it completes, it keeps sharing them (seeding) until the ratio or time set in Settings, also after a restart; you can turn this off or stop it for one torrent. It does not open ports in your router (UPnP is off) and does not look for peers on your local network. A VPN hides your IP address from peers if you need that.</li>
 </ul>
 <p>Nothing else leaves your device. There is no telemetry. If usage statistics are ever added, they will be off by default and only sent if you turn them on.</p>
@@ -58,7 +58,7 @@
 <p>Ráfaga is open source (GPL-3.0-or-later). Questions or concerns: open an issue in the project's GitHub repository.</p>
 <hr>
 <h1 id="política-de-privacidad--ráfaga">Política de privacidad — Ráfaga</h1>
-<p><em>Última actualización: 2026-12-18.</em></p>
+<p><em>Última actualización: 2026-12-29.</em></p>
 <p>Ráfaga es un gestor de descargas que funciona en tu ordenador. No tiene cuentas ni servidor propio, ni analíticas ni telemetría. Lo que sabe se queda en tu equipo.</p>
 <h2 id="qué-guarda-ráfaga-y-dónde">Qué guarda Ráfaga y dónde</h2>
 <p>Todo se guarda en tu carpeta de usuario de macOS, <code>~/Library/Application Support/app.rafaga.desktop/</code>, y en tus carpetas de descarga:</p>
@@ -77,7 +77,7 @@
 <h2 id="qué-sale-por-la-red">Qué sale por la red</h2>
 <ul>
 <li><strong>Los servidores de los que descargas.</strong> Ráfaga se conecta al enlace que añades (o que le pasa la extensión del navegador), con las cookies y cabeceras que lo acompañan, y a nada más para esa descarga.</li>
-<li><strong>Búsqueda de actualizaciones</strong> (desactiva &quot;Buscar actualizaciones automáticamente&quot; en Ajustes). Una vez al día, Ráfaga consulta en GitHub Releases un pequeño archivo con la última versión y descarga la actualización si la aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no coincida. GitHub ve la petición como cualquier visita web (tu dirección IP); Ráfaga no envía ningún identificador.</li>
+<li><strong>Búsqueda de actualizaciones</strong> (desactiva &quot;Buscar actualizaciones automáticamente&quot; en Ajustes). Una vez al día, Ráfaga consulta en GitHub Releases un pequeño archivo con la última versión y descarga la actualización si la aceptas. Las actualizaciones van firmadas; Ráfaga rechaza una cuya firma no coincida. GitHub ve la petición como cualquier visita web (tu dirección IP); Ráfaga no envía ningún identificador. En Android, la copia instalada desde GitHub solo consulta cuando tocas &quot;Buscar actualizaciones&quot; (Acerca de), y el propio Android te pregunta antes de instalar; la copia de Google Play nunca consulta (la actualiza la Play Store).</li>
 <li><strong>Torrents</strong> (solo cuando añades uno). BitTorrent es de igual a igual: <strong>las demás personas que descargan el mismo torrent ven tu dirección IP y qué partes tienes</strong>, y también los trackers y la red DHT. Ráfaga contacta con los trackers del torrent, la DHT y los participantes que indican, y envía a otros participantes partes de los archivos que descargas mientras el torrent está activo. Al completarse los sigue compartiendo hasta la proporción o el tiempo fijados en Ajustes, también tras reiniciar; puedes desactivarlo o pararlo para un torrent. No abre puertos en tu router (UPnP desactivado) ni busca participantes en tu red local. Una VPN oculta tu IP a los demás participantes si lo necesitas.</li>
 </ul>
 <p>Nada más sale de tu equipo. No hay telemetría. Si algún día se añaden estadísticas de uso, vendrán desactivadas y solo se enviarán si las activas.</p>

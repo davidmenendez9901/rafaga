@@ -16,5 +16,24 @@ abstract class AppSettings with _$AppSettings {
 
     /// Downloads running at the same time.
     @Default(3) int maxConcurrent,
+
+    /// Whether this phone can wait for Wi-Fi or charging (Android 14+).
+    @Default(false) bool conditionsSupported,
+
+    /// Download only on an unmetered network (Wi-Fi, Ethernet).
+    @Default(false) bool wifiOnly,
+
+    /// Download only while the phone is charging.
+    @Default(false) bool chargingOnly,
   }) = _AppSettings;
+
+  /// Theme from its saved name; the phone's setting for anything else.
+  static ThemeMode themeFromSaved(String? name) => ThemeMode.values.firstWhere(
+    (m) => m.name == name,
+    orElse: () => ThemeMode.system,
+  );
+
+  /// Language from its saved code; the phone's language when unset.
+  static Locale? localeFromSaved(String? code) =>
+      code == null || code.isEmpty ? null : Locale(code);
 }

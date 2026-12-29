@@ -8,18 +8,24 @@ part of 'settings_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are saved in the same table
+/// through [onUiChange].
 
 @ProviderFor(SettingsController)
 final settingsControllerProvider = SettingsControllerProvider._();
 
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are saved in the same table
+/// through [onUiChange].
 final class SettingsControllerProvider
     extends $NotifierProvider<SettingsController, AppSettings> {
-  /// App settings. Held in memory for now; they move to the core's settings
-  /// table with the bridge.
+  /// App settings. Connections and downloads at once are saved by the engine
+  /// (its settings table, which the background job also reads); `main` seeds
+  /// them through [initial]. Theme and language are saved in the same table
+  /// through [onUiChange].
   SettingsControllerProvider._()
     : super(
         from: null,
@@ -48,10 +54,12 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'548f4994539a9ede515f9903ea41de78d712dd1d';
+    r'a435dd8222c19f2bb388dff7a7e3e8da22f6e021';
 
-/// App settings. Held in memory for now; they move to the core's settings
-/// table with the bridge.
+/// App settings. Connections and downloads at once are saved by the engine
+/// (its settings table, which the background job also reads); `main` seeds
+/// them through [initial]. Theme and language are saved in the same table
+/// through [onUiChange].
 
 abstract class _$SettingsController extends $Notifier<AppSettings> {
   AppSettings build();

@@ -21,6 +21,9 @@ abstract class Download with _$Download {
 
     /// Bytes per second while downloading; 0 otherwise.
     @Default(0) int speed,
+
+    /// Fill of each connection's byte range (0.0–1.0), in file order.
+    @Default(<double>[]) List<double> segments,
   }) = _Download;
 
   /// 0.0–1.0, or null while the size is unknown.

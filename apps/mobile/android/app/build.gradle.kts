@@ -1,8 +1,24 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing key, never in the repo. key.properties (git-ignored) or
+// the file named by RAFAGA_ANDROID_KEY_PROPERTIES holds storeFile,
+// storePassword, keyAlias and keyPassword; storeFile is best kept outside
+// the repo too. Without it, release builds use the debug key, so CI and
+// contributors can still build; scripts/release-android.sh refuses those.
+val keyProperties = Properties().apply {
+    val path = System.getenv("RAFAGA_ANDROID_KEY_PROPERTIES")
+        ?: rootProject.file("key.properties").path
+    val file = file(path)
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+val hasReleaseKey = keyProperties.getProperty("storeFile") != null
 
 android {
     namespace = "dev.davidmenendez.rafaga"
@@ -40,11 +56,20 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Release signing comes with the APK release (Sprint 20); the key
-            // stays outside the repo (key.properties and *.jks are ignored).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }
@@ -57,4 +82,19 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// The Kotlin component must match the Rust crate exactly, so its version is
+// read from the workspace's Cargo.lock.
+val rustlsAndroidVersion: String = run {
+    val lines = rootProject.file("../../../Cargo.lock").readLines()
+    val at = lines.indexOfFirst { it.trim() == "name = \"rustls-platform-verifier-android\"" }
+    require(at >= 0) { "rustls-platform-verifier-android not in Cargo.lock" }
+    lines[at + 1].substringAfter('"').substringBefore('"')
+}
+
+dependencies {
+    implementation("org.rustls:rustls-platform-verifier:$rustlsAndroidVersion")
+    // FileProvider, for the notification's Open action.
+    implementation("androidx.core:core:1.17.0")
 }

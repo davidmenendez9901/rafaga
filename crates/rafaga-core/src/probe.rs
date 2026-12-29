@@ -67,7 +67,17 @@ pub async fn probe(client: &Client, url: &str, opts: &RequestOptions) -> Result<
         .await?;
     let status = resp.status();
     if !status.is_success() {
-        return Err(Error::Status(status.as_u16()));
+        // A busy server (429/503) is worth waiting for: callers retry
+        // `Throttled`, honoring Retry-After. Others are final here.
+        return Err(match status.as_u16() {
+            code @ (429 | 503) => Error::Throttled {
+                status: code,
+                retry_after: crate::retry::parse_retry_after(
+                    resp.headers().get(header::RETRY_AFTER),
+                ),
+            },
+            code => Error::Status(code),
+        });
     }
     let headers = resp.headers();
     let (total_size, accepts_ranges) = if status == StatusCode::PARTIAL_CONTENT {
