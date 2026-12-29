@@ -10,8 +10,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Before Flutter starts the engine: its first HTTPS request needs it.
-        Engine.initTls(applicationContext)
+        // Before Flutter: Dart uses the engine started here.
+        Engine.ensureStarted(applicationContext)
         super.onCreate(savedInstanceState)
     }
 
@@ -24,6 +24,18 @@ class MainActivity : FlutterActivity() {
                     "ensure" -> {
                         askForNotifications()
                         Background.ensure(this)
+                        result.success(null)
+                    }
+                    "conditions" -> result.success(mapOf(
+                        "wifiOnly" to Background.wifiOnly(this),
+                        "chargingOnly" to Background.chargingOnly(this),
+                    ))
+                    "setConditions" -> {
+                        Background.setConditions(
+                            this,
+                            call.argument<Boolean>("wifiOnly") == true,
+                            call.argument<Boolean>("chargingOnly") == true,
+                        )
                         result.success(null)
                     }
                     else -> result.notImplemented()

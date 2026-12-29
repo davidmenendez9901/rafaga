@@ -10,23 +10,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `to_i64`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
-/// Starts the process-wide engine; later calls are no-ops.
-Future<void> startEngine({
-  required String dataDir,
-  required String downloadDir,
-  required int connections,
-  required int maxConcurrent,
-}) => RustLib.instance.api.crateApiStartEngine(
-  dataDir: dataDir,
-  downloadDir: downloadDir,
-  connections: connections,
-  maxConcurrent: maxConcurrent,
-);
-
-/// Starts again what was running when the app last stopped; returns how
-/// many. The app then makes sure the background job runs.
-Future<int> resumeInterrupted() =>
-    RustLib.instance.api.crateApiResumeInterrupted();
+/// How many downloads were cut off (kill, reboot, Wi-Fi-only waiting).
+/// The app then schedules the background job, which resumes them when its
+/// conditions (network, charging) allow.
+Future<int> interruptedCount() =>
+    RustLib.instance.api.crateApiInterruptedCount();
 
 /// Saved connections per download and downloads at once.
 Future<Uint32List> engineSettings() =>

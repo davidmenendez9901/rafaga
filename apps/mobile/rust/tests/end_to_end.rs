@@ -169,27 +169,32 @@ fn restarts_resume_interrupted_downloads_only() {
     let mobile = Mobile::new(&config, backend()).unwrap();
     assert_eq!(mobile.connections(), 2);
     assert_eq!(mobile.max_concurrent(), 5);
-    assert!(
-        mobile
-            .list()
+    // Paused in the database; the interrupted one shows as waiting.
+    let state = |m: &Mobile, id| {
+        m.list()
             .unwrap()
-            .iter()
-            .all(|d| d.state == DownloadState::Paused)
-    );
+            .into_iter()
+            .find(|d| d.id == id)
+            .unwrap()
+            .state
+    };
+    assert_eq!(state(&mobile, running), DownloadState::Queued);
+    assert_eq!(state(&mobile, paused), DownloadState::Paused);
+    assert_eq!(mobile.interrupted_count().unwrap(), 1);
     assert_eq!(mobile.resume_interrupted().unwrap(), 1);
     wait_for(&mobile, "completion", |d| {
         d.id == running && d.state == DownloadState::Completed
     });
-    let b = mobile.list().unwrap().into_iter().find(|d| d.id == paused);
-    assert_eq!(b.unwrap().state, DownloadState::Paused);
+    assert_eq!(state(&mobile, paused), DownloadState::Paused);
     // The system stops the job: the user-paused one stays paused, a running
     // one comes back.
     let c = mobile.add(&server.url("files/c.bin")).unwrap();
     wait_for(&mobile, "progress", |d| d.id == c && d.downloaded > 0);
     mobile.suspend();
     wait_for(&mobile, "suspend", |d| {
-        d.id == c && d.state == DownloadState::Paused
+        d.id == c && d.state == DownloadState::Queued
     });
+    assert_eq!(mobile.interrupted_count().unwrap(), 1);
     assert_eq!(mobile.resume_interrupted().unwrap(), 1);
     wait_for(&mobile, "c completes", |d| {
         d.id == c && d.state == DownloadState::Completed

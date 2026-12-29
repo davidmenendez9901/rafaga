@@ -47,5 +47,9 @@
         "type": "String"
       }
     }
-  }
+  },
+  "wifiOnly": "Wi-Fi only",
+  "wifiOnlyHint": "Wait for Wi-Fi instead of using mobile data.",
+  "chargingOnly": "Only while charging",
+  "chargingOnlyHint": "Wait until the phone is plugged in."
 }

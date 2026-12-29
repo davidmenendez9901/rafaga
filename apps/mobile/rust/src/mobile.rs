@@ -64,8 +64,14 @@ pub struct DownloadItem {
 }
 
 impl DownloadItem {
-    fn from_view(v: DownloadView, speed: u64) -> Self {
-        let state = DownloadState::from(v.status);
+    /// `wanted`: the download should be running but waits for the system
+    /// (background job not started yet, Wi-Fi-only, charging-only), so a
+    /// paused one shows as queued.
+    fn from_view(v: DownloadView, speed: u64, wanted: bool) -> Self {
+        let state = match DownloadState::from(v.status) {
+            DownloadState::Paused if wanted => DownloadState::Queued,
+            s => s,
+        };
         Self {
             id: v.id,
             url: v.url,
@@ -202,6 +208,11 @@ impl Mobile {
 
     pub fn list(&self) -> Result<Vec<DownloadItem>, String> {
         let speeds = self.speeds.lock().unwrap_or_else(|e| e.into_inner());
+        let wanted = self
+            .wanted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         Ok(self
             .manager
             .list()
@@ -209,7 +220,8 @@ impl Mobile {
             .into_iter()
             .map(|v| {
                 let speed = speeds.get(&v.id).copied().unwrap_or(0);
-                DownloadItem::from_view(v, speed)
+                let w = wanted.contains(&v.id);
+                DownloadItem::from_view(v, speed, w)
             })
             .collect())
     }
@@ -273,6 +285,22 @@ impl Mobile {
             }
         }
         Ok(started)
+    }
+
+    /// How many downloads [`Self::resume_interrupted`] would start.
+    pub fn interrupted_count(&self) -> Result<usize, String> {
+        let wanted = self
+            .wanted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        Ok(self
+            .manager
+            .list()
+            .map_err(err)?
+            .iter()
+            .filter(|d| wanted.contains(&d.id) && d.status == Status::Paused)
+            .count())
     }
 
     /// Totals for the background job's notification.
@@ -369,15 +397,18 @@ impl Mobile {
         let mut events = self.manager.subscribe();
         let manager = Arc::clone(&self.manager);
         let speeds = Arc::clone(&self.speeds);
+        let wanted = Arc::clone(&self.wanted);
         let snapshot = move || -> Vec<DownloadItem> {
             let speeds = speeds.lock().unwrap_or_else(|e| e.into_inner());
+            let wanted = wanted.lock().unwrap_or_else(|e| e.into_inner()).clone();
             manager
                 .list()
                 .unwrap_or_default()
                 .into_iter()
                 .map(|v| {
                     let speed = speeds.get(&v.id).copied().unwrap_or(0);
-                    DownloadItem::from_view(v, speed)
+                    let w = wanted.contains(&v.id);
+                    DownloadItem::from_view(v, speed, w)
                 })
                 .collect()
         };
@@ -476,9 +507,15 @@ static INIT: Mutex<()> = Mutex::new(());
 /// `download_dir` through the regular file system until the descriptor
 /// backend ([`crate::fd`]) is wired to Kotlin.
 pub fn init(config: MobileConfig) -> Result<(), String> {
+    init_with(config, Arc::new(FsBackend))
+}
+
+/// [`init`] with the platform's storage (Android: files opened by Kotlin,
+/// see `android.rs`).
+pub fn init_with(config: MobileConfig, backend: Arc<dyn StorageBackend>) -> Result<(), String> {
     let _once = INIT.lock().unwrap_or_else(|e| e.into_inner());
     if GLOBAL.get().is_none() {
-        let mobile = Mobile::new(&config, Arc::new(FsBackend))?;
+        let mobile = Mobile::new(&config, backend)?;
         let _ = GLOBAL.set(mobile);
     }
     Ok(())

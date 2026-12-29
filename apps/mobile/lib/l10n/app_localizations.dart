@@ -298,6 +298,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t add it: {error}'**
   String addFailed(String error);
+
+  /// No description provided for @wifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get wifiOnly;
+
+  /// No description provided for @wifiOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi instead of using mobile data.'**
+  String get wifiOnlyHint;
+
+  /// No description provided for @chargingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while charging'**
+  String get chargingOnly;
+
+  /// No description provided for @chargingOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the phone is plugged in.'**
+  String get chargingOnlyHint;
 }
 
 class _AppLocalizationsDelegate

@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -837960221;
+  int get rustContentHash => -39416192;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -87,6 +87,8 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiInitApp();
 
+  Future<int> crateApiInterruptedCount();
+
   Future<void> crateApiPauseDownload({required PlatformInt64 id});
 
   Future<void> crateApiRemoveDownload({
@@ -96,18 +98,9 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiResumeDownload({required PlatformInt64 id});
 
-  Future<int> crateApiResumeInterrupted();
-
   Future<void> crateApiSetConnections({required int n});
 
   Future<void> crateApiSetMaxConcurrent({required int n});
-
-  Future<void> crateApiStartEngine({
-    required String dataDir,
-    required String downloadDir,
-    required int connections,
-    required int maxConcurrent,
-  });
 
   Stream<List<EngineDownload>> crateApiWatchDownloads();
 }
@@ -203,6 +196,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
+  Future<int> crateApiInterruptedCount() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiInterruptedCountConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiInterruptedCountConstMeta =>
+      const TaskConstMeta(debugName: "interrupted_count", argNames: []);
+
+  @override
   Future<void> crateApiPauseDownload({required PlatformInt64 id}) {
     return handler.executeNormal(
       NormalTask(
@@ -212,7 +232,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -244,7 +264,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -274,7 +294,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -291,33 +311,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiResumeDownloadConstMeta =>
       const TaskConstMeta(debugName: "resume_download", argNames: ["id"]);
-
-  @override
-  Future<int> crateApiResumeInterrupted() {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 7,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_u_32,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiResumeInterruptedConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiResumeInterruptedConstMeta =>
-      const TaskConstMeta(debugName: "resume_interrupted", argNames: []);
 
   @override
   Future<void> crateApiSetConnections({required int n}) {
@@ -376,44 +369,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "set_max_concurrent", argNames: ["n"]);
 
   @override
-  Future<void> crateApiStartEngine({
-    required String dataDir,
-    required String downloadDir,
-    required int connections,
-    required int maxConcurrent,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(dataDir, serializer);
-          sse_encode_String(downloadDir, serializer);
-          sse_encode_u_32(connections, serializer);
-          sse_encode_u_32(maxConcurrent, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 10,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiStartEngineConstMeta,
-        argValues: [dataDir, downloadDir, connections, maxConcurrent],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiStartEngineConstMeta => const TaskConstMeta(
-    debugName: "start_engine",
-    argNames: ["dataDir", "downloadDir", "connections", "maxConcurrent"],
-  );
-
-  @override
   Stream<List<EngineDownload>> crateApiWatchDownloads() {
     final sink = RustStreamSink<List<EngineDownload>>();
     unawaited(
@@ -425,7 +380,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 11,
+              funcId: 10,
               port: port_,
             );
           },

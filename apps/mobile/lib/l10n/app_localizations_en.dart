@@ -114,4 +114,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String addFailed(String error) {
     return 'Couldn\'t add it: $error';
   }
+
+  @override
+  String get wifiOnly => 'Wi-Fi only';
+
+  @override
+  String get wifiOnlyHint => 'Wait for Wi-Fi instead of using mobile data.';
+
+  @override
+  String get chargingOnly => 'Only while charging';
+
+  @override
+  String get chargingOnlyHint => 'Wait until the phone is plugged in.';
 }

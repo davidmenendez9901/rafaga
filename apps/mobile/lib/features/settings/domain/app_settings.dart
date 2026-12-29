@@ -16,5 +16,11 @@ abstract class AppSettings with _$AppSettings {
 
     /// Downloads running at the same time.
     @Default(3) int maxConcurrent,
+
+    /// Download only on an unmetered network (Wi-Fi, Ethernet).
+    @Default(false) bool wifiOnly,
+
+    /// Download only while the phone is charging.
+    @Default(false) bool chargingOnly,
   }) = _AppSettings;
 }

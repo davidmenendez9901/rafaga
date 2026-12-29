@@ -75,6 +75,18 @@ class SettingsPage extends ConsumerWidget {
             ),
             trailing: Text('${s.maxConcurrent}'),
           ),
+          SwitchListTile(
+            title: Text(l.wifiOnly),
+            subtitle: Text(l.wifiOnlyHint),
+            value: s.wifiOnly,
+            onChanged: c.setWifiOnly,
+          ),
+          SwitchListTile(
+            title: Text(l.chargingOnly),
+            subtitle: Text(l.chargingOnlyHint),
+            value: s.chargingOnly,
+            onChanged: c.setChargingOnly,
+          ),
         ],
       ),
     );

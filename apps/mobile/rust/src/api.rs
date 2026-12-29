@@ -8,7 +8,7 @@
 use flutter_rust_bridge::frb;
 
 use crate::frb_generated::StreamSink;
-use crate::mobile::{self, DownloadItem, DownloadState, MobileConfig};
+use crate::mobile::{self, DownloadItem, DownloadState};
 
 /// Same states as the core's `Status` (the Dart `DownloadStatus`).
 pub enum EngineState {
@@ -68,26 +68,12 @@ pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
 }
 
-/// Starts the process-wide engine; later calls are no-ops.
-pub fn start_engine(
-    data_dir: String,
-    download_dir: String,
-    connections: u32,
-    max_concurrent: u32,
-) -> Result<(), String> {
-    mobile::init(MobileConfig {
-        data_dir,
-        download_dir,
-        connections,
-        max_concurrent,
-    })
-}
-
-/// Starts again what was running when the app last stopped; returns how
-/// many. The app then makes sure the background job runs.
-pub fn resume_interrupted() -> Result<u32, String> {
+/// How many downloads were cut off (kill, reboot, Wi-Fi-only waiting).
+/// The app then schedules the background job, which resumes them when its
+/// conditions (network, charging) allow.
+pub fn interrupted_count() -> Result<u32, String> {
     mobile::global()?
-        .resume_interrupted()
+        .interrupted_count()
         .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
 }
 

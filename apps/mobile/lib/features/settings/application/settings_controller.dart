@@ -30,6 +30,20 @@ class SettingsController extends _$SettingsController {
     onEngineChange?.call(state);
   }
 
+  void setWifiOnly(bool on) {
+    state = state.copyWith(wifiOnly: on);
+    onConditionsChange?.call(state);
+  }
+
+  void setChargingOnly(bool on) {
+    state = state.copyWith(chargingOnly: on);
+    onConditionsChange?.call(state);
+  }
+
+  /// Set in `main` to pass Wi-Fi-only and charging-only to Android's
+  /// background job. Null in tests.
+  static void Function(AppSettings)? onConditionsChange;
+
   /// Set in `main` to pass connections and downloads-at-once to the engine.
   /// Null in tests.
   static void Function(AppSettings)? onEngineChange;

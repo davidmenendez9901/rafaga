@@ -2,13 +2,11 @@ package dev.davidmenendez.rafaga
 
 import android.content.Context
 import android.util.Log
-import java.io.File
 
 /**
- * Starts the Rust engine from Kotlin, so the background job works without
- * Flutter (after a reboot, or when the system restarts the job). The paths
- * match `lib/main.dart` (path_provider: support = filesDir, external =
- * getExternalFilesDir(null)).
+ * Starts the Rust engine. Always from Kotlin, before Flutter (MainActivity)
+ * or without it (the background job after a reboot), so both use the same
+ * storage: files opened through [Storage].
  */
 object Engine {
     private var tls = false
@@ -20,8 +18,9 @@ object Engine {
             RafagaNative.initTls(app)
             tls = true
         }
+        Storage.init(app)
         val data = app.filesDir.path
-        val downloads = File(app.getExternalFilesDir(null) ?: app.filesDir, "Downloads").path
+        val downloads = Storage.downloadDir(app).path
         val error = RafagaNative.startEngine(data, downloads)
         if (error.isNotEmpty()) Log.e("Rafaga", "engine did not start: $error")
         return error.isEmpty()

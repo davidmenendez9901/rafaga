@@ -33,5 +33,9 @@
   "navCompleted": "Completadas",
   "navFailed": "Con error",
   "emptyFilter": "Aquí no hay nada.",
-  "addFailed": "No se pudo añadir: {error}"
+  "addFailed": "No se pudo añadir: {error}",
+  "wifiOnly": "Solo con Wi-Fi",
+  "wifiOnlyHint": "Espera a tener Wi-Fi en vez de usar datos móviles.",
+  "chargingOnly": "Solo cargando",
+  "chargingOnlyHint": "Espera a que el teléfono esté enchufado."
 }

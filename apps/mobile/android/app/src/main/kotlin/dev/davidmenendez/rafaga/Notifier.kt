@@ -6,10 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.webkit.MimeTypeMap
-import androidx.core.content.FileProvider
+import android.app.DownloadManager
 import org.json.JSONObject
-import java.io.File
 
 /**
  * Notifications (plan §6b): one channel per event group, so each can be
@@ -79,17 +77,27 @@ object Notifier {
     }
 
     fun completed(context: Context, id: Long, name: String, path: String) {
-        val file = File(path)
         val builder = Notification.Builder(context, CH_COMPLETED)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(context.getString(R.string.completed))
             .setContentText(name)
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
-        openFile(context, id, file)?.let { open ->
+        openFile(context, id, path)?.let { open ->
             builder.setContentIntent(open)
             builder.addAction(Notification.Action.Builder(
                 null, context.getString(R.string.open), open).build())
+        }
+        if (path.startsWith(Storage.publicDir.path)) {
+            // The system's Downloads view, where the Ráfaga folder is.
+            val folder = PendingIntent.getActivity(
+                context, eventId(id) + 500_000,
+                Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(Notification.Action.Builder(
+                null, context.getString(R.string.show_in_folder), folder).build())
         }
         channels(context).notify(eventId(id), builder.build())
     }
@@ -115,18 +123,11 @@ object Notifier {
         channels(context).notify(eventId(id), n)
     }
 
-    /** Opens the file in another app, through a content URI (FileProvider). */
-    private fun openFile(context: Context, id: Long, file: File): PendingIntent? {
-        if (!file.exists()) return null
-        val uri = try {
-            FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-        } catch (e: IllegalArgumentException) {
-            return null
-        }
-        val type = MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+    /** Opens the file in another app, through a content URI. */
+    private fun openFile(context: Context, id: Long, path: String): PendingIntent? {
+        val uri = Storage.uriFor(context, path) ?: return null
         val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, type)
+            .setDataAndType(uri, Storage.mimeOf(path))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(
             context, eventId(id), Intent.createChooser(view, null),
