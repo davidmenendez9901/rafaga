@@ -65,7 +65,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get statusCompleted => 'Completada';
 
   @override
-  String get statusFailed => 'Falló';
+  String get statusFailed => 'Error';
 
   @override
   String perSecond(String speed) {
@@ -95,4 +95,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get maxConcurrent => 'Descargas a la vez';
+
+  @override
+  String get navAll => 'Todas';
+
+  @override
+  String get navActive => 'Activas';
+
+  @override
+  String get navCompleted => 'Completadas';
+
+  @override
+  String get navFailed => 'Con error';
+
+  @override
+  String get emptyFilter => 'Aquí no hay nada.';
 }

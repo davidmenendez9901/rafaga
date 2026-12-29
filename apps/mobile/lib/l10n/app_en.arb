@@ -20,7 +20,13 @@
   "statusCompleted": "Completed",
   "statusFailed": "Failed",
   "perSecond": "{speed}/s",
-  "@perSecond": { "placeholders": { "speed": { "type": "String" } } },
+  "@perSecond": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
   "theme": "Theme",
   "themeSystem": "System",
   "themeLight": "Light",
@@ -28,5 +34,10 @@
   "language": "Language",
   "languageSystem": "Phone language",
   "connections": "Connections per download",
-  "maxConcurrent": "Downloads at the same time"
+  "maxConcurrent": "Downloads at the same time",
+  "navAll": "All",
+  "navActive": "Active",
+  "navCompleted": "Completed",
+  "navFailed": "Failed",
+  "emptyFilter": "Nothing here."
 }

@@ -18,7 +18,7 @@
   "statusDownloading": "Descargando",
   "statusPaused": "En pausa",
   "statusCompleted": "Completada",
-  "statusFailed": "Falló",
+  "statusFailed": "Error",
   "perSecond": "{speed}/s",
   "theme": "Tema",
   "themeSystem": "Sistema",
@@ -27,5 +27,10 @@
   "language": "Idioma",
   "languageSystem": "Idioma del teléfono",
   "connections": "Conexiones por descarga",
-  "maxConcurrent": "Descargas a la vez"
+  "maxConcurrent": "Descargas a la vez",
+  "navAll": "Todas",
+  "navActive": "Activas",
+  "navCompleted": "Completadas",
+  "navFailed": "Con error",
+  "emptyFilter": "Aquí no hay nada."
 }

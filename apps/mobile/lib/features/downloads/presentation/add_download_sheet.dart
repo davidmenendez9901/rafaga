@@ -40,7 +40,7 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        16,
+        0,
         16,
         16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -48,7 +48,10 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.addTitle, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l.addTitle,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 12),
           TextField(
             key: const Key('link'),

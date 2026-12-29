@@ -262,6 +262,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloads at the same time'**
   String get maxConcurrent;
+
+  /// No description provided for @navAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get navAll;
+
+  /// No description provided for @navActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get navActive;
+
+  /// No description provided for @navCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get navCompleted;
+
+  /// No description provided for @navFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get navFailed;
+
+  /// No description provided for @emptyFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.'**
+  String get emptyFilter;
 }
 
 class _AppLocalizationsDelegate

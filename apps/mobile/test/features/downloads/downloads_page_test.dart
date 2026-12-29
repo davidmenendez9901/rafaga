@@ -40,6 +40,14 @@ void main() {
     expect(formatBytes(150 * 1024 * 1024), '150 MiB');
   });
 
+  test('time left reads like the desktop app', () {
+    expect(formatEta(null, 100), '—');
+    expect(formatEta(1000, 0), '—');
+    expect(formatEta(42, 1), '42s');
+    expect(formatEta(187, 1), '3m 07s');
+    expect(formatEta(3900, 1), '1h 05m');
+  });
+
   test('progress is unknown without a size', () {
     const d = Download(id: 1, url: 'https://a/b', fileName: 'b', downloaded: 5);
     expect(d.progress, isNull);
@@ -76,9 +84,10 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Downloading'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    // The row opens the details sheet (the desktop's inspector).
+    await tester.tap(find.text('big.iso'));
     await settle(tester);
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Remove'));
     await settle(tester);
     expect(find.text('big.iso'), findsNothing);
   });

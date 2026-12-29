@@ -94,4 +94,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get maxConcurrent => 'Downloads at the same time';
+
+  @override
+  String get navAll => 'All';
+
+  @override
+  String get navActive => 'Active';
+
+  @override
+  String get navCompleted => 'Completed';
+
+  @override
+  String get navFailed => 'Failed';
+
+  @override
+  String get emptyFilter => 'Nothing here.';
 }

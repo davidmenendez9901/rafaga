@@ -2,17 +2,49 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/downloads_providers.dart';
+import '../domain/download.dart';
 import 'add_download_sheet.dart';
 import 'download_tile.dart';
 
-class DownloadsPage extends ConsumerWidget {
+/// The desktop sidebar's filters (torrents come with the torrent support).
+enum DownloadFilter {
+  all,
+  active,
+  completed,
+  failed;
+
+  bool matches(Download d) => switch (this) {
+    all => true,
+    active => d.canPause || d.status == DownloadStatus.paused,
+    completed => d.status == DownloadStatus.completed,
+    failed => d.status == DownloadStatus.failed,
+  };
+
+  String label(AppLocalizations l) => switch (this) {
+    all => l.navAll,
+    active => l.navActive,
+    completed => l.navCompleted,
+    failed => l.navFailed,
+  };
+}
+
+class DownloadsPage extends ConsumerStatefulWidget {
   const DownloadsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DownloadsPage> createState() => _DownloadsPageState();
+}
+
+class _DownloadsPageState extends ConsumerState<DownloadsPage> {
+  var _filter = DownloadFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final c = context.colors;
     final downloads = ref.watch(downloadsProvider);
     return Scaffold(
       appBar: AppBar(
@@ -26,19 +58,38 @@ class DownloadsPage extends ConsumerWidget {
         ],
       ),
       body: switch (downloads) {
-        AsyncData(:final value) when value.isEmpty => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(l.emptyList, textAlign: TextAlign.center),
-          ),
+        AsyncData(:final value) when value.isEmpty => _Empty(l.emptyList),
+        AsyncData(:final value) => Column(
+          children: [
+            _FilterBar(
+              selected: _filter,
+              counts: {
+                for (final f in DownloadFilter.values)
+                  f: value.where(f.matches).length,
+              },
+              onChanged: (f) => setState(() => _filter = f),
+            ),
+            Expanded(
+              child: Builder(
+                builder: (context) {
+                  final shown = value.where(_filter.matches).toList();
+                  if (shown.isEmpty) return _Empty(l.emptyFilter);
+                  return ListView.separated(
+                    // Room for the add button over the last row.
+                    padding: const EdgeInsets.only(bottom: 88),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, _) => const Divider(),
+                    itemBuilder: (context, i) => DownloadTile(
+                      key: ValueKey(shown[i].id),
+                      download: shown[i],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-        AsyncData(:final value) => ListView.separated(
-          itemCount: value.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, i) =>
-              DownloadTile(key: ValueKey(value[i].id), download: value[i]),
-        ),
-        AsyncError(:final error) => Center(child: Text('$error')),
+        AsyncError(:final error) => _Empty('$error', color: c.danger),
         _ => const Center(child: CircularProgressIndicator()),
       },
       floatingActionButton: FloatingActionButton(
@@ -46,10 +97,88 @@ class DownloadsPage extends ConsumerWidget {
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
+          showDragHandle: true,
           builder: (_) => const AddDownloadSheet(),
         ),
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add_rounded),
       ),
     );
   }
+}
+
+/// Filter chips with counts, on the toolbar colour like the desktop sidebar.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.selected,
+    required this.counts,
+    required this.onChanged,
+  });
+
+  final DownloadFilter selected;
+  final Map<DownloadFilter, int> counts;
+  final ValueChanged<DownloadFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.bgSidebar,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s3,
+          vertical: Space.s2,
+        ),
+        child: Row(
+          children: [
+            for (final f in DownloadFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(right: Space.s2),
+                child: ChoiceChip(
+                  selected: f == selected,
+                  onSelected: (_) => onChanged(f),
+                  label: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: f.label(l)),
+                        TextSpan(
+                          text: '  ${counts[f] ?? 0}',
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.text, {this.color});
+
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(Space.s5),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: color ?? context.colors.textMuted),
+      ),
+    ),
+  );
 }
