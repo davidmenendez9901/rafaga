@@ -20,11 +20,37 @@ fn rafaga(data_dir: &Path, args: &[&str]) -> Command {
     cmd
 }
 
-/// Lets the child download for `secs`, then kills it (SIGKILL on Unix).
-async fn kill_after(mut child: Child, secs: f64) {
-    tokio::time::sleep(Duration::from_secs_f64(secs)).await;
-    assert!(child.try_wait().unwrap().is_none(), "finished too early");
+/// Lets the child download until it has stored more than `above` bytes of
+/// progress and at least `secs` have passed, then kills it (SIGKILL on Unix).
+/// Waiting for the stored progress, not a fixed time: on a slow runner the
+/// first fsync can take longer than the timer.
+async fn kill_once_persisted(mut child: Child, data_dir: &Path, above: u64, secs: f64) {
+    let start = std::time::Instant::now();
+    loop {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(child.try_wait().unwrap().is_none(), "finished too early");
+        let stored = stored_progress(data_dir);
+        if stored > above && start.elapsed().as_secs_f64() >= secs {
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "no progress stored after 30 s ({stored} bytes)"
+        );
+    }
     child.kill().await.unwrap();
+}
+
+/// Progress as stored now, while the CLI may still be writing.
+fn stored_progress(data_dir: &Path) -> u64 {
+    let path = data_dir.join("state.db");
+    if !path.exists() {
+        return 0;
+    }
+    Db::open(&path)
+        .ok()
+        .and_then(|db| db.downloaded(1).ok())
+        .unwrap_or(0)
 }
 
 fn progress(data_dir: &Path) -> u64 {
@@ -58,13 +84,13 @@ async fn killed_twice_resumes_and_matches_byte_for_byte() {
     let child = rafaga(&data, &["-n", "8", "add", &url, "-o", out_s])
         .spawn()
         .unwrap();
-    kill_after(child, 3.0).await;
+    kill_once_persisted(child, &data, 0, 2.0).await;
     let p1 = progress(&data);
     assert!(p1 > 0, "progress must be persisted before the kill");
 
     // 2nd run resumes, killed again.
     let child = rafaga(&data, &["-n", "8", "resume", "1"]).spawn().unwrap();
-    kill_after(child, 3.0).await;
+    kill_once_persisted(child, &data, p1, 2.0).await;
     let p2 = progress(&data);
     assert!(
         p2 > p1,

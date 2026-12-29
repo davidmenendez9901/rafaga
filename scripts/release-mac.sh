@@ -56,7 +56,7 @@ DMG="$OUT/Rafaga_${VERSION}_aarch64.dmg"
 mkdir -p "$OUT"
 
 echo "==> build and sign the app (hardened runtime) with: ${IDENTITY%% (*} (…)"
-APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --dir apps/desktop tauri build --bundles app
+APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --dir apps/desktop app:build --bundles app
 
 [[ -s "$APP/Contents/MacOS/rafaga-host" ]] || die "rafaga-host missing or placeholder in the bundle"
 
