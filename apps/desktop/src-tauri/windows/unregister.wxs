@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On uninstall (not on an update), the app removes what it wrote to the
+     user's registry: browser hosts, open at login, magnet and .torrent.
+     "Path" is the app's exe in Tauri's WiX template. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Referenced from tauri.windows.conf.json so this fragment is linked. -->
+    <ComponentGroup Id="RafagaUnregister" />
+    <CustomAction Id="RafagaUnregisterApp" FileKey="Path" ExeCommand="--unregister"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RafagaUnregisterApp" Before="RemoveFiles">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

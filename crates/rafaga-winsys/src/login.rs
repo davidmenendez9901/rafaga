@@ -51,14 +51,39 @@ pub fn set(exe: &Path, on: bool) -> std::io::Result<()> {
     if on {
         run.set_string(VALUE_NAME, command_line(exe))
             .map_err(Error::other)?;
-        if let Ok(k) = CURRENT_USER.open(APPROVED_KEY) {
-            // Missing value: nothing to clear.
-            let _ = k.remove_value(VALUE_NAME);
-        }
+        clear_approved();
     } else if run.get_string(VALUE_NAME).is_ok() {
         run.remove_value(VALUE_NAME).map_err(Error::other)?;
     }
     Ok(())
+}
+
+/// Removes the entry when `exe` is uninstalled, unless it starts another
+/// copy of Ráfaga.
+#[cfg(windows)]
+pub fn unregister(exe: &Path) {
+    use windows_registry::CURRENT_USER;
+    let ours = CURRENT_USER
+        .open(RUN_KEY)
+        .and_then(|k| k.get_string(VALUE_NAME))
+        .is_ok_and(|cmd| cmd == command_line(exe));
+    if ours && set(exe, false).is_ok() {
+        clear_approved();
+    }
+}
+
+/// Forgets Task Manager's on/off record, if there is one. `Key::open` is
+/// read-only, so write access is asked for.
+#[cfg(windows)]
+fn clear_approved() {
+    let key = windows_registry::CURRENT_USER
+        .options()
+        .read()
+        .write()
+        .open(APPROVED_KEY);
+    if let Ok(k) = key {
+        let _ = k.remove_value(VALUE_NAME);
+    }
 }
 
 /// Opens Settings › Apps › Startup.

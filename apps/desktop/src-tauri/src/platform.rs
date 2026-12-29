@@ -40,7 +40,7 @@ impl SleepGuard {
 }
 
 /// Marks a downloaded file as coming from the internet, as browsers do, so
-/// Gatekeeper checks it on first open.
+/// Gatekeeper (macOS) or SmartScreen (Windows) checks it on first open.
 pub fn mark_quarantined(path: &Path) {
     #[cfg(target_os = "macos")]
     {
@@ -54,7 +54,11 @@ pub fn mark_quarantined(path: &Path) {
             tracing::warn!(error = %e, path = %path.display(), "could not set quarantine flag");
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    if let Err(e) = rafaga_winsys::motw::mark(path) {
+        tracing::warn!(error = %e, path = %path.display(), "could not set Mark-of-the-Web");
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = path;
 }
 

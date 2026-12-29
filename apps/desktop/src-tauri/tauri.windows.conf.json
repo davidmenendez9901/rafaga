@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["msi"],
+    "windows": {
+      "wix": {
+        "language": ["en-US", "es-ES"],
+        "fragmentPaths": ["windows/unregister.wxs"],
+        "componentGroupRefs": ["RafagaUnregister"]
+      }
+    }
+  }
+}

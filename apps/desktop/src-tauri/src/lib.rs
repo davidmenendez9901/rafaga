@@ -42,6 +42,23 @@ pub struct AppState {
     _log_guard: Option<rafaga_core::logging::WorkerGuard>,
 }
 
+/// Removes what the app wrote to this user's registry (browser hosts, open
+/// at login, magnet and .torrent). Downloads and settings are kept.
+#[cfg(windows)]
+pub fn unregister() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    rafaga_winsys::assoc::unregister(&exe);
+    rafaga_winsys::login::unregister(&exe);
+    if let Some(data) = dirs::data_dir() {
+        rafaga_ipc::host_manifest::unregister_windows(
+            &exe.with_file_name("rafaga-host.exe"),
+            &data.join(rafaga_ipc::APP_ID).join("native-host"),
+        );
+    }
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {

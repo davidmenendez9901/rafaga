@@ -120,24 +120,26 @@ pub fn app_beside(host: &Path, exists: impl Fn(&Path) -> bool) -> Option<PathBuf
         .find(|p| exists(p))
 }
 
-/// Starts the app so it outlives the host. Browsers run the host in a job
-/// object that is closed (killing its processes) when the host exits, so
-/// the app breaks away from it; if the job forbids that, it starts inside.
+/// Starts the app so it outlives the host, by asking Explorer to open it.
+///
+/// A child of ours would inherit the browser's stdin/stdout pipes (Windows
+/// passes on every inheritable handle, even with `Stdio::null()`), so the
+/// browser would never see the host's end of the conversation close. It
+/// would also be in the browser's job object, which kills its processes
+/// when the host exits. Explorer hands the exe to the user's running shell,
+/// which has neither.
 #[cfg(windows)]
 fn launch_detached(app: &Path) -> bool {
-    use std::os::windows::process::CommandExt;
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-    let spawn = |flags| {
-        std::process::Command::new(app)
-            .creation_flags(flags)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .is_ok()
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return false;
     };
-    spawn(DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB) || spawn(DETACHED_PROCESS)
+    std::process::Command::new(Path::new(&root).join("explorer.exe"))
+        .arg(app)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .is_ok()
 }
 
 /// Handles one message from the browser.
@@ -154,12 +156,16 @@ pub fn handle(app: &impl App, raw: &[u8], launch_wait: Duration) -> Response {
     let may_launch = !matches!(req.cmd, Command::Ping);
     match app.send(req.cmd.clone()) {
         Ok(r) => r,
+        // It is running but slow, and may already have taken the request:
+        // asking again could add the download twice.
+        Err(e) if timed_out(&e) => Response::error("appTimedOut"),
         Err(_) if may_launch && app.launch() => {
             let deadline = Instant::now() + launch_wait;
             loop {
                 std::thread::sleep(Duration::from_millis(200));
                 match app.send(req.cmd.clone()) {
                     Ok(r) => return r,
+                    Err(e) if timed_out(&e) => return Response::error("appTimedOut"),
                     Err(_) if Instant::now() < deadline => continue,
                     Err(e) => return not_running(&e),
                 }
@@ -167,6 +173,14 @@ pub fn handle(app: &impl App, raw: &[u8], launch_wait: Duration) -> Response {
         }
         Err(e) => not_running(&e),
     }
+}
+
+/// A Unix socket's read timeout reports `WouldBlock`.
+fn timed_out(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+    )
 }
 
 fn not_running(e: &io::Error) -> Response {
@@ -317,6 +331,28 @@ mod tests {
             Duration::from_millis(300),
         );
         assert!(add.error.unwrap().starts_with("appNotRunning"));
+    }
+
+    #[test]
+    fn a_slow_app_is_not_asked_twice() {
+        struct Slow(Cell<u32>);
+        impl App for Slow {
+            fn send(&self, _: Command) -> io::Result<Response> {
+                self.0.set(self.0.get() + 1);
+                Err(io::ErrorKind::TimedOut.into())
+            }
+            fn launch(&self) -> bool {
+                panic!("the app is already running");
+            }
+        }
+        let app = Slow(Cell::new(0));
+        let add = handle(
+            &app,
+            br#"{"v":1,"cmd":"add","url":"https://a.com/x"}"#,
+            Duration::from_secs(1),
+        );
+        assert_eq!(add.error.as_deref(), Some("appTimedOut"));
+        assert_eq!(app.0.get(), 1);
     }
 
     #[test]
