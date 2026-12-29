@@ -68,6 +68,36 @@ object Storage {
         return null
     }
 
+    /** Creates an entry; MediaStore renames it if the name is taken. */
+    private fun insert(file: File): Uri? = app.contentResolver.insert(
+        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+        ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(file))
+            put(MediaStore.MediaColumns.MIME_TYPE, mime(file.name))
+        },
+    )
+
+    private fun nameOf(uri: Uri): String? = app.contentResolver.query(
+        uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null,
+    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    /**
+     * Whether a file the app cannot see (left by an uninstalled copy of the
+     * app, another flavor, or copied in) already has this name: a test
+     * entry, deleted right away, would be renamed. The app only sees its own
+     * entries. Not a pending entry: those live under a temporary name, so
+     * MediaStore does not rename them.
+     */
+    private fun nameTaken(file: File): Boolean {
+        val uri = insert(file) ?: return true
+        return try {
+            nameOf(uri) != file.name
+        } finally {
+            app.contentResolver.delete(uri, null, null)
+        }
+    }
+
     private fun mime(name: String) = MimeTypeMap.getSingleton()
         .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
         ?: "application/octet-stream"
@@ -77,14 +107,15 @@ object Storage {
     fun open(path: String): Int = try {
         val file = File(path)
         val pfd = if (inMediaStore(file)) {
-            val uri = find(file) ?: app.contentResolver.insert(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(file))
-                    put(MediaStore.MediaColumns.MIME_TYPE, mime(file.name))
-                },
-            ) ?: return -1
+            val uri = find(file) ?: insert(file)?.also { uri ->
+                // Renamed: the engine would write one file and later reopen
+                // another. Fail instead; the user can retry.
+                if (nameOf(uri) != file.name) {
+                    app.contentResolver.delete(uri, null, null)
+                    Log.e("Rafaga", "name taken in Downloads: ${file.name}")
+                    return -1
+                }
+            } ?: return -1
             // "rw" keeps what is there (resume); "w" could truncate.
             app.contentResolver.openFileDescriptor(uri, "rw")
         } else {
@@ -103,7 +134,7 @@ object Storage {
     @JvmStatic
     fun exists(path: String): Boolean = try {
         val file = File(path)
-        if (inMediaStore(file)) find(file) != null else file.exists()
+        if (inMediaStore(file)) find(file) != null || nameTaken(file) else file.exists()
     } catch (e: Exception) {
         false
     }

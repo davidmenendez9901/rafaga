@@ -26,6 +26,9 @@ object Background {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** The settings only apply where the job has constraints (Android 14+). */
+    val conditionsSupported get() = Build.VERSION.SDK_INT >= 34
+
     fun wifiOnly(context: Context) = prefs(context).getBoolean(WIFI_ONLY, false)
     fun chargingOnly(context: Context) = prefs(context).getBoolean(CHARGING_ONLY, false)
 
@@ -41,7 +44,7 @@ object Background {
                 // The running job stops (its downloads are suspended, still
                 // wanted); the new one resumes them when allowed.
                 scheduler.cancel(JOB_ID)
-                ensure(context)
+                if (!ensure(context)) Log.e("Rafaga", "background job not rescheduled")
             }
         }
     }
@@ -49,6 +52,7 @@ object Background {
     /** Whether downloads may run right now under the user's settings. */
     fun conditionsMet(context: Context): Boolean {
         val app = context.applicationContext
+        if (!conditionsSupported) return true
         if (wifiOnly(app)) {
             val cm = app.getSystemService(ConnectivityManager::class.java)
             val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -61,11 +65,15 @@ object Background {
         return true
     }
 
-    /** Call while the app is visible (Android only accepts the job then). */
-    fun ensure(context: Context) {
+    /**
+     * Call while the app is visible (Android only accepts the job then).
+     * Returns whether the job (or service) is in place.
+     */
+    fun ensure(context: Context): Boolean {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT >= 34) {
             val scheduler = app.getSystemService(JobScheduler::class.java)
+            var ok = true
             if (scheduler.getPendingJob(JOB_ID) == null) {
                 val job = JobInfo.Builder(JOB_ID, ComponentName(app, DownloadJobService::class.java))
                     .setUserInitiated(true)
@@ -75,8 +83,13 @@ object Background {
                     .setRequiresCharging(chargingOnly(app))
                     .setPersisted(true)
                     .build()
-                val result = scheduler.schedule(job)
-                Log.i("Rafaga", "background job scheduled: ${result == JobScheduler.RESULT_SUCCESS}")
+                ok = try {
+                    scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+                } catch (e: RuntimeException) {
+                    Log.e("Rafaga", "background job refused", e)
+                    false
+                }
+                Log.i("Rafaga", "background job scheduled: $ok")
             }
             // A download started in the app (add, resume) runs at once; if
             // the settings say not now, it waits for the job instead.
@@ -84,10 +97,12 @@ object Background {
                 Log.i("Rafaga", "waiting for Wi-Fi or charging")
                 Thread { RafagaNative.suspend() }.start()
             }
+            return ok
         } else {
-            // Android 8-13: the foreground service has no constraints; the
-            // settings are not applied there yet.
+            // Android 8-13: the foreground service has no constraints, so
+            // the app hides the Wi-Fi-only and charging-only settings.
             app.startForegroundService(Intent(app, DownloadService::class.java))
+            return true
         }
     }
 }

@@ -27,6 +27,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "conditions" -> result.success(mapOf(
+                        "supported" to Background.conditionsSupported,
                         "wifiOnly" to Background.wifiOnly(this),
                         "chargingOnly" to Background.chargingOnly(this),
                     ))

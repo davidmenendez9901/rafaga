@@ -55,16 +55,22 @@ Future<void> ensureBackground() async {
 }
 
 /// Wi-Fi-only and charging-only, kept by Android (the background job needs
-/// them without Flutter). Defaults off where there is no Android side.
-Future<({bool wifiOnly, bool chargingOnly})> backgroundConditions() async {
+/// them without Flutter). `supported` is false below Android 14 and where
+/// there is no Android side: the app then hides both settings.
+Future<({bool supported, bool wifiOnly, bool chargingOnly})>
+backgroundConditions() async {
   try {
     final m = await _background.invokeMapMethod<String, bool>('conditions');
     return (
+      supported: m?['supported'] ?? false,
       wifiOnly: m?['wifiOnly'] ?? false,
       chargingOnly: m?['chargingOnly'] ?? false,
     );
   } on MissingPluginException {
-    return (wifiOnly: false, chargingOnly: false);
+    return (supported: false, wifiOnly: false, chargingOnly: false);
+  } on PlatformException catch (e) {
+    debugPrint('background: $e');
+    return (supported: false, wifiOnly: false, chargingOnly: false);
   }
 }
 

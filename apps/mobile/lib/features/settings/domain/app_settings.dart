@@ -17,6 +17,9 @@ abstract class AppSettings with _$AppSettings {
     /// Downloads running at the same time.
     @Default(3) int maxConcurrent,
 
+    /// Whether this phone can wait for Wi-Fi or charging (Android 14+).
+    @Default(false) bool conditionsSupported,
+
     /// Download only on an unmetered network (Wi-Fi, Ethernet).
     @Default(false) bool wifiOnly,
 

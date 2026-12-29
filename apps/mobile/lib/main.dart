@@ -20,6 +20,7 @@ Future<void> main() async {
   SettingsController.initial = settings.copyWith(
     connections: saved[0],
     maxConcurrent: saved[1],
+    conditionsSupported: conditions.supported,
     wifiOnly: conditions.wifiOnly,
     chargingOnly: conditions.chargingOnly,
   );

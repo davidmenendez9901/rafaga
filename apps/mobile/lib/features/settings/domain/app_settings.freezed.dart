@@ -18,7 +18,8 @@ mixin _$AppSettings {
  ThemeMode get themeMode;/// null = the phone's language.
  Locale? get locale;/// Connections per download (same range as the desktop: 1–16).
  int get connections;/// Downloads running at the same time.
- int get maxConcurrent;/// Download only on an unmetered network (Wi-Fi, Ethernet).
+ int get maxConcurrent;/// Whether this phone can wait for Wi-Fi or charging (Android 14+).
+ bool get conditionsSupported;/// Download only on an unmetered network (Wi-Fi, Ethernet).
  bool get wifiOnly;/// Download only while the phone is charging.
  bool get chargingOnly;
 /// Create a copy of AppSettings
@@ -32,20 +33,20 @@ $AppSettingsCopyWith<AppSettings> get copyWith => _$AppSettingsCopyWithImpl<AppS
 @override
 bool operator ==(Object other) {
   final _this = this as AppSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.themeMode, _this.themeMode) || other.themeMode == _this.themeMode)&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&(identical(other.connections, _this.connections) || other.connections == _this.connections)&&(identical(other.maxConcurrent, _this.maxConcurrent) || other.maxConcurrent == _this.maxConcurrent)&&(identical(other.wifiOnly, _this.wifiOnly) || other.wifiOnly == _this.wifiOnly)&&(identical(other.chargingOnly, _this.chargingOnly) || other.chargingOnly == _this.chargingOnly));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.themeMode, _this.themeMode) || other.themeMode == _this.themeMode)&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&(identical(other.connections, _this.connections) || other.connections == _this.connections)&&(identical(other.maxConcurrent, _this.maxConcurrent) || other.maxConcurrent == _this.maxConcurrent)&&(identical(other.conditionsSupported, _this.conditionsSupported) || other.conditionsSupported == _this.conditionsSupported)&&(identical(other.wifiOnly, _this.wifiOnly) || other.wifiOnly == _this.wifiOnly)&&(identical(other.chargingOnly, _this.chargingOnly) || other.chargingOnly == _this.chargingOnly));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AppSettings;
-  return Object.hash(runtimeType,_this.themeMode,_this.locale,_this.connections,_this.maxConcurrent,_this.wifiOnly,_this.chargingOnly);
+  return Object.hash(runtimeType,_this.themeMode,_this.locale,_this.connections,_this.maxConcurrent,_this.conditionsSupported,_this.wifiOnly,_this.chargingOnly);
 }
 
 @override
 String toString() {
   final _this = this as AppSettings;
-  return 'AppSettings(themeMode: ${_this.themeMode}, locale: ${_this.locale}, connections: ${_this.connections}, maxConcurrent: ${_this.maxConcurrent}, wifiOnly: ${_this.wifiOnly}, chargingOnly: ${_this.chargingOnly})';
+  return 'AppSettings(themeMode: ${_this.themeMode}, locale: ${_this.locale}, connections: ${_this.connections}, maxConcurrent: ${_this.maxConcurrent}, conditionsSupported: ${_this.conditionsSupported}, wifiOnly: ${_this.wifiOnly}, chargingOnly: ${_this.chargingOnly})';
 }
 
 
@@ -56,7 +57,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- ThemeMode themeMode, Locale? locale, int connections, int maxConcurrent, bool wifiOnly, bool chargingOnly
+ ThemeMode themeMode, Locale? locale, int connections, int maxConcurrent, bool conditionsSupported, bool wifiOnly, bool chargingOnly
 });
 
 
@@ -73,13 +74,14 @@ class _$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? themeMode = null,Object? locale = freezed,Object? connections = null,Object? maxConcurrent = null,Object? wifiOnly = null,Object? chargingOnly = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? themeMode = null,Object? locale = freezed,Object? connections = null,Object? maxConcurrent = null,Object? conditionsSupported = null,Object? wifiOnly = null,Object? chargingOnly = null,}) {
   return _then(AppSettings(
 themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as ThemeMode,locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
 as Locale?,connections: null == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
 as int,maxConcurrent: null == maxConcurrent ? _self.maxConcurrent : maxConcurrent // ignore: cast_nullable_to_non_nullable
-as int,wifiOnly: null == wifiOnly ? _self.wifiOnly : wifiOnly // ignore: cast_nullable_to_non_nullable
+as int,conditionsSupported: null == conditionsSupported ? _self.conditionsSupported : conditionsSupported // ignore: cast_nullable_to_non_nullable
+as bool,wifiOnly: null == wifiOnly ? _self.wifiOnly : wifiOnly // ignore: cast_nullable_to_non_nullable
 as bool,chargingOnly: null == chargingOnly ? _self.chargingOnly : chargingOnly // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -166,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool wifiOnly,  bool chargingOnly)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool conditionsSupported,  bool wifiOnly,  bool chargingOnly)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.wifiOnly,_that.chargingOnly);case _:
+return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.conditionsSupported,_that.wifiOnly,_that.chargingOnly);case _:
   return orElse();
 
 }
@@ -187,10 +189,10 @@ return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurre
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool wifiOnly,  bool chargingOnly)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool conditionsSupported,  bool wifiOnly,  bool chargingOnly)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings():
-return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.wifiOnly,_that.chargingOnly);case _:
+return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.conditionsSupported,_that.wifiOnly,_that.chargingOnly);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +209,10 @@ return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurre
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool wifiOnly,  bool chargingOnly)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThemeMode themeMode,  Locale? locale,  int connections,  int maxConcurrent,  bool conditionsSupported,  bool wifiOnly,  bool chargingOnly)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.wifiOnly,_that.chargingOnly);case _:
+return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurrent,_that.conditionsSupported,_that.wifiOnly,_that.chargingOnly);case _:
   return null;
 
 }
@@ -222,7 +224,7 @@ return $default(_that.themeMode,_that.locale,_that.connections,_that.maxConcurre
 
 
 class _AppSettings implements AppSettings {
-  const _AppSettings({this.themeMode = ThemeMode.system, this.locale, this.connections = 16, this.maxConcurrent = 3, this.wifiOnly = false, this.chargingOnly = false});
+  const _AppSettings({this.themeMode = ThemeMode.system, this.locale, this.connections = 16, this.maxConcurrent = 3, this.conditionsSupported = false, this.wifiOnly = false, this.chargingOnly = false});
   
 
 @override@JsonKey() final  ThemeMode themeMode;
@@ -232,6 +234,8 @@ class _AppSettings implements AppSettings {
 @override@JsonKey() final  int connections;
 /// Downloads running at the same time.
 @override@JsonKey() final  int maxConcurrent;
+/// Whether this phone can wait for Wi-Fi or charging (Android 14+).
+@override@JsonKey() final  bool conditionsSupported;
 /// Download only on an unmetered network (Wi-Fi, Ethernet).
 @override@JsonKey() final  bool wifiOnly;
 /// Download only while the phone is charging.
@@ -247,18 +251,18 @@ _$AppSettingsCopyWith<_AppSettings> get copyWith => __$AppSettingsCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.locale, locale) || other.locale == locale)&&(identical(other.connections, connections) || other.connections == connections)&&(identical(other.maxConcurrent, maxConcurrent) || other.maxConcurrent == maxConcurrent)&&(identical(other.wifiOnly, wifiOnly) || other.wifiOnly == wifiOnly)&&(identical(other.chargingOnly, chargingOnly) || other.chargingOnly == chargingOnly));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.locale, locale) || other.locale == locale)&&(identical(other.connections, connections) || other.connections == connections)&&(identical(other.maxConcurrent, maxConcurrent) || other.maxConcurrent == maxConcurrent)&&(identical(other.conditionsSupported, conditionsSupported) || other.conditionsSupported == conditionsSupported)&&(identical(other.wifiOnly, wifiOnly) || other.wifiOnly == wifiOnly)&&(identical(other.chargingOnly, chargingOnly) || other.chargingOnly == chargingOnly));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,themeMode,locale,connections,maxConcurrent,wifiOnly,chargingOnly);
+    return Object.hash(runtimeType,themeMode,locale,connections,maxConcurrent,conditionsSupported,wifiOnly,chargingOnly);
 }
 
 @override
 String toString() {
-    return 'AppSettings(themeMode: $themeMode, locale: $locale, connections: $connections, maxConcurrent: $maxConcurrent, wifiOnly: $wifiOnly, chargingOnly: $chargingOnly)';
+    return 'AppSettings(themeMode: $themeMode, locale: $locale, connections: $connections, maxConcurrent: $maxConcurrent, conditionsSupported: $conditionsSupported, wifiOnly: $wifiOnly, chargingOnly: $chargingOnly)';
 }
 
 
@@ -269,7 +273,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- ThemeMode themeMode, Locale? locale, int connections, int maxConcurrent, bool wifiOnly, bool chargingOnly
+ ThemeMode themeMode, Locale? locale, int connections, int maxConcurrent, bool conditionsSupported, bool wifiOnly, bool chargingOnly
 });
 
 
@@ -286,13 +290,14 @@ class __$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? themeMode = null,Object? locale = freezed,Object? connections = null,Object? maxConcurrent = null,Object? wifiOnly = null,Object? chargingOnly = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? themeMode = null,Object? locale = freezed,Object? connections = null,Object? maxConcurrent = null,Object? conditionsSupported = null,Object? wifiOnly = null,Object? chargingOnly = null,}) {
   return _then(_AppSettings(
 themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as ThemeMode,locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
 as Locale?,connections: null == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
 as int,maxConcurrent: null == maxConcurrent ? _self.maxConcurrent : maxConcurrent // ignore: cast_nullable_to_non_nullable
-as int,wifiOnly: null == wifiOnly ? _self.wifiOnly : wifiOnly // ignore: cast_nullable_to_non_nullable
+as int,conditionsSupported: null == conditionsSupported ? _self.conditionsSupported : conditionsSupported // ignore: cast_nullable_to_non_nullable
+as bool,wifiOnly: null == wifiOnly ? _self.wifiOnly : wifiOnly // ignore: cast_nullable_to_non_nullable
 as bool,chargingOnly: null == chargingOnly ? _self.chargingOnly : chargingOnly // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
