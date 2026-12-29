@@ -55,5 +55,15 @@
   "sectionAppearance": "Apariencia",
   "sectionDownloads": "Descargas",
   "sectionNetwork": "Red",
-  "sectionInfo": "Información"
+  "sectionInfo": "Información",
+  "detailsTitle": "Detalle",
+  "timeLeft": "quedan {eta}",
+  "connectionsLabel": "Conexiones",
+  "segmentsSummary": "{count} partes",
+  "downloadedLabel": "Descargado",
+  "serverLabel": "Servidor",
+  "savedInLabel": "Guardado en",
+  "savedInValue": "Descargas/Ráfaga",
+  "copyLink": "Copiar enlace",
+  "linkCopied": "Enlace copiado"
 }

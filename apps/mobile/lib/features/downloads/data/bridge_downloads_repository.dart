@@ -105,4 +105,5 @@ Download _toDownload(engine.EngineDownload d) => Download(
   },
   error: d.error,
   speed: d.speed,
+  segments: [for (final f in d.segments) f.toDouble()],
 );

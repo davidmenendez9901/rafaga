@@ -42,6 +42,8 @@ pub struct EngineDownload {
     pub error: Option<String>,
     /// Bytes per second while downloading; 0 otherwise.
     pub speed: i64,
+    /// Fill of each connection's range, 0.0–1.0, in file order.
+    pub segments: Vec<f32>,
 }
 
 fn to_i64(n: u64) -> i64 {
@@ -59,6 +61,7 @@ impl From<DownloadItem> for EngineDownload {
             state: d.state.into(),
             error: d.error,
             speed: to_i64(d.speed),
+            segments: d.segments,
         }
     }
 }

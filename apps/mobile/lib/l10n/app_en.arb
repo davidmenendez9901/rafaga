@@ -89,5 +89,29 @@
   "sectionAppearance": "Appearance",
   "sectionDownloads": "Downloads",
   "sectionNetwork": "Network",
-  "sectionInfo": "Information"
+  "sectionInfo": "Information",
+  "detailsTitle": "Details",
+  "timeLeft": "{eta} left",
+  "@timeLeft": {
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsLabel": "Connections",
+  "segmentsSummary": "{count} parts",
+  "@segmentsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadedLabel": "Downloaded",
+  "serverLabel": "Server",
+  "savedInLabel": "Saved in",
+  "savedInValue": "Download/Ráfaga",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied"
 }

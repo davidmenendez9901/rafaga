@@ -95,12 +95,20 @@ fn downloads_pauses_resumes_and_removes_through_descriptors() {
     });
     assert_eq!(paused.speed, 0);
     assert_eq!(paused.total_size, Some(content.len() as u64));
+    // Paused part-way: several ranges, none past full.
+    assert!(paused.segments.len() > 1, "{:?}", paused.segments);
+    assert!(paused.segments.iter().all(|f| (0.0..=1.0).contains(f)));
 
     mobile.resume(id).unwrap();
     let done = wait_for(&mobile, "completion", |d| {
         d.id == id && d.state == DownloadState::Completed
     });
     assert_eq!(done.file_name, "data.bin");
+    assert!(
+        done.segments.iter().all(|f| *f == 1.0),
+        "{:?}",
+        done.segments
+    );
     let file = dir.path().join("Download").join("data.bin");
     assert_eq!(std::fs::read(&file).unwrap(), content);
 

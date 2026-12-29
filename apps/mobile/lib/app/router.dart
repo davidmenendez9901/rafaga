@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../features/about/presentation/about_page.dart';
+import '../features/downloads/presentation/download_details_page.dart';
 import '../features/downloads/presentation/downloads_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 
@@ -15,6 +16,12 @@ GoRouter router(Ref ref) {
         path: '/',
         builder: (context, state) => const DownloadsPage(),
         routes: [
+          GoRoute(
+            path: 'download/:id',
+            builder: (context, state) => DownloadDetailsPage(
+              id: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+            ),
+          ),
           GoRoute(
             path: 'settings',
             builder: (context, state) => const SettingsPage(),

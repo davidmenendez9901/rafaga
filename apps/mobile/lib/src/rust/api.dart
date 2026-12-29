@@ -68,6 +68,9 @@ class EngineDownload {
   /// Bytes per second while downloading; 0 otherwise.
   final PlatformInt64 speed;
 
+  /// Fill of each connection's range, 0.0–1.0, in file order.
+  final Float32List segments;
+
   const EngineDownload({
     required this.id,
     required this.url,
@@ -77,6 +80,7 @@ class EngineDownload {
     required this.state,
     this.error,
     required this.speed,
+    required this.segments,
   });
 
   @override
@@ -88,7 +92,8 @@ class EngineDownload {
       downloaded.hashCode ^
       state.hashCode ^
       error.hashCode ^
-      speed.hashCode;
+      speed.hashCode ^
+      segments.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -102,7 +107,8 @@ class EngineDownload {
           downloaded == other.downloaded &&
           state == other.state &&
           error == other.error &&
-          speed == other.speed;
+          speed == other.speed &&
+          segments == other.segments;
 }
 
 /// Same states as the core's `Status` (the Dart `DownloadStatus`).

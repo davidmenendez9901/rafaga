@@ -112,10 +112,10 @@ void main() {
     await settle(tester);
     expect(rowSemantics(tester), contains('Downloading'));
 
-    // The row opens the details sheet (the desktop's inspector).
+    // The row opens the detail screen (the desktop's inspector).
     await tester.tap(find.text('big.iso'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Remove'));
+    await tester.tap(find.text('Remove'));
     await settle(tester);
     expect(find.text('big.iso'), findsNothing);
     semantics.dispose();

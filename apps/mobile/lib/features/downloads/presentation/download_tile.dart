@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
@@ -179,110 +180,6 @@ class DownloadTile extends ConsumerWidget {
   }
 }
 
-/// Details and actions for one download (the desktop inspector).
-Future<void> showDownloadDetails(BuildContext context, int id) =>
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _DetailsSheet(id: id),
-    );
-
-class _DetailsSheet extends ConsumerWidget {
-  const _DetailsSheet({required this.id});
-
-  final int id;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final c = context.colors;
-    final repo = ref.read(downloadsRepositoryProvider);
-    // Follows the live list, so progress keeps moving while open.
-    final d = ref
-        .watch(downloadsProvider)
-        .value
-        ?.where((x) => x.id == id)
-        .firstOrNull;
-    if (d == null) return const SizedBox(height: Space.s5);
-    Widget field(String label, String value, {bool mono = false}) => Padding(
-      padding: const EdgeInsets.only(top: Space.s3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: c.textMuted, fontSize: TextSize.xs),
-          ),
-          const SizedBox(height: 2),
-          SelectableText(
-            value,
-            style: TextStyle(
-              fontSize: mono ? TextSize.xs : TextSize.sm,
-              fontFamily: mono ? 'monospace' : null,
-              fontFeatures: _tabular,
-            ),
-          ),
-        ],
-      ),
-    );
-    void close() => Navigator.of(context).pop();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.s4, 0, Space.s4, Space.s4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              d.fileName,
-              style: const TextStyle(
-                fontSize: TextSize.lg,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            field(
-              statusLabel(l, d.status),
-              d.totalSize == null
-                  ? formatBytes(d.downloaded)
-                  : '${formatBytes(d.downloaded)} / ${formatBytes(d.totalSize!)}',
-            ),
-            if (d.error != null) field(l.statusFailed, d.error!),
-            field(l.linkLabel, d.url, mono: true),
-            const SizedBox(height: Space.s5),
-            Wrap(
-              spacing: Space.s2,
-              runSpacing: Space.s2,
-              children: [
-                if (d.canPause)
-                  FilledButton.tonal(
-                    onPressed: () => repo.pause(d.id),
-                    child: Text(l.pause),
-                  ),
-                if (d.canResume)
-                  FilledButton(
-                    onPressed: () => repo.resume(d.id),
-                    child: Text(l.resume),
-                  ),
-                OutlinedButton(
-                  onPressed: () {
-                    repo.remove(d.id);
-                    close();
-                  },
-                  child: Text(l.remove),
-                ),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: c.danger),
-                  onPressed: () {
-                    repo.remove(d.id, deleteFile: true);
-                    close();
-                  },
-                  child: Text(l.removeAndDelete),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// Opens the detail screen for one download (the desktop inspector).
+void showDownloadDetails(BuildContext context, int id) =>
+    context.go('/download/$id');

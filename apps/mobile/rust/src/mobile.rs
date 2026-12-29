@@ -61,6 +61,9 @@ pub struct DownloadItem {
     pub error: Option<String>,
     /// Bytes per second while downloading; 0 otherwise.
     pub speed: u64,
+    /// How full each connection's byte range is (0.0–1.0), in file order:
+    /// the detail screen's segment map. Empty for a single unsized stream.
+    pub segments: Vec<f32>,
 }
 
 impl DownloadItem {
@@ -72,7 +75,19 @@ impl DownloadItem {
             DownloadState::Paused if wanted => DownloadState::Queued,
             s => s,
         };
+        let total = v.total_size;
+        let segments = v
+            .segments
+            .iter()
+            .filter_map(|seg| {
+                // `end` is inclusive; an open range runs to the file's end.
+                let end = seg.end.or(total.map(|t| t.saturating_sub(1)))?;
+                let len = end.saturating_sub(seg.start) + 1;
+                Some((seg.downloaded as f64 / len as f64).clamp(0.0, 1.0) as f32)
+            })
+            .collect();
         Self {
+            segments,
             id: v.id,
             url: v.url,
             file_name: v.file_name,

@@ -430,6 +430,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Information'**
   String get sectionInfo;
+
+  /// No description provided for @detailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get detailsTitle;
+
+  /// No description provided for @timeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{eta} left'**
+  String timeLeft(String eta);
+
+  /// No description provided for @connectionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get connectionsLabel;
+
+  /// No description provided for @segmentsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} parts'**
+  String segmentsSummary(int count);
+
+  /// No description provided for @downloadedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get downloadedLabel;
+
+  /// No description provided for @serverLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverLabel;
+
+  /// No description provided for @savedInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in'**
+  String get savedInLabel;
+
+  /// No description provided for @savedInValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Download/Ráfaga'**
+  String get savedInValue;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLink;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get linkCopied;
 }
 
 class _AppLocalizationsDelegate

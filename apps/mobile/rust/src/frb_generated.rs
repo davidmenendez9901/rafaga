@@ -494,6 +494,7 @@ impl SseDecode for crate::api::EngineDownload {
         let mut var_state = <crate::api::EngineState>::sse_decode(deserializer);
         let mut var_error = <Option<String>>::sse_decode(deserializer);
         let mut var_speed = <i64>::sse_decode(deserializer);
+        let mut var_segments = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::EngineDownload {
             id: var_id,
             url: var_url,
@@ -503,6 +504,7 @@ impl SseDecode for crate::api::EngineDownload {
             state: var_state,
             error: var_error,
             speed: var_speed,
+            segments: var_segments,
         };
     }
 }
@@ -519,6 +521,13 @@ impl SseDecode for crate::api::EngineState {
             4 => crate::api::EngineState::Failed,
             _ => unreachable!("Invalid variant for EngineState: {}", inner),
         };
+    }
+}
+
+impl SseDecode for f32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f32::<NativeEndian>().unwrap()
     }
 }
 
@@ -543,6 +552,18 @@ impl SseDecode for Vec<crate::api::EngineDownload> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::EngineDownload>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<f32>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -664,6 +685,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::EngineDownload {
             self.state.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
             self.speed.into_into_dart().into_dart(),
+            self.segments.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -735,6 +757,7 @@ impl SseEncode for crate::api::EngineDownload {
         <crate::api::EngineState>::sse_encode(self.state, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
         <i64>::sse_encode(self.speed, serializer);
+        <Vec<f32>>::sse_encode(self.segments, serializer);
     }
 }
 
@@ -754,6 +777,13 @@ impl SseEncode for crate::api::EngineState {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for f32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f32::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -777,6 +807,16 @@ impl SseEncode for Vec<crate::api::EngineDownload> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::EngineDownload>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <f32>::sse_encode(item, serializer);
         }
     }
 }

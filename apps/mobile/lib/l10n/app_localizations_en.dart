@@ -185,4 +185,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectionInfo => 'Information';
+
+  @override
+  String get detailsTitle => 'Details';
+
+  @override
+  String timeLeft(String eta) {
+    return '$eta left';
+  }
+
+  @override
+  String get connectionsLabel => 'Connections';
+
+  @override
+  String segmentsSummary(int count) {
+    return '$count parts';
+  }
+
+  @override
+  String get downloadedLabel => 'Downloaded';
+
+  @override
+  String get serverLabel => 'Server';
+
+  @override
+  String get savedInLabel => 'Saved in';
+
+  @override
+  String get savedInValue => 'Download/Ráfaga';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get linkCopied => 'Link copied';
 }
