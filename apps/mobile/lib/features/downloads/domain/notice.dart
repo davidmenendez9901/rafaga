@@ -28,9 +28,14 @@ class Notice {
   final int failed;
 
   /// Problems that the Retry button can fix.
-  bool get retryable =>
-      kind == 'failed' || kind == 'checksumMismatch' || kind == 'fileChanged';
+  /// Resuming helps only after a plain failure: when the file changed on
+  /// the server or failed its checksum, the bytes on disk are no good.
+  bool get retryable => kind == 'failed';
 
   bool get isProblem =>
-      retryable || kind == 'linkExpired' || kind == 'lowDiskSpace';
+      retryable ||
+      kind == 'checksumMismatch' ||
+      kind == 'fileChanged' ||
+      kind == 'linkExpired' ||
+      kind == 'lowDiskSpace';
 }

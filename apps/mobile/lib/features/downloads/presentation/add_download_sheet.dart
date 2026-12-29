@@ -76,15 +76,19 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // The chip goes under the title when both do not fit (Spanish
+          // on a 360 dp phone).
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.s2,
+            runSpacing: Space.s2,
             children: [
-              Expanded(
-                child: Text(
-                  l.addTitle,
-                  style: const TextStyle(
-                    fontSize: TextSize.lg + 1,
-                    fontWeight: FontWeight.w700,
-                  ),
+              Text(
+                l.addTitle,
+                style: const TextStyle(
+                  fontSize: TextSize.lg + 1,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (widget.initialLink != null)
@@ -194,8 +198,17 @@ class _Preview extends StatelessWidget {
       child: Row(
         children: [
           Text(label, style: TextStyle(color: c.textMuted)),
-          const Spacer(),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(width: Space.s3),
+          // Gives way, not the label, when a translation runs long.
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );

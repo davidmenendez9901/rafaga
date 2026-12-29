@@ -79,4 +79,15 @@ void main() {
     await settle(tester);
     expect(bell().isLabelVisible, isFalse, reason: 'seen');
   });
+
+  test('Retry only after a plain failure', () {
+    Notice of(String kind) =>
+        Notice(at: DateTime(2026), id: 1, kind: kind, name: 'a.zip');
+    expect(of('failed').retryable, isTrue);
+    // The bytes on disk are no good: resuming would fail again.
+    for (final kind in ['fileChanged', 'checksumMismatch']) {
+      expect(of(kind).retryable, isFalse, reason: kind);
+      expect(of(kind).isProblem, isTrue, reason: kind);
+    }
+  });
 }

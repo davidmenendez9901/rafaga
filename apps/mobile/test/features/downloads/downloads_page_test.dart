@@ -183,6 +183,26 @@ void main() {
     await shares.close();
   });
 
+  testWidgets('a shared link fits a small phone in Spanish', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.localesTestValue = const [Locale('es')];
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final shares = StreamController<String>();
+    await tester.pumpWidget(
+      app(MemoryDownloadsRepository(), shared: shares.stream),
+    );
+    await settle(tester);
+    shares.add('https://example.com/files/ubuntu-26.04-desktop-amd64.iso');
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Compartido desde otra app'), findsOneWidget);
+    // An overflowing row throws in debug builds.
+    expect(tester.takeException(), isNull);
+    await shares.close();
+  });
+
   testWidgets('settings change the language', (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(app(MemoryDownloadsRepository()));
