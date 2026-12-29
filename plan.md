@@ -376,6 +376,8 @@ Platform limits that shape the design:
 - [ ] Build `rafaga-core` for `aarch64-apple-ios` and the simulator targets; flutter_rust_bridge on iOS; Storage backend over plain files in Documents.
 - [ ] iOS look from the design canvas: large titles, "+" in the navigation bar, swipe actions on rows, grouped settings, SF Symbols-style icons; same tokens as Android and desktop.
 - [ ] Files app visibility; "Show in Files" and the share sheet for completed files.
+- [ ] Layout by available width, not device: one pane below 600 px, list + detail side by side above it (iPhone Duo open, iPad, Android foldables); tabletop posture puts the active download above the fold and controls below; selection survives folding. Asymmetric safe areas. Designs: "iPhone Duo" page of the canvas.
+- [ ] First-run "Ráfaga en iPhone" screen (what changes vs Android/desktop), a local notification when leaving the app with active downloads, and a banner on return naming what downloaded slowly.
 - **AC:** HTTP downloads with 16 connections work end to end on a physical iPhone and the file opens from the Files app.
 
 **Sprint 23 — Background transfers, Share extension and notifications**
