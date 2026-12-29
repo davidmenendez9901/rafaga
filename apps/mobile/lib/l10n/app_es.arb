@@ -117,5 +117,18 @@
   "backupSaved": "Copia guardada",
   "backupFailed": "No se pudo guardar o leer el archivo",
   "backupInvalid": "Ese archivo no es una copia de Ráfaga",
-  "backupImported": "{added, plural, =1{1 descarga añadida} other{{added} descargas añadidas}}, {skipped} ya estaban"
+  "backupImported": "{added, plural, =1{1 descarga añadida} other{{added} descargas añadidas}}, {skipped} ya estaban",
+  "checkUpdates": "Buscar actualizaciones",
+  "checkingUpdates": "Buscando…",
+  "upToDate": "Tienes la última versión",
+  "updateCheckFailed": "No se pudo consultar GitHub",
+  "updateAvailableTitle": "Ráfaga {version} está disponible",
+  "updateAvailableBody": "Se descargan {size} y se instala sobre esta. Tus descargas y ajustes se conservan.",
+  "updateNotes": "Novedades",
+  "updateLater": "Más tarde",
+  "updateInstall": "Actualizar",
+  "updateDownloading": "Descargando la actualización… {percent} %",
+  "updateNeedsPermission": "Permite que Ráfaga instale apps y vuelve a tocar Actualizar",
+  "updateInvalid": "La descarga no es una actualización válida; no se instaló nada",
+  "updateDownloadFailed": "No se pudo descargar la actualización"
 }

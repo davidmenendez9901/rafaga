@@ -393,4 +393,51 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0, $skipped already there';
   }
+
+  @override
+  String get checkUpdates => 'Check for updates';
+
+  @override
+  String get checkingUpdates => 'Checking…';
+
+  @override
+  String get upToDate => 'You have the latest version';
+
+  @override
+  String get updateCheckFailed => 'Could not reach GitHub';
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'Ráfaga $version is available';
+  }
+
+  @override
+  String updateAvailableBody(String size) {
+    return 'It downloads $size and installs over this one. Your downloads and settings stay.';
+  }
+
+  @override
+  String get updateNotes => 'What\'s new';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateInstall => 'Update';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Downloading the update… $percent%';
+  }
+
+  @override
+  String get updateNeedsPermission =>
+      'Allow Ráfaga to install apps, then tap Update again';
+
+  @override
+  String get updateInvalid =>
+      'The download is not a valid update; nothing was installed';
+
+  @override
+  String get updateDownloadFailed => 'Could not download the update';
 }

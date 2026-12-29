@@ -403,4 +403,51 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0, $skipped ya estaban';
   }
+
+  @override
+  String get checkUpdates => 'Buscar actualizaciones';
+
+  @override
+  String get checkingUpdates => 'Buscando…';
+
+  @override
+  String get upToDate => 'Tienes la última versión';
+
+  @override
+  String get updateCheckFailed => 'No se pudo consultar GitHub';
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'Ráfaga $version está disponible';
+  }
+
+  @override
+  String updateAvailableBody(String size) {
+    return 'Se descargan $size y se instala sobre esta. Tus descargas y ajustes se conservan.';
+  }
+
+  @override
+  String get updateNotes => 'Novedades';
+
+  @override
+  String get updateLater => 'Más tarde';
+
+  @override
+  String get updateInstall => 'Actualizar';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Descargando la actualización… $percent %';
+  }
+
+  @override
+  String get updateNeedsPermission =>
+      'Permite que Ráfaga instale apps y vuelve a tocar Actualizar';
+
+  @override
+  String get updateInvalid =>
+      'La descarga no es una actualización válida; no se instaló nada';
+
+  @override
+  String get updateDownloadFailed => 'No se pudo descargar la actualización';
 }

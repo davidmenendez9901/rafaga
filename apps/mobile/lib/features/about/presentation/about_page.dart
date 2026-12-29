@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../app/widgets/side_insets.dart';
+import '../../update/application/updater.dart';
+import '../../update/presentation/update_tile.dart';
 
 /// Links on the About page. Public on purpose: the developer chose them.
 abstract final class AboutLinks {
@@ -15,7 +17,15 @@ abstract final class AboutLinks {
 }
 
 class AboutPage extends StatelessWidget {
-  const AboutPage({super.key, this.open = _launch, this.version = _version});
+  const AboutPage({
+    super.key,
+    this.open = _launch,
+    this.version = _version,
+    this.updater = Updater.forPlatform,
+  });
+
+  /// The self-updater; returns null where the app has none (Play, iOS).
+  final Updater? Function() updater;
 
   /// Opens a link; replaced in tests.
   final Future<bool> Function(Uri) open;
@@ -108,6 +118,7 @@ class AboutPage extends StatelessWidget {
               onTap: () => go('mailto:${AboutLinks.email}'),
             ),
             _Header('Ráfaga'),
+            if (updater() case final u?) UpdateTile(updater: u, open: open),
             ListTile(
               leading: const Icon(Icons.source_outlined),
               title: Text(l.sourceCode),

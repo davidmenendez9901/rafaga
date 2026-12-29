@@ -185,5 +185,39 @@
         "type": "int"
       }
     }
+  },
+  "checkUpdates": "Check for updates",
+  "checkingUpdates": "Checking…",
+  "upToDate": "You have the latest version",
+  "updateCheckFailed": "Could not reach GitHub",
+  "updateAvailableTitle": "Ráfaga {version} is available",
+  "updateAvailableBody": "It downloads {size} and installs over this one. Your downloads and settings stay.",
+  "updateNotes": "What's new",
+  "updateLater": "Later",
+  "updateInstall": "Update",
+  "updateDownloading": "Downloading the update… {percent}%",
+  "updateNeedsPermission": "Allow Ráfaga to install apps, then tap Update again",
+  "updateInvalid": "The download is not a valid update; nothing was installed",
+  "updateDownloadFailed": "Could not download the update",
+  "@updateAvailableTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@updateAvailableBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
   }
 }

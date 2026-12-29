@@ -97,6 +97,27 @@ class MainActivity : FlutterActivity() {
                     result.error("no_picker", e.message, null)
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rafaga/update")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "install" -> {
+                        val path = call.argument<String>("path")
+                        val sha256 = call.argument<String>("sha256")
+                        if (path == null) {
+                            result.error("args", "no path", null)
+                            return@setMethodCallHandler
+                        }
+                        // Hashing a large APK: off the main thread.
+                        Thread {
+                            val answer = Updates.check(this, path, sha256)
+                            runOnUiThread {
+                                result.success(answer ?: Updates.install(this, path))
+                            }
+                        }.start()
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rafaga/background")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
