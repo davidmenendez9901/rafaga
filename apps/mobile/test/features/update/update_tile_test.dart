@@ -15,12 +15,16 @@ final _release = AppRelease(
 );
 
 class _Source implements UpdateSource {
-  _Source(this.release, {this.fail = false});
+  _Source(this.release, {this.fail = false, this.offline = false});
   final AppRelease? release;
   final bool fail;
+  final bool offline;
 
   @override
-  Future<AppRelease?> newest() async => release;
+  Future<AppRelease?> newest() async {
+    if (offline) throw const UpdateCheckException();
+    return release;
+  }
 
   @override
   Future<String> download(AppRelease r, void Function(double) progress) async {
@@ -91,8 +95,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You have the latest version'), findsOneWidget);
 
+    // No Android release published yet: nothing to install, not an error.
     await tester.pumpWidget(
       _page(_updater(_Source(null), _Installer(InstallResult.started))),
+    );
+    await tester.tap(find.text('Check for updates'));
+    await tester.pumpAndSettle();
+    expect(find.text('You have the latest version'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _page(
+        _updater(
+          _Source(_release, offline: true),
+          _Installer(InstallResult.started),
+        ),
+      ),
     );
     await tester.tap(find.text('Check for updates'));
     await tester.pumpAndSettle();

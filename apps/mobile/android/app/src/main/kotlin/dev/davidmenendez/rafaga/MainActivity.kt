@@ -109,9 +109,18 @@ class MainActivity : FlutterActivity() {
                         }
                         // Hashing a large APK: off the main thread.
                         Thread {
-                            val answer = Updates.check(this, path, sha256)
+                            val answer = try {
+                                Updates.check(this, path, sha256)
+                            } catch (e: Exception) {
+                                // Unreadable file: not a usable update.
+                                "mismatch"
+                            }
                             runOnUiThread {
-                                result.success(answer ?: Updates.install(this, path))
+                                try {
+                                    result.success(answer ?: Updates.install(this, path))
+                                } catch (e: Exception) {
+                                    result.error("install", e.message, null)
+                                }
                             }
                         }.start()
                     }

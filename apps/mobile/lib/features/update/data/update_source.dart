@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,10 +8,15 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/release.dart';
 
+/// GitHub could not be reached, or did not answer with a release list.
+class UpdateCheckException implements Exception {
+  const UpdateCheckException();
+}
+
 /// Where the app looks for Android releases and fetches the APK.
 abstract interface class UpdateSource {
-  /// The newest Android release, or null when there is none or GitHub
-  /// cannot be reached.
+  /// The newest Android release, or null when none is published. Throws
+  /// [UpdateCheckException] when GitHub cannot be reached or answers badly.
   Future<AppRelease?> newest();
 
   /// Downloads the release's APK and returns its path. [progress] gets
@@ -41,16 +47,20 @@ class GithubUpdateSource implements UpdateSource {
       final req = await client.getUrl(releasesUrl);
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 20));
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) throw const UpdateCheckException();
       final body = await res.transform(utf8.decoder).join();
+      final json = jsonDecode(body);
+      if (json is! List) throw const UpdateCheckException();
       return AppRelease.newestIn(
-        jsonDecode(body),
+        json,
         trusted: _testServer ? (_) => true : AppRelease.fromGithub,
       );
     } on IOException {
-      return null;
+      throw const UpdateCheckException();
+    } on TimeoutException {
+      throw const UpdateCheckException();
     } on FormatException {
-      return null;
+      throw const UpdateCheckException();
     } finally {
       client.close(force: true);
     }

@@ -52,10 +52,16 @@ class Updater {
   }
 
   Future<UpdateCheck> check() async {
-    final release = await source.newest();
+    final AppRelease? release;
+    try {
+      release = await source.newest();
+    } on UpdateCheckException {
+      return const CheckFailed();
+    }
     final current = await currentVersion();
-    if (release == null || current == null) return const CheckFailed();
-    return release.version > current
+    if (current == null) return const CheckFailed();
+    // None published yet counts as up to date.
+    return release != null && release.version > current
         ? UpdateAvailable(release)
         : const UpToDate();
   }
