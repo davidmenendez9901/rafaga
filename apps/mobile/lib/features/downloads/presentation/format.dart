@@ -1,3 +1,7 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/app_localizations.dart';
+
 /// Sizes in binary units, like the desktop app ("1.5 MiB").
 String formatBytes(int bytes) {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -26,3 +30,9 @@ String formatEta(int? remaining, int bytesPerSec) {
   if (m > 0) return '${m}m ${pad(sec)}s';
   return '${sec}s';
 }
+
+/// Where downloads land, as the platform's file browser names it.
+String savedIn(BuildContext context, AppLocalizations l) =>
+    Theme.of(context).platform == TargetPlatform.iOS
+    ? l.savedInValueIos
+    : l.savedInValue;

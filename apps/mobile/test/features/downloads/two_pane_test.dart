@@ -70,4 +70,12 @@ void main() {
     expect(find.text('Details'), findsOne);
     expect(find.text('mirror.example.org'), findsOne);
   });
+
+  testWidgets('unfolded: the add button stays over the list, not the detail', (
+    tester,
+  ) async {
+    await pumpAt(tester, const Size(1000, 900));
+    final button = tester.getRect(find.byType(FloatingActionButton));
+    expect(button.right, lessThanOrEqualTo(380));
+  });
 }

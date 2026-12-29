@@ -169,3 +169,22 @@ pub fn clear_notices() -> Result<(), String> {
     mobile::global()?.clear_notices();
     Ok(())
 }
+
+/// Starts the engine where no native code did it first (iOS; on Android
+/// `MainActivity` already has, and this is a no-op).
+pub fn start_engine(data_dir: String, download_dir: String) -> Result<(), String> {
+    mobile::init(mobile::MobileConfig {
+        data_dir,
+        download_dir,
+        connections: 16,
+        max_concurrent: 3,
+    })
+}
+
+/// Starts again the downloads a kill or a reboot cut off. Android leaves
+/// this to its background job; iOS calls it when the app opens.
+pub fn resume_interrupted() -> Result<u32, String> {
+    mobile::global()?
+        .resume_interrupted()
+        .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
+}

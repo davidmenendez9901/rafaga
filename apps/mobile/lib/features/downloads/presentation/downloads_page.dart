@@ -171,27 +171,47 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         builder: (context, box) {
           // An unfolded foldable or a tablet: list and detail side by side.
           final wide = box.maxWidth >= 720;
-          return switch (downloads) {
-            AsyncData(:final value) when value.isEmpty => _Empty(l.emptyList),
-            AsyncData(:final value) when wide => _TwoPane(
-              list: (selected, onSelect) =>
-                  _list(value, selected: selected, onSelect: onSelect),
-              ids: [for (final d in value) d.id],
-            ),
-            AsyncData(:final value) => _list(value),
-            AsyncError(:final error) => _Empty('$error', color: c.danger),
-            _ => const Center(child: CircularProgressIndicator()),
-          };
+          final twoPane = wide && (downloads.value?.isNotEmpty ?? false);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: switch (downloads) {
+                  AsyncData(:final value) when value.isEmpty => _Empty(
+                    l.emptyList,
+                  ),
+                  AsyncData(:final value) when wide => _TwoPane(
+                    list: (selected, onSelect) =>
+                        _list(value, selected: selected, onSelect: onSelect),
+                    ids: [for (final d in value) d.id],
+                  ),
+                  AsyncData(:final value) => _list(value),
+                  AsyncError(:final error) => _Empty('$error', color: c.danger),
+                  _ => const Center(child: CircularProgressIndicator()),
+                },
+              ),
+              // With two panes the button belongs to the list: over the
+              // detail it would cover its actions.
+              Positioned(
+                right: twoPane
+                    ? box.maxWidth - _listWidth + Space.s4
+                    : Space.s4,
+                bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
+                child: FloatingActionButton(
+                  tooltip: l.add,
+                  onPressed: _openAddSheet,
+                  child: const Icon(Icons.add_rounded),
+                ),
+              ),
+            ],
+          );
         },
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: l.add,
-        onPressed: _openAddSheet,
-        child: const Icon(Icons.add_rounded),
       ),
     );
   }
 }
+
+/// Width of the list beside the detail (two panes).
+const double _listWidth = 380;
 
 /// Total speed and what is running, above the filters (redesign).
 class _Summary extends ConsumerWidget {
@@ -418,7 +438,7 @@ class _TwoPaneState extends State<_TwoPane> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: 380,
+          width: _listWidth,
           child: widget.list(selected, (id) => setState(() => _selected = id)),
         ),
         VerticalDivider(width: 1, color: c.border),

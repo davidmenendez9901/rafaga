@@ -742,6 +742,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download'**
   String get download;
+
+  /// No description provided for @savedInValueIos.
+  ///
+  /// In en, this message translates to:
+  /// **'On My iPhone › Ráfaga'**
+  String get savedInValueIos;
 }
 
 class _AppLocalizationsDelegate

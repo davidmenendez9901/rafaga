@@ -188,7 +188,7 @@ class DownloadDetailsView extends ConsumerWidget {
               ),
               fact(l.serverLabel, Uri.tryParse(d.url)?.host ?? d.url),
               if (d.error != null) fact(l.statusFailed, d.error!),
-              fact(l.savedInLabel, l.savedInValue, last: true),
+              fact(l.savedInLabel, savedIn(context, l), last: true),
             ],
           ),
         ),

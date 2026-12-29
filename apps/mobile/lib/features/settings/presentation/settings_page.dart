@@ -108,12 +108,14 @@ class SettingsPage extends ConsumerWidget {
             ),
           ]),
           _Section(l.sectionNetwork, [
-            ListTile(
-              leading: const Icon(Icons.battery_saver_outlined),
-              title: Text(l.batteryTitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/settings/battery'),
-            ),
+            // Battery optimisation and OEM task killers are Android's.
+            if (Theme.of(context).platform == TargetPlatform.android)
+              ListTile(
+                leading: const Icon(Icons.battery_saver_outlined),
+                title: Text(l.batteryTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go('/settings/battery'),
+              ),
             if (s.conditionsSupported) ...[
               SwitchListTile(
                 title: Text(l.wifiOnly),

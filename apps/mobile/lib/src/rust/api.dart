@@ -60,6 +60,21 @@ Future<List<EngineNotice>> notices() => RustLib.instance.api.crateApiNotices();
 
 Future<void> clearNotices() => RustLib.instance.api.crateApiClearNotices();
 
+/// Starts the engine where no native code did it first (iOS; on Android
+/// `MainActivity` already has, and this is a no-op).
+Future<void> startEngine({
+  required String dataDir,
+  required String downloadDir,
+}) => RustLib.instance.api.crateApiStartEngine(
+  dataDir: dataDir,
+  downloadDir: downloadDir,
+);
+
+/// Starts again the downloads a kill or a reboot cut off. Android leaves
+/// this to its background job; iOS calls it when the app opens.
+Future<int> resumeInterrupted() =>
+    RustLib.instance.api.crateApiResumeInterrupted();
+
 /// One row of the list (the Dart `Download`).
 class EngineDownload {
   final PlatformInt64 id;

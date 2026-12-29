@@ -354,4 +354,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get download => 'Download';
+
+  @override
+  String get savedInValueIos => 'On My iPhone › Ráfaga';
 }

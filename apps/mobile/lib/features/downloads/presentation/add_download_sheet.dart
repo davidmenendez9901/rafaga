@@ -7,6 +7,7 @@ import '../../settings/application/settings_controller.dart';
 import '../application/downloads_providers.dart';
 import '../domain/downloads_repository.dart';
 import 'download_tile.dart';
+import 'format.dart';
 
 /// Bottom sheet with one link field, filled in when the link was shared
 /// from another app.
@@ -236,7 +237,7 @@ class _Preview extends StatelessWidget {
               ),
             ],
           ),
-          fact(l.savedInLabel, l.savedInValue),
+          fact(l.savedInLabel, savedIn(context, l)),
           fact(l.connectionsLabel, '$connections'),
         ],
       ),
