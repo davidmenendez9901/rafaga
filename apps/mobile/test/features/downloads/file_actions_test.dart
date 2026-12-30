@@ -46,6 +46,12 @@ class FakeFiles implements FileActions {
   }
 
   @override
+  Future<bool> open(String path) async {
+    calls.add('open $path');
+    return ok;
+  }
+
+  @override
   Future<bool> showDownloadsFolder() async {
     calls.add('folder');
     return ok;

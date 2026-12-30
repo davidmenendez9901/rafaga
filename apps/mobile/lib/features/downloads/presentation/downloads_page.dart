@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSlidingSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +18,7 @@ import 'add_download_sheet.dart';
 import 'download_details_page.dart';
 import 'download_tile.dart';
 import 'format.dart';
+import 'swipe_actions.dart';
 import '../../../app/widgets/side_insets.dart';
 
 /// The desktop sidebar's filters (torrents come with the torrent support).
@@ -37,6 +40,14 @@ enum DownloadFilter {
     active => l.navActive,
     completed => l.navCompleted,
     failed => l.navFailed,
+  };
+
+  /// For iOS's segmented control: four equal segments, so short words.
+  String shortLabel(AppLocalizations l) => switch (this) {
+    all => l.navAll,
+    active => l.navActive,
+    completed => l.navCompletedShort,
+    failed => l.navFailedShort,
   };
 }
 
@@ -66,6 +77,42 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
     super.initState();
     _shares = ref.read(sharedTextSourceProvider)().listen(_onShared);
     _lifecycle = AppLifecycleListener(onHide: _leaving, onShow: _returning);
+  }
+
+  bool get _ios => Theme.of(context).platform == TargetPlatform.iOS;
+
+  /// iOS: swiping a row left shows Pause (or Resume) and Remove.
+  Widget _swipe(Download d, Widget row) {
+    if (!_ios) return row;
+    final l = AppLocalizations.of(context);
+    final repo = ref.read(downloadsRepositoryProvider);
+    final c = context.colors;
+    return SwipeActions(
+      key: ValueKey(('swipe', d.id)),
+      actions: [
+        if (d.canPause)
+          SwipeAction(
+            label: l.pause,
+            icon: Icons.pause_rounded,
+            color: c.textMuted,
+            onPressed: () => repo.pause(d.id),
+          )
+        else if (d.canResume)
+          SwipeAction(
+            label: l.resume,
+            icon: Icons.play_arrow_rounded,
+            color: c.accent,
+            onPressed: () => repo.resume(d.id),
+          ),
+        SwipeAction(
+          label: l.remove,
+          icon: Icons.delete_outline_rounded,
+          color: c.danger,
+          onPressed: () => repo.remove(d.id),
+        ),
+      ],
+      child: row,
+    );
   }
 
   AwayNotices? get _away =>
@@ -146,7 +193,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
             downloads: _back,
             onClose: () => setState(() => _back = const []),
           ),
-        _FilterBar(
+        (_ios ? _Segments.new : _FilterBar.new)(
           selected: _filter,
           counts: {
             for (final f in DownloadFilter.values)
@@ -161,11 +208,11 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
               if (shown.isEmpty) return _Empty(l.emptyFilter);
               return ListView(
                 // Room for the add button over the last row.
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   Space.s4,
                   Space.s2,
                   Space.s4,
-                  88,
+                  _ios ? Space.s5 : 88,
                 ),
                 children: [
                   SurfaceCard(
@@ -173,18 +220,37 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                       children: [
                         for (final (i, d) in shown.indexed) ...[
                           if (i > 0) const Divider(indent: 68),
-                          DownloadTile(
-                            key: ValueKey(d.id),
-                            download: d,
-                            selected: d.id == selected,
-                            onTap: onSelect == null
-                                ? null
-                                : () => onSelect(d.id),
+                          _swipe(
+                            d,
+                            DownloadTile(
+                              key: ValueKey(d.id),
+                              download: d,
+                              selected: d.id == selected,
+                              onTap: onSelect == null
+                                  ? null
+                                  : () => onSelect(d.id),
+                            ),
                           ),
                         ],
                       ],
                     ),
                   ),
+                  if (_ios)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.s4,
+                        Space.s2,
+                        Space.s4,
+                        0,
+                      ),
+                      child: Text(
+                        l.swipeHint,
+                        style: TextStyle(
+                          color: context.colors.textMuted,
+                          fontSize: TextSize.xs,
+                        ),
+                      ),
+                    ),
                 ],
               );
             },
@@ -217,6 +283,13 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.go('/settings'),
           ),
+          // iOS puts "add" in the navigation bar, not in a floating button.
+          if (_ios)
+            IconButton(
+              tooltip: l.add,
+              icon: Icon(Icons.add_rounded, color: c.accent, size: 28),
+              onPressed: _openAddSheet,
+            ),
         ],
       ),
       body: SideInsets(
@@ -259,17 +332,18 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 ),
                 // With two panes the button belongs to the list: over the
                 // detail it would cover its actions.
-                Positioned(
-                  right: twoPane
-                      ? box.maxWidth - listWidth + Space.s4
-                      : Space.s4,
-                  bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
-                  child: FloatingActionButton(
-                    tooltip: l.add,
-                    onPressed: _openAddSheet,
-                    child: const Icon(Icons.add_rounded),
+                if (!_ios)
+                  Positioned(
+                    right: twoPane
+                        ? box.maxWidth - listWidth + Space.s4
+                        : Space.s4,
+                    bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
+                    child: FloatingActionButton(
+                      tooltip: l.add,
+                      onPressed: _openAddSheet,
+                      child: const Icon(Icons.add_rounded),
+                    ),
                   ),
-                ),
               ],
             );
           },
@@ -593,6 +667,58 @@ class _BackBanner extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS's filter: a segmented control, four equal parts (the redesign).
+class _Segments extends StatelessWidget {
+  const _Segments({
+    required this.selected,
+    required this.counts,
+    required this.onChanged,
+  });
+
+  final DownloadFilter selected;
+
+  /// Read by screen readers only: the segments have no room for counts.
+  final Map<DownloadFilter, int> counts;
+  final ValueChanged<DownloadFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.s4,
+        Space.s4,
+        Space.s4,
+        Space.s2,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: CupertinoSlidingSegmentedControl<DownloadFilter>(
+          groupValue: selected,
+          onValueChanged: (f) {
+            if (f != null) onChanged(f);
+          },
+          children: {
+            for (final f in DownloadFilter.values)
+              f: Semantics(
+                label: '${f.label(l)}, ${counts[f] ?? 0}',
+                excludeSemantics: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.s1),
+                  child: Text(
+                    f.shortLabel(l),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+          },
         ),
       ),
     );

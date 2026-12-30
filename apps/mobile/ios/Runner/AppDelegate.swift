@@ -1,4 +1,5 @@
 import Flutter
+import QuickLook
 import UIKit
 import UserNotifications
 
@@ -49,6 +50,8 @@ final class FilesChannel: NSObject, FlutterPlugin {
       showInFiles(url, result)
     case "share":
       share(url, result)
+    case "open":
+      open(url, result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -82,6 +85,26 @@ final class FilesChannel: NSObject, FlutterPlugin {
     UIApplication.shared.open(link) { opened in result(opened) }
   }
 
+  /// Quick Look: the file itself (video, PDF, image, archive contents),
+  /// with the share button for "Open in…" when it can't show it.
+  private var previewed: URL?
+
+  private func open(_ url: URL, _ result: @escaping FlutterResult) {
+    guard FileManager.default.fileExists(atPath: url.path),
+      let host = registrar?.viewController
+    else {
+      result(false)
+      return
+    }
+    previewed = url
+    let preview = QLPreviewController()
+    preview.dataSource = self
+    var top = host
+    while let shown = top.presentedViewController { top = shown }
+    top.present(preview, animated: true)
+    result(true)
+  }
+
   private func share(_ url: URL, _ result: @escaping FlutterResult) {
     guard FileManager.default.fileExists(atPath: url.path),
       let host = registrar?.viewController
@@ -101,6 +124,18 @@ final class FilesChannel: NSObject, FlutterPlugin {
     while let shown = top.presentedViewController { top = shown }
     top.present(sheet, animated: true)
     result(true)
+  }
+}
+
+extension FilesChannel: QLPreviewControllerDataSource {
+  func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+    previewed == nil ? 0 : 1
+  }
+
+  func previewController(_ controller: QLPreviewController, previewItemAt index: Int)
+    -> QLPreviewItem
+  {
+    (previewed ?? URL(fileURLWithPath: "/")) as NSURL
   }
 }
 

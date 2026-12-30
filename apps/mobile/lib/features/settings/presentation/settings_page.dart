@@ -19,6 +19,7 @@ class SettingsPage extends ConsumerWidget {
     final s = ref.watch(settingsControllerProvider);
     final c = ref.read(settingsControllerProvider.notifier);
     final files = ref.read(fileActionsProvider)(Theme.of(context).platform);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     return Scaffold(
       appBar: AppBar(title: Text(l.settings)),
       body: SideInsets(
@@ -34,6 +35,18 @@ class SettingsPage extends ConsumerWidget {
                   constraints: const BoxConstraints(maxWidth: 170),
                   child: DropdownButton<ThemeMode>(
                     isExpanded: true,
+                    // iOS: the value and a chevron, no underline.
+                    underline: ios ? const SizedBox.shrink() : null,
+                    icon: ios ? const Icon(Icons.chevron_right_rounded) : null,
+                    alignment: ios
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    style: ios
+                        ? TextStyle(
+                            color: context.colors.textMuted,
+                            fontSize: TextSize.md,
+                          )
+                        : null,
                     value: s.themeMode,
                     onChanged: (m) => m == null ? null : c.setThemeMode(m),
                     items: [
@@ -70,6 +83,18 @@ class SettingsPage extends ConsumerWidget {
                   constraints: const BoxConstraints(maxWidth: 170),
                   child: DropdownButton<String>(
                     isExpanded: true,
+                    // iOS: the value and a chevron, no underline.
+                    underline: ios ? const SizedBox.shrink() : null,
+                    icon: ios ? const Icon(Icons.chevron_right_rounded) : null,
+                    alignment: ios
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    style: ios
+                        ? TextStyle(
+                            color: context.colors.textMuted,
+                            fontSize: TextSize.md,
+                          )
+                        : null,
                     value: s.locale?.languageCode ?? '',
                     onChanged: (code) => c.setLocale(
                       code == null || code.isEmpty ? null : Locale(code),
@@ -96,30 +121,52 @@ class SettingsPage extends ConsumerWidget {
               ),
             ]),
             _Section(l.sectionDownloads, [
-              ListTile(
-                title: Text(l.connections),
-                subtitle: Slider(
-                  value: s.connections.toDouble(),
-                  min: 1,
-                  max: 16,
-                  divisions: 15,
-                  label: '${s.connections}',
-                  onChanged: (v) => c.setConnections(v.round()),
+              // iOS uses steppers (the redesign); elsewhere, sliders.
+              if (ios) ...[
+                ListTile(
+                  title: Text(l.connections),
+                  trailing: _Stepper(
+                    value: s.connections,
+                    min: 1,
+                    max: 16,
+                    onChanged: c.setConnections,
+                  ),
                 ),
-                trailing: Text('${s.connections}'),
-              ),
-              ListTile(
-                title: Text(l.maxConcurrent),
-                subtitle: Slider(
-                  value: s.maxConcurrent.toDouble(),
-                  min: 1,
-                  max: 10,
-                  divisions: 9,
-                  label: '${s.maxConcurrent}',
-                  onChanged: (v) => c.setMaxConcurrent(v.round()),
+                ListTile(
+                  title: Text(l.maxConcurrent),
+                  trailing: _Stepper(
+                    value: s.maxConcurrent,
+                    min: 1,
+                    max: 10,
+                    onChanged: c.setMaxConcurrent,
+                  ),
                 ),
-                trailing: Text('${s.maxConcurrent}'),
-              ),
+              ] else ...[
+                ListTile(
+                  title: Text(l.connections),
+                  subtitle: Slider(
+                    value: s.connections.toDouble(),
+                    min: 1,
+                    max: 16,
+                    divisions: 15,
+                    label: '${s.connections}',
+                    onChanged: (v) => c.setConnections(v.round()),
+                  ),
+                  trailing: Text('${s.connections}'),
+                ),
+                ListTile(
+                  title: Text(l.maxConcurrent),
+                  subtitle: Slider(
+                    value: s.maxConcurrent.toDouble(),
+                    min: 1,
+                    max: 10,
+                    divisions: 9,
+                    label: '${s.maxConcurrent}',
+                    onChanged: (v) => c.setMaxConcurrent(v.round()),
+                  ),
+                  trailing: Text('${s.maxConcurrent}'),
+                ),
+              ],
             ]),
             _Section(l.sectionNetwork, [
               // Battery optimisation and OEM task killers are Android's.
@@ -219,6 +266,77 @@ class _Section extends StatelessWidget {
                 if (i > 0) const Divider(indent: Space.s4),
                 w,
               ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An iOS stepper: the value, then − and + side by side.
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = context.colors;
+    Widget button(String label, IconData icon, int? to) => SizedBox(
+      width: 46,
+      height: 32,
+      child: IconButton(
+        tooltip: label,
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        icon: Icon(icon),
+        onPressed: to == null ? null : () => onChanged(to),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$value',
+          style: TextStyle(
+            color: c.textMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: Space.s3),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.textMuted.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(Radii.md),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              button(
+                l.stepLess,
+                Icons.remove_rounded,
+                value > min ? value - 1 : null,
+              ),
+              SizedBox(
+                width: 1,
+                height: 18,
+                child: ColoredBox(color: c.border),
+              ),
+              button(
+                l.stepMore,
+                Icons.add_rounded,
+                value < max ? value + 1 : null,
+              ),
             ],
           ),
         ),

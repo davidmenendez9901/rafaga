@@ -548,4 +548,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get closeNotice => 'Cerrar aviso';
+
+  @override
+  String get navCompletedShort => 'Listas';
+
+  @override
+  String get navFailedShort => 'Fallidas';
+
+  @override
+  String get swipeHint =>
+      'Desliza una descarga hacia la izquierda para pausarla o quitarla.';
+
+  @override
+  String get openFile => 'Abrir';
+
+  @override
+  String get stepLess => 'Menos';
+
+  @override
+  String get stepMore => 'Más';
 }

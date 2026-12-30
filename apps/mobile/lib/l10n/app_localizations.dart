@@ -1030,6 +1030,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close notice'**
   String get closeNotice;
+
+  /// No description provided for @navCompletedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get navCompletedShort;
+
+  /// No description provided for @navFailedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get navFailedShort;
+
+  /// No description provided for @swipeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a download to the left to pause or remove it.'**
+  String get swipeHint;
+
+  /// No description provided for @openFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openFile;
+
+  /// No description provided for @stepLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer'**
+  String get stepLess;
+
+  /// No description provided for @stepMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get stepMore;
 }
 
 class _AppLocalizationsDelegate

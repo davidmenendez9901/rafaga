@@ -80,6 +80,7 @@ class DownloadTile extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final c = context.colors;
     final repo = ref.read(downloadsRepositoryProvider);
+    final files = ref.read(fileActionsProvider)(Theme.of(context).platform);
     final d = download;
     final running = d.status == DownloadStatus.downloading;
     final active = d.canPause;
@@ -188,21 +189,40 @@ class DownloadTile extends ConsumerWidget {
                   ],
                 ),
               ),
-              SizedBox(
-                width: 48,
-                child: d.status == DownloadStatus.completed
-                    ? null
-                    : IconButton(
-                        tooltip: active ? l.pause : l.resume,
-                        icon: Icon(
-                          active
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+              if (d.status == DownloadStatus.completed && files != null)
+                // iOS: a finished file opens in Quick Look (the redesign).
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.s3),
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+                      shape: const StadiumBorder(),
+                      foregroundColor: c.accent,
+                      backgroundColor: c.accent.withValues(alpha: 0.12),
+                    ),
+                    onPressed: d.filePath.isEmpty
+                        ? null
+                        : () => files.open(d.filePath),
+                    child: Text(l.openFile),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: 48,
+                  child: d.status == DownloadStatus.completed
+                      ? null
+                      : IconButton(
+                          tooltip: active ? l.pause : l.resume,
+                          icon: Icon(
+                            active
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          onPressed: () =>
+                              active ? repo.pause(d.id) : repo.resume(d.id),
                         ),
-                        onPressed: () =>
-                            active ? repo.pause(d.id) : repo.resume(d.id),
-                      ),
-              ),
+                ),
             ],
           ),
         ),

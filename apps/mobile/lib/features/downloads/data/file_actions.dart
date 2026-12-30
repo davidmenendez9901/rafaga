@@ -9,6 +9,9 @@ abstract interface class FileActions {
   /// The share sheet for [path] (AirDrop, Save to Photos, Open in…).
   Future<bool> share(String path);
 
+  /// Shows the file itself (Quick Look).
+  Future<bool> open(String path);
+
   /// Opens Files at Ráfaga's download folder.
   Future<bool> showDownloadsFolder();
 }
@@ -32,6 +35,9 @@ class IosFileActions implements FileActions {
 
   @override
   Future<bool> share(String path) => _call('share', path);
+
+  @override
+  Future<bool> open(String path) => _call('open', path);
 
   /// The folder `main` gives the engine: Documents/Ráfaga.
   @override

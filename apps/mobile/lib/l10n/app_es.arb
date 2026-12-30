@@ -155,5 +155,11 @@
   "awayBody": "{count, plural, =1{{name} sigue cuando vuelvas a abrir Ráfaga.} other{{count} descargas siguen cuando vuelvas a abrir Ráfaga.}}",
   "backBanner": "{count, plural, =1{Mientras estabas fuera, iOS pausó {name}. Ya sigue descargando.} other{Mientras estabas fuera, iOS pausó {count} descargas. Ya siguen descargando.}}",
   "backBannerWhy": "¿Por qué?",
-  "closeNotice": "Cerrar aviso"
+  "closeNotice": "Cerrar aviso",
+  "navCompletedShort": "Listas",
+  "navFailedShort": "Fallidas",
+  "swipeHint": "Desliza una descarga hacia la izquierda para pausarla o quitarla.",
+  "openFile": "Abrir",
+  "stepLess": "Menos",
+  "stepMore": "Más"
 }

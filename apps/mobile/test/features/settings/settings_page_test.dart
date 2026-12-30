@@ -82,4 +82,21 @@ void main() {
     expect(AppSettings.themeFromSaved(null), ThemeMode.system);
     expect(AppSettings.themeFromSaved('nonsense'), ThemeMode.system);
   });
+
+  testWidgets('on iOS the counts use steppers, not sliders', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    SettingsController.initial = const AppSettings(connections: 16);
+    await tester.pumpWidget(page());
+    expect(find.byType(Slider), findsNothing);
+    // At the maximum, "More" can't go further.
+    final more = find.ancestor(
+      of: find.byTooltip('More').first,
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(more.first).onPressed, isNull);
+    await tester.tap(find.byTooltip('Fewer').first);
+    await tester.pump();
+    expect(find.text('15'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

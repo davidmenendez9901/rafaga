@@ -264,5 +264,11 @@
     }
   },
   "backBannerWhy": "Why?",
-  "closeNotice": "Close notice"
+  "closeNotice": "Close notice",
+  "navCompletedShort": "Done",
+  "navFailedShort": "Failed",
+  "swipeHint": "Swipe a download to the left to pause or remove it.",
+  "openFile": "Open",
+  "stepLess": "Fewer",
+  "stepMore": "More"
 }
