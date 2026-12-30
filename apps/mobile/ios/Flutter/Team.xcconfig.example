@@ -1,0 +1,4 @@
+// Copy to Team.xcconfig (git-ignored) and put your Apple Developer team ID
+// (developer.apple.com › Membership details). Signing for a phone and
+// scripts/release-ios.sh use it; the project itself never names a team.
+DEVELOPMENT_TEAM = ABCDE12345

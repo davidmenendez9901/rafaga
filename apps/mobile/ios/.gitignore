@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# The author's Apple team (see Flutter/Team.xcconfig.example).
+Flutter/Team.xcconfig
