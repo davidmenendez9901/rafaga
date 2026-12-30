@@ -30,3 +30,23 @@ Stream<String> sharedTexts() {
   );
   return controller.stream;
 }
+
+const _inbox = MethodChannel('rafaga/inbox');
+
+/// iOS: links sent with "Share → Ráfaga" (the Share extension) since the
+/// last call, oldest first. They were confirmed there, so they are added
+/// as they are. Empty without the native side.
+Future<List<String>> takeSharedInbox() async {
+  try {
+    return await _inbox.invokeListMethod<String>('take') ?? const [];
+  } on MissingPluginException {
+    return const [];
+  } on PlatformException catch (e) {
+    debugPrint('inbox: $e');
+    return const [];
+  }
+}
+
+/// Where the Share extension's links come from on this platform.
+Future<List<String>> Function()? platformSharedInbox(TargetPlatform p) =>
+    p == TargetPlatform.iOS ? takeSharedInbox : null;

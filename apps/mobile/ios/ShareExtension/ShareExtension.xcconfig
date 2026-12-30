@@ -1,0 +1,3 @@
+// The app's version for the extension (App Store requires them equal);
+// not Rust.xcconfig: the extension does not link the engine.
+#include "../Flutter/Generated.xcconfig"

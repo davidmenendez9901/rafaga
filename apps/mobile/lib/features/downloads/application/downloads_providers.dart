@@ -35,6 +35,12 @@ AwayNotices? Function(TargetPlatform) awayNotices(Ref ref) =>
 @Riverpod(keepAlive: true)
 Stream<String> Function() sharedTextSource(Ref ref) => sharedTexts;
 
+/// iOS: links from the Share extension (tests override it).
+@Riverpod(keepAlive: true)
+Future<List<String>> Function()? Function(TargetPlatform) sharedInbox(
+  Ref ref,
+) => platformSharedInbox;
+
 /// The notification center's history and whether any of it is new since
 /// the user last looked. Refreshed whenever the list changes, which is when
 /// the engine records a notice.

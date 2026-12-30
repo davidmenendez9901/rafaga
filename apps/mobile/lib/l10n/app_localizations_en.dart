@@ -622,4 +622,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bgSheetOk => 'Got it';
+
+  @override
+  String sharedAdded(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count downloads added from Share',
+      one: 'Added from Share: $name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sharedAddFailed(String link) {
+    return 'Couldn\'t add $link';
+  }
 }

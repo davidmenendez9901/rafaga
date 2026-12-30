@@ -44,6 +44,14 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RafagaFiles") {
       FilesChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RafagaInbox") {
+      // Links from the Share extension (`SharedInbox`), taken by Dart.
+      let channel = FlutterMethodChannel(
+        name: "rafaga/inbox", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        call.method == "take" ? result(SharedInbox.take()) : result(FlutterMethodNotImplemented)
+      }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RafagaAway") {
       AwayChannel.register(with: registrar)
     }

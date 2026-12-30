@@ -264,6 +264,62 @@ final class SharedTextSourceProvider
 
 String _$sharedTextSourceHash() => r'ebc8d62986816e3da3dae8396fc5919f676b5a01';
 
+/// iOS: links from the Share extension (tests override it).
+
+@ProviderFor(sharedInbox)
+final sharedInboxProvider = SharedInboxProvider._();
+
+/// iOS: links from the Share extension (tests override it).
+
+final class SharedInboxProvider
+    extends
+        $FunctionalProvider<
+          Future<List<String>> Function()? Function(TargetPlatform),
+          Future<List<String>> Function()? Function(TargetPlatform),
+          Future<List<String>> Function()? Function(TargetPlatform)
+        >
+    with $Provider<Future<List<String>> Function()? Function(TargetPlatform)> {
+  /// iOS: links from the Share extension (tests override it).
+  SharedInboxProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sharedInboxProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sharedInboxHash();
+
+  @$internal
+  @override
+  $ProviderElement<Future<List<String>> Function()? Function(TargetPlatform)>
+  $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+
+  @override
+  Future<List<String>> Function()? Function(TargetPlatform) create(Ref ref) {
+    return sharedInbox(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(
+    Future<List<String>> Function()? Function(TargetPlatform) value,
+  ) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<
+            Future<List<String>> Function()? Function(TargetPlatform)
+          >(value),
+    );
+  }
+}
+
+String _$sharedInboxHash() => r'68a92f1658527ecb20b14c5f5dc62dd50081a039';
+
 /// The notification center's history and whether any of it is new since
 /// the user last looked. Refreshed whenever the list changes, which is when
 /// the engine records a notice.

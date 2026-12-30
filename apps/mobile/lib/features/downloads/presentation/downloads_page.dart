@@ -87,6 +87,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
       if (!mounted) return;
       _actions = _away?.actions.listen((_) => _takeAction());
       _takeAction();
+      _drainInbox();
     });
   }
 
@@ -164,6 +165,8 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
     if (away == null) return;
     final back = await away.back();
     if (!mounted || back == null) return;
+    // After the take-back, so new downloads don't race the handed-off ones.
+    unawaited(_drainInbox());
     final left = _leftRunning;
     _leftRunning = const [];
     if (left.isEmpty) return;
@@ -171,6 +174,35 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
       _back = left;
       _backBytes = back.bytes;
     });
+  }
+
+  /// iOS: adds the links sent with "Share → Ráfaga" while the app was away.
+  Future<void> _drainInbox() async {
+    final take = ref.read(sharedInboxProvider)(Theme.of(context).platform);
+    if (take == null) return;
+    final links = await take();
+    if (!mounted || links.isEmpty) return;
+    final repo = ref.read(downloadsRepositoryProvider);
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    var added = 0;
+    for (final link in links) {
+      try {
+        await repo.add(link);
+        added++;
+      } catch (_) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.sharedAddFailed(link))),
+        );
+      }
+    }
+    if (added == 0) return;
+    final uri = Uri.tryParse(links.first);
+    final name =
+        uri == null || uri.pathSegments.isEmpty || uri.pathSegments.last.isEmpty
+        ? (uri?.host ?? links.first)
+        : uri.pathSegments.last;
+    messenger.showSnackBar(SnackBar(content: Text(l.sharedAdded(added, name))));
   }
 
   /// Open or Retry from a notification: the download's detail screen.

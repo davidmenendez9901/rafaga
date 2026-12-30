@@ -1144,6 +1144,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Got it'**
   String get bgSheetOk;
+
+  /// No description provided for @sharedAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added from Share: {name}} other{{count} downloads added from Share}}'**
+  String sharedAdded(int count, String name);
+
+  /// No description provided for @sharedAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add {link}'**
+  String sharedAddFailed(String link);
 }
 
 class _AppLocalizationsDelegate

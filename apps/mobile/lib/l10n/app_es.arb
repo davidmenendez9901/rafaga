@@ -174,5 +174,7 @@
   "bgSheetOpen": "Con Ráfaga abierta, cada archivo usa hasta 16 conexiones: la máxima velocidad.",
   "bgSheetAway": "Al salir o bloquear el iPhone, iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide.",
   "bgSheetBack": "Al volver, Ráfaga continúa desde donde iba, otra vez a toda velocidad.",
-  "bgSheetOk": "Entendido"
+  "bgSheetOk": "Entendido",
+  "sharedAdded": "{count, plural, =1{Añadida desde Compartir: {name}} other{{count} descargas añadidas desde Compartir}}",
+  "sharedAddFailed": "No se pudo añadir {link}"
 }

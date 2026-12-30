@@ -320,5 +320,24 @@
         "type": "String"
       }
     }
+  },
+  "sharedAdded": "{count, plural, =1{Added from Share: {name}} other{{count} downloads added from Share}}",
+  "sharedAddFailed": "Couldn't add {link}",
+  "@sharedAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@sharedAddFailed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -47,6 +47,17 @@ class FakeAway implements AwayNotices {
   Stream<void> get actions => const Stream.empty();
 }
 
+/// Links "shared" with the Share extension, taken once.
+final inbox = <String>[];
+
+extension on List<String> {
+  List<String> splice() {
+    final all = [...this];
+    clear();
+    return all;
+  }
+}
+
 Future<void> pump(
   WidgetTester tester,
   FakeAway away,
@@ -64,6 +75,9 @@ Future<void> pump(
         sharedTextSourceProvider.overrideWithValue(() => const Stream.empty()),
         awayNoticesProvider.overrideWithValue(
           (p) => p == TargetPlatform.iOS ? away : null,
+        ),
+        sharedInboxProvider.overrideWithValue(
+          (p) => p == TargetPlatform.iOS ? () async => inbox.splice() : null,
         ),
       ],
       child: const RafagaApp(),
@@ -218,6 +232,22 @@ void main() {
     await openAndCloseAddSheet();
     expect(find.text('Your downloads go on when you leave'), findsNothing);
     expect(away.calls, ['ask']);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('links from the Share extension are added on opening', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    inbox.add('https://example.com/shared.iso');
+    await pump(tester, FakeAway(), const [_done]);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Added from Share: shared.iso'), findsOne);
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    final list = await scope.read(downloadsRepositoryProvider).watch().first;
+    expect(list.map((d) => d.fileName), contains('shared.iso'));
     debugDefaultTargetPlatformOverride = null;
   });
 }
