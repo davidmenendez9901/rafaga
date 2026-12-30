@@ -102,8 +102,9 @@ you choose on Android, and to Files › On My iPhone › Ráfaga on iPhone.
 
 - Remove a download to delete what Ráfaga stored about it (and, if you
   choose, the file).
-- Delete the folders above to erase everything Ráfaga stored. Uninstalling
-  the app does not delete them.
+- On a computer, delete the folders above to erase everything Ráfaga stored;
+  uninstalling the app does not delete them. On a phone, uninstalling the app
+  erases its storage.
 - Turn off "Check for updates automatically" in Settings.
 
 ## Contact
@@ -220,8 +221,9 @@ En mi iPhone › Ráfaga en el iPhone.
 
 - Quita una descarga para borrar lo que Ráfaga guardó de ella (y, si
   quieres, el archivo).
-- Borra las carpetas indicadas arriba para eliminar todo lo que Ráfaga guardó.
-  Desinstalar la app no las borra.
+- En un ordenador, borra las carpetas indicadas arriba para eliminar todo lo
+  que Ráfaga guardó; desinstalar la app no las borra. En el móvil, desinstalar
+  la app borra su almacenamiento.
 - Desactiva "Buscar actualizaciones automáticamente" en Ajustes.
 
 ## Contacto
