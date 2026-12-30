@@ -125,6 +125,7 @@ Download _toDownload(engine.EngineDownload d) => Download(
   id: d.id,
   url: d.url,
   fileName: d.fileName,
+  filePath: d.filePath,
   totalSize: d.totalSize,
   downloaded: d.downloaded,
   status: switch (d.state) {

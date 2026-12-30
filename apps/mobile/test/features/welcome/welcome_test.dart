@@ -65,16 +65,16 @@ void main() {
     expect(find.text('Get started'), findsNothing);
     await tester.tap(find.byTooltip('Settings'));
     await settle(tester);
-    await tester.ensureVisible(find.text('Ráfaga on iPhone'));
+    await tester.ensureVisible(find.text("What's different on iPhone"));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ráfaga on iPhone'));
+    await tester.tap(find.text("What's different on iPhone"));
     await settle(tester);
     expect(find.text('Your files, in the Files app'), findsOneWidget);
     // An ordinary screen there: back, no "Get started".
     expect(find.text('Get started'), findsNothing);
     await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
-    expect(find.text('Ráfaga on iPhone'), findsOneWidget);
+    expect(find.text("What's different on iPhone"), findsOneWidget);
     expect(saved, isEmpty);
     debugDefaultTargetPlatformOverride = null;
   });

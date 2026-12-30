@@ -6,6 +6,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/surface_card.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../backup/presentation/backup_tiles.dart';
+import '../../downloads/application/downloads_providers.dart';
 import '../application/settings_controller.dart';
 import '../../../app/widgets/side_insets.dart';
 
@@ -17,6 +18,7 @@ class SettingsPage extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final s = ref.watch(settingsControllerProvider);
     final c = ref.read(settingsControllerProvider.notifier);
+    final files = ref.read(fileActionsProvider)(Theme.of(context).platform);
     return Scaffold(
       appBar: AppBar(title: Text(l.settings)),
       body: SideInsets(
@@ -143,12 +145,29 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ],
             ]),
+            if (files != null)
+              _Section(l.sectionFiles, [
+                ListTile(
+                  leading: const Icon(Icons.folder_open_outlined),
+                  title: Text(l.openFolderInFiles),
+                  subtitle: Text(l.filesHint),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    if (!await files.showDownloadsFolder() &&
+                        context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l.filesCantOpen)),
+                      );
+                    }
+                  },
+                ),
+              ]),
             _Section(l.sectionBackup, backupTiles(context, ref)),
             _Section(l.sectionInfo, [
               if (Theme.of(context).platform == TargetPlatform.iOS)
                 ListTile(
                   leading: const Icon(Icons.phone_iphone),
-                  title: Text(l.welcomeTitle),
+                  title: Text(l.welcomeSettingsTile),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.go('/settings/iphone'),
                 ),

@@ -106,6 +106,59 @@ final class DownloadsProvider
 
 String _$downloadsHash() => r'a10d6977a5aaf149e6fae65b1d1b66a187033d08';
 
+/// Files and the share sheet for this platform (tests override it).
+
+@ProviderFor(fileActions)
+final fileActionsProvider = FileActionsProvider._();
+
+/// Files and the share sheet for this platform (tests override it).
+
+final class FileActionsProvider
+    extends
+        $FunctionalProvider<
+          FileActions? Function(TargetPlatform),
+          FileActions? Function(TargetPlatform),
+          FileActions? Function(TargetPlatform)
+        >
+    with $Provider<FileActions? Function(TargetPlatform)> {
+  /// Files and the share sheet for this platform (tests override it).
+  FileActionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'fileActionsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$fileActionsHash();
+
+  @$internal
+  @override
+  $ProviderElement<FileActions? Function(TargetPlatform)> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  FileActions? Function(TargetPlatform) create(Ref ref) {
+    return fileActions(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FileActions? Function(TargetPlatform) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<FileActions? Function(TargetPlatform)>(value),
+    );
+  }
+}
+
+String _$fileActionsHash() => r'04789398935e8c604f7a07cd601ab9b36c476918';
+
 /// Text shared from other apps, for the add sheet (tests override it).
 
 @ProviderFor(sharedTextSource)

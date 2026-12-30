@@ -952,6 +952,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can see this again in Settings.'**
   String get welcomeAgainHint;
+
+  /// No description provided for @showInFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in Files'**
+  String get showInFiles;
+
+  /// No description provided for @shareFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareFile;
+
+  /// No description provided for @filesCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open Files.'**
+  String get filesCantOpen;
+
+  /// No description provided for @shareCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the file.'**
+  String get shareCantOpen;
+
+  /// No description provided for @sectionFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get sectionFiles;
+
+  /// No description provided for @openFolderInFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder in Files'**
+  String get openFolderInFiles;
+
+  /// No description provided for @filesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads are in Files › On My iPhone › Ráfaga.'**
+  String get filesHint;
+
+  /// No description provided for @welcomeSettingsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s different on iPhone'**
+  String get welcomeSettingsTile;
 }
 
 class _AppLocalizationsDelegate

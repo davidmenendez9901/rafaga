@@ -619,6 +619,7 @@ impl SseDecode for crate::api::EngineDownload {
         let mut var_id = <i64>::sse_decode(deserializer);
         let mut var_url = <String>::sse_decode(deserializer);
         let mut var_fileName = <String>::sse_decode(deserializer);
+        let mut var_filePath = <String>::sse_decode(deserializer);
         let mut var_totalSize = <Option<i64>>::sse_decode(deserializer);
         let mut var_downloaded = <i64>::sse_decode(deserializer);
         let mut var_state = <crate::api::EngineState>::sse_decode(deserializer);
@@ -629,6 +630,7 @@ impl SseDecode for crate::api::EngineDownload {
             id: var_id,
             url: var_url,
             file_name: var_fileName,
+            file_path: var_filePath,
             total_size: var_totalSize,
             downloaded: var_downloaded,
             state: var_state,
@@ -848,6 +850,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::EngineDownload {
             self.id.into_into_dart().into_dart(),
             self.url.into_into_dart().into_dart(),
             self.file_name.into_into_dart().into_dart(),
+            self.file_path.into_into_dart().into_dart(),
             self.total_size.into_into_dart().into_dart(),
             self.downloaded.into_into_dart().into_dart(),
             self.state.into_into_dart().into_dart(),
@@ -941,6 +944,7 @@ impl SseEncode for crate::api::EngineDownload {
         <i64>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.url, serializer);
         <String>::sse_encode(self.file_name, serializer);
+        <String>::sse_encode(self.file_path, serializer);
         <Option<i64>>::sse_encode(self.total_size, serializer);
         <i64>::sse_encode(self.downloaded, serializer);
         <crate::api::EngineState>::sse_encode(self.state, serializer);

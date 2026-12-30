@@ -14,6 +14,9 @@ abstract class Download with _$Download {
     required int id,
     required String url,
     required String fileName,
+
+    /// Where the file is on disk; empty where unknown (tests).
+    @Default('') String filePath,
     int? totalSize,
     @Default(0) int downloaded,
     @Default(DownloadStatus.queued) DownloadStatus status,

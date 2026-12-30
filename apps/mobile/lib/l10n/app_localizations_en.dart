@@ -481,4 +481,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeAgainHint => 'You can see this again in Settings.';
+
+  @override
+  String get showInFiles => 'Show in Files';
+
+  @override
+  String get shareFile => 'Share';
+
+  @override
+  String get filesCantOpen => 'Couldn\'t open Files.';
+
+  @override
+  String get shareCantOpen => 'Couldn\'t share the file.';
+
+  @override
+  String get sectionFiles => 'Files';
+
+  @override
+  String get openFolderInFiles => 'Open folder in Files';
+
+  @override
+  String get filesHint =>
+      'Your downloads are in Files › On My iPhone › Ráfaga.';
+
+  @override
+  String get welcomeSettingsTile => 'What\'s different on iPhone';
 }

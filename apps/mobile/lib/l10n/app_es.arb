@@ -142,5 +142,13 @@
   "welcomeFilesTitle": "Tus archivos, en la app Archivos",
   "welcomeFilesBody": "En mi iPhone › Ráfaga, en lugar de una carpeta Descargas común.",
   "welcomeStart": "Empezar",
-  "welcomeAgainHint": "Puedes volver a verlo en Ajustes."
+  "welcomeAgainHint": "Puedes volver a verlo en Ajustes.",
+  "showInFiles": "Mostrar en Archivos",
+  "shareFile": "Compartir",
+  "filesCantOpen": "No se pudo abrir Archivos.",
+  "shareCantOpen": "No se pudo compartir el archivo.",
+  "sectionFiles": "Archivos",
+  "openFolderInFiles": "Abrir carpeta en Archivos",
+  "filesHint": "Tus descargas están en Archivos › En mi iPhone › Ráfaga.",
+  "welcomeSettingsTile": "Qué cambia en iPhone"
 }

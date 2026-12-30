@@ -630,18 +630,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EngineDownload dco_decode_engine_download(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return EngineDownload(
       id: dco_decode_i_64(arr[0]),
       url: dco_decode_String(arr[1]),
       fileName: dco_decode_String(arr[2]),
-      totalSize: dco_decode_opt_box_autoadd_i_64(arr[3]),
-      downloaded: dco_decode_i_64(arr[4]),
-      state: dco_decode_engine_state(arr[5]),
-      error: dco_decode_opt_String(arr[6]),
-      speed: dco_decode_i_64(arr[7]),
-      segments: dco_decode_list_prim_f_32_strict(arr[8]),
+      filePath: dco_decode_String(arr[3]),
+      totalSize: dco_decode_opt_box_autoadd_i_64(arr[4]),
+      downloaded: dco_decode_i_64(arr[5]),
+      state: dco_decode_engine_state(arr[6]),
+      error: dco_decode_opt_String(arr[7]),
+      speed: dco_decode_i_64(arr[8]),
+      segments: dco_decode_list_prim_f_32_strict(arr[9]),
     );
   }
 
@@ -785,6 +786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_i_64(deserializer);
     var var_url = sse_decode_String(deserializer);
     var var_fileName = sse_decode_String(deserializer);
+    var var_filePath = sse_decode_String(deserializer);
     var var_totalSize = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_downloaded = sse_decode_i_64(deserializer);
     var var_state = sse_decode_engine_state(deserializer);
@@ -795,6 +797,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       id: var_id,
       url: var_url,
       fileName: var_fileName,
+      filePath: var_filePath,
       totalSize: var_totalSize,
       downloaded: var_downloaded,
       state: var_state,
@@ -994,6 +997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.id, serializer);
     sse_encode_String(self.url, serializer);
     sse_encode_String(self.fileName, serializer);
+    sse_encode_String(self.filePath, serializer);
     sse_encode_opt_box_autoadd_i_64(self.totalSize, serializer);
     sse_encode_i_64(self.downloaded, serializer);
     sse_encode_engine_state(self.state, serializer);

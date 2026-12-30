@@ -36,6 +36,9 @@ pub struct EngineDownload {
     pub id: i64,
     pub url: String,
     pub file_name: String,
+    /// Where the file is (or will be) on disk: Files and the share sheet
+    /// on iOS.
+    pub file_path: String,
     pub total_size: Option<i64>,
     pub downloaded: i64,
     pub state: EngineState,
@@ -56,6 +59,7 @@ impl From<DownloadItem> for EngineDownload {
             id: d.id,
             url: d.url,
             file_name: d.file_name,
+            file_path: d.file_path,
             total_size: d.total_size.map(to_i64),
             downloaded: to_i64(d.downloaded),
             state: d.state.into(),

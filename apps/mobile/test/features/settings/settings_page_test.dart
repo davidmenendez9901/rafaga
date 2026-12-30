@@ -39,6 +39,7 @@ void main() {
     await tester.pumpWidget(page());
     expect(find.text('NETWORK'), findsNothing);
     expect(find.text('Background downloads'), findsNothing);
+    await tester.scrollUntilVisible(find.text('About Ráfaga'), 100);
     expect(find.text('About Ráfaga'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });

@@ -80,6 +80,10 @@ class EngineDownload {
   final PlatformInt64 id;
   final String url;
   final String fileName;
+
+  /// Where the file is (or will be) on disk: Files and the share sheet
+  /// on iOS.
+  final String filePath;
   final PlatformInt64? totalSize;
   final PlatformInt64 downloaded;
   final EngineState state;
@@ -95,6 +99,7 @@ class EngineDownload {
     required this.id,
     required this.url,
     required this.fileName,
+    required this.filePath,
     this.totalSize,
     required this.downloaded,
     required this.state,
@@ -108,6 +113,7 @@ class EngineDownload {
       id.hashCode ^
       url.hashCode ^
       fileName.hashCode ^
+      filePath.hashCode ^
       totalSize.hashCode ^
       downloaded.hashCode ^
       state.hashCode ^
@@ -123,6 +129,7 @@ class EngineDownload {
           id == other.id &&
           url == other.url &&
           fileName == other.fileName &&
+          filePath == other.filePath &&
           totalSize == other.totalSize &&
           downloaded == other.downloaded &&
           state == other.state &&

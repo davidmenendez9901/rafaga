@@ -231,5 +231,13 @@
   "welcomeFilesTitle": "Your files, in the Files app",
   "welcomeFilesBody": "On My iPhone › Ráfaga, instead of a shared Downloads folder.",
   "welcomeStart": "Get started",
-  "welcomeAgainHint": "You can see this again in Settings."
+  "welcomeAgainHint": "You can see this again in Settings.",
+  "showInFiles": "Show in Files",
+  "shareFile": "Share",
+  "filesCantOpen": "Couldn't open Files.",
+  "shareCantOpen": "Couldn't share the file.",
+  "sectionFiles": "Files",
+  "openFolderInFiles": "Open folder in Files",
+  "filesHint": "Your downloads are in Files › On My iPhone › Ráfaga.",
+  "welcomeSettingsTile": "What's different on iPhone"
 }

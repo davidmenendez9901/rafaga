@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/bridge_downloads_repository.dart';
+import '../data/file_actions.dart';
 import '../data/shared_links.dart';
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
@@ -17,6 +19,11 @@ DownloadsRepository downloadsRepository(Ref ref) => BridgeDownloadsRepository();
 @riverpod
 Stream<List<Download>> downloads(Ref ref) =>
     ref.watch(downloadsRepositoryProvider).watch();
+
+/// Files and the share sheet for this platform (tests override it).
+@Riverpod(keepAlive: true)
+FileActions? Function(TargetPlatform) fileActions(Ref ref) =>
+    platformFileActions;
 
 /// Text shared from other apps, for the add sheet (tests override it).
 @Riverpod(keepAlive: true)
