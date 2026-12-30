@@ -197,6 +197,8 @@ struct Open {
     /// stored).
     paths: Vec<Option<PathBuf>>,
     files: HashMap<usize, (Arc<File>, u64)>,
+    /// Deleted with the torrent: never opened (so never created) again.
+    removed: HashSet<usize>,
     tick: u64,
 }
 
@@ -228,6 +230,7 @@ impl FilePool {
     pub(crate) fn reset(&self, paths: Vec<Option<PathBuf>>) {
         let mut open = self.lock();
         open.files.clear();
+        open.removed.clear();
         if open.paths.len() != paths.len() {
             open.paths = paths;
         }
@@ -277,6 +280,8 @@ impl FilePool {
         let Some(path) = open.paths.get(id).context("no such file")?.clone() else {
             return Ok(None);
         };
+        // librqbit may still be checking or sharing a torrent it deletes.
+        anyhow::ensure!(!open.removed.contains(&id), "{path:?} was deleted");
         open.tick += 1;
         let tick = open.tick;
         if let Some((file, used)) = open.files.get_mut(&id) {
@@ -320,10 +325,17 @@ impl FilePool {
         })
     }
 
-    /// Closes file `id` (before deleting it, or before another program opens
-    /// it: Windows refuses both while it is open for writing).
+    /// Closes file `id` (before another program opens it: Windows refuses that
+    /// while it is open for writing).
     pub(crate) fn close(&self, id: usize) {
         self.lock().files.remove(&id);
+    }
+
+    /// Closes file `id` for good, before deleting it.
+    pub(crate) fn mark_removed(&self, id: usize) {
+        let mut open = self.lock();
+        open.files.remove(&id);
+        open.removed.insert(id);
     }
 
     #[cfg(test)]
@@ -362,7 +374,7 @@ impl TorrentStorage for SplitStorage {
         let Some(path) = self.files.path(file_id)? else {
             return Ok(());
         };
-        self.files.close(file_id);
+        self.files.mark_removed(file_id);
         match std::fs::remove_file(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             r => r?,
@@ -498,6 +510,28 @@ mod tests {
         assert!(pool.get(200).unwrap().is_none(), "padding is never opened");
         pool.close(3);
         std::fs::remove_file(dir.path().join("s3/e3.bin")).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_file_is_not_created_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("e1.mkv");
+        let paths = vec![Some(path.clone())];
+        let storage = SplitStorage {
+            output: dir.path().into(),
+            parts: dir.path().join("parts"),
+            files: Arc::new(FilePool::new(paths.clone())),
+        };
+        storage.pwrite_all(0, 0, b"abc").unwrap();
+        storage.remove_file(0, Path::new("e1.mkv")).unwrap();
+        // The check that runs when a torrent is added may still be reading.
+        assert!(storage.pread_exact(0, 0, &mut [0; 3]).is_err());
+        assert!(storage.ensure_file_length(0, 3).is_err());
+        assert!(!path.exists());
+        // Added again: it can be downloaded again.
+        storage.files.reset(paths);
+        storage.pwrite_all(0, 0, b"abc").unwrap();
+        assert!(path.exists());
     }
 
     #[test]

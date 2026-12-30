@@ -609,6 +609,17 @@ impl Inner {
         self.start_coordinator(&session, &limits.global);
         let mut handle = match self.managed(&record.info_hash) {
             Some(h) if self.applied_own(&record.info_hash) == Some(own) => {
+                if h.is_paused() {
+                    // librqbit forgets a piece whose hash was being checked
+                    // when the torrent was paused: neither had nor queued,
+                    // it is never asked for again and the download hangs.
+                    // Selecting files queues every piece they still miss,
+                    // but only for files that were not selected.
+                    session
+                        .update_only_files(&h, &HashSet::new())
+                        .await
+                        .map_err(err)?;
+                }
                 session.update_only_files(&h, &asked).await.map_err(err)?;
                 if h.is_paused() {
                     session.unpause(&h).await.map_err(err)?;

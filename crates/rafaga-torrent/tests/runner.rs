@@ -398,3 +398,41 @@ async fn retry_after_an_error_adds_the_torrent_again() {
         assert!(same(&blocker.join(name), &seed.root.join(name)));
     }
 }
+
+/// A pause while librqbit checks a finished piece used to lose that piece:
+/// the resumed download never completed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn completes_after_many_pauses() {
+    let seed = seed().await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let m = manager(runner(data.path(), &seed));
+    let mut rx = m.engine().subscribe();
+    let id = m
+        .add_torrent(&whole_torrent(&seed, out.path()), false)
+        .unwrap();
+    // 4.2 MB at 2 MiB/s: a 256 KiB piece is checked every 125 ms.
+    m.engine().set_download_limit(id, 2 * 1024 * 1024).unwrap();
+    for i in 0..12 {
+        m.start(id).unwrap();
+        tokio::time::sleep(Duration::from_millis(110 + i * 7)).await;
+        if m.get(id).unwrap().status == Status::Completed {
+            break;
+        }
+        m.pause(id).await.unwrap();
+    }
+    if m.get(id).unwrap().status != Status::Completed {
+        m.start(id).unwrap();
+        wait_for(
+            &mut rx,
+            |e| matches!(e, Event::Completed { id: i, .. } if *i == id),
+        )
+        .await;
+    }
+    for (name, _) in FILES {
+        assert!(
+            same(&out.path().join("pack").join(name), &seed.root.join(name)),
+            "{name}"
+        );
+    }
+}
