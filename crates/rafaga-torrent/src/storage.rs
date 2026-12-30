@@ -61,6 +61,50 @@ impl SplitStorageFactory {
     }
 }
 
+/// A file's path inside the torrent, as used on disk. librqbit refuses `..`
+/// and separators inside names, which is enough elsewhere.
+#[cfg(not(windows))]
+pub(crate) fn safe_path(relative: &Path) -> PathBuf {
+    relative.to_path_buf()
+}
+
+/// On Windows, `C:` leaves the folder it is joined to, `.. ` is read as
+/// `..`, `a:b` is a stream of `a`, and `?` or `NUL` cannot be files. Valid
+/// names stay as they are.
+#[cfg(windows)]
+pub(crate) fn safe_path(relative: &Path) -> PathBuf {
+    use std::path::Component;
+    relative
+        .components()
+        .filter(|c| !matches!(c, Component::RootDir | Component::CurDir))
+        .map(|c| safe_name(&c.as_os_str().to_string_lossy()))
+        .collect()
+}
+
+#[cfg(windows)]
+fn safe_name(name: &str) -> String {
+    let clean: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let clean = clean.trim_end_matches(['.', ' ']);
+    let stem = clean.split('.').next().unwrap_or("").trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let device = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
+        || (["COM", "LPT"].iter().any(|d| stem.starts_with(d))
+            && stem.len() == 4
+            && stem.ends_with(|c: char| c.is_ascii_digit()));
+    if clean.is_empty() || device {
+        format!("_{clean}")
+    } else {
+        clean.to_owned()
+    }
+}
+
 /// Where file `index` lives: in the download folder when selected, else in
 /// the torrent's parts folder.
 pub(crate) fn file_path(
@@ -86,11 +130,19 @@ pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    if std::fs::rename(from, to).is_err() {
-        std::fs::copy(from, to)?;
-        std::fs::remove_file(from)?;
+    match std::fs::rename(from, to) {
+        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
+            let copied = std::fs::copy(from, to).and_then(|_| std::fs::remove_file(from));
+            if copied.is_err() {
+                // `from` stays the file; do not leave a second copy.
+                let _ = std::fs::remove_file(to);
+            }
+            copied
+        }
+        // Anything else (on Windows, a player has the file open) would fail
+        // after a copy too, and that copy can be gigabytes.
+        r => r,
     }
-    Ok(())
 }
 
 impl StorageFactory for SplitStorageFactory {
@@ -105,7 +157,7 @@ impl StorageFactory for SplitStorageFactory {
             .file_infos
             .iter()
             .enumerate()
-            .map(|(i, f)| self.path(i, &f.relative_filename, f.attrs.padding))
+            .map(|(i, f)| self.path(i, &safe_path(&f.relative_filename), f.attrs.padding))
             .collect();
         self.pool.reset(paths);
         Ok(SplitStorage {
@@ -258,8 +310,18 @@ impl FilePool {
         Ok(Some(file))
     }
 
-    /// Closes file `id` (before deleting it: Windows refuses to delete an
-    /// open file).
+    /// Like [`get`](Self::get), but falls back to a read-only handle (not
+    /// kept) when the file cannot be opened for writing: on Windows, while a
+    /// program that does not share writing has it open.
+    fn get_to_read(&self, id: usize) -> anyhow::Result<Option<Arc<File>>> {
+        self.get(id).or_else(|e| match self.path(id)? {
+            Some(path) => File::open(path).map(|f| Some(Arc::new(f))).map_err(|_| e),
+            None => Err(e),
+        })
+    }
+
+    /// Closes file `id` (before deleting it, or before another program opens
+    /// it: Windows refuses both while it is open for writing).
     pub(crate) fn close(&self, id: usize) {
         self.lock().files.remove(&id);
     }
@@ -280,7 +342,7 @@ impl TorrentStorage for SplitStorage {
     }
 
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
-        match self.files.get(file_id)? {
+        match self.files.get_to_read(file_id)? {
             Some(f) => read_at(&f, offset, buf),
             None => {
                 buf.fill(0);
@@ -313,7 +375,7 @@ impl TorrentStorage for SplitStorage {
     }
 
     fn remove_directory_if_empty(&self, path: &Path) -> anyhow::Result<()> {
-        let path = self.output.join(path);
+        let path = self.output.join(safe_path(path));
         if !path.is_dir() {
             anyhow::bail!("cannot remove dir: {path:?} is not a directory")
         }
@@ -460,6 +522,39 @@ mod tests {
         let fresh = FilePool::with_capacity(vec![Some(dir.path().join("none"))], 4);
         fresh.relocate(0, dir.path().join("moved")).unwrap();
         assert_eq!(fresh.path(0).unwrap(), Some(dir.path().join("moved")));
+    }
+
+    /// A program that reads a file without sharing writing (many do).
+    #[cfg(windows)]
+    #[test]
+    fn a_file_open_in_another_program_is_still_read_and_never_copied() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let dir = tempfile::tempdir().unwrap();
+        let shown = dir.path().join("dl/e1.mkv");
+        let part = dir.path().join("parts/abc/0");
+        let pool = FilePool::with_capacity(vec![Some(shown.clone())], 4);
+        write_at(&pool.get(0).unwrap().unwrap(), 0, b"abc").unwrap();
+        let open = || {
+            OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&shown)
+        };
+        assert!(open().is_err(), "we still have it open for writing");
+        pool.close(0);
+        let player = open().unwrap();
+        assert!(pool.get(0).is_err());
+        let mut buf = [0; 3];
+        read_at(&pool.get_to_read(0).unwrap().unwrap(), 0, &mut buf).unwrap();
+        assert_eq!(&buf, b"abc");
+        // Skipping it fails and leaves everything as it was.
+        assert!(pool.relocate(0, part.clone()).is_err());
+        assert!(!part.exists(), "copy left behind");
+        assert_eq!(pool.path(0).unwrap(), Some(shown.clone()));
+        drop(player);
+        pool.relocate(0, part.clone()).unwrap();
+        assert_eq!(std::fs::read(&part).unwrap(), b"abc");
     }
 
     #[test]

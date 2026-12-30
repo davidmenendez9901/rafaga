@@ -16,6 +16,11 @@ pub fn stream_path(file: &Path) -> PathBuf {
     p.into()
 }
 
+/// Whether the file already has the mark.
+pub fn is_marked(file: &Path) -> bool {
+    std::fs::metadata(stream_path(file)).is_ok()
+}
+
 /// Marks `path`, or every file under it when it is a folder (torrents).
 /// Goes on after a failure and returns the first one: drives without
 /// streams (FAT32, exFAT) cannot hold the mark.
@@ -53,7 +58,9 @@ mod tests {
         for f in &files {
             std::fs::write(f, b"content").unwrap();
         }
+        assert!(!is_marked(&files[0]));
         mark(dir.path()).unwrap();
+        assert!(is_marked(&files[0]));
         for f in &files {
             assert_eq!(std::fs::read(f).unwrap(), b"content");
             assert_eq!(

@@ -415,6 +415,17 @@ pub fn open_torrent_file(
         if !path.exists() {
             return Err("the file is not there".into());
         }
+        // The whole torrent is marked when it completes; this file can be
+        // opened before that.
+        #[cfg(windows)]
+        if state
+            .manager
+            .get(id)
+            .is_ok_and(|d| d.status != rafaga_core::db::Status::Completed)
+            && !rafaga_winsys::motw::is_marked(&path)
+        {
+            crate::platform::mark_quarantined(&path);
+        }
         if reveal {
             app.opener().reveal_item_in_dir(path).map_err(err)
         } else {

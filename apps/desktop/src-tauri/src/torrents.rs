@@ -380,7 +380,8 @@ mod enabled {
             Ok(())
         }
 
-        /// Where a selected file of the torrent is on disk.
+        /// Where a selected file of the torrent is on disk, closed so that
+        /// another program can open it.
         pub fn file_path(
             &self,
             manager: &Manager,
@@ -400,6 +401,7 @@ mod enabled {
                 return Err("this file is skipped".into());
             }
             let dir = d.file_path.parent().ok_or("no download folder")?;
+            self.runner.release_file(&record.info_hash, index);
             Ok(info.output_folder(dir).join(relative))
         }
 
