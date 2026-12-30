@@ -440,4 +440,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateDownloadFailed => 'Could not download the update';
+
+  @override
+  String get welcomeTitle => 'Ráfaga on iPhone';
+
+  @override
+  String get welcomeIntro =>
+      'Almost everything works as on Android and on your computer. Here is what changes:';
+
+  @override
+  String get welcomeSpeedTitle => 'Full speed with the app open';
+
+  @override
+  String get welcomeSpeedBody =>
+      'Up to 16 connections per file while Ráfaga is on screen.';
+
+  @override
+  String get welcomeAwayTitle => 'Downloads wait while you\'re away';
+
+  @override
+  String get welcomeAwayBody =>
+      'iOS doesn\'t let an app keep downloading when it isn\'t on screen. When you come back, Ráfaga picks up where it left off.';
+
+  @override
+  String get welcomeTorrentsTitle => 'No torrents';
+
+  @override
+  String get welcomeTorrentsBody =>
+      'Apple doesn\'t allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.';
+
+  @override
+  String get welcomeFilesTitle => 'Your files, in the Files app';
+
+  @override
+  String get welcomeFilesBody =>
+      'On My iPhone › Ráfaga, instead of a shared Downloads folder.';
+
+  @override
+  String get welcomeStart => 'Get started';
+
+  @override
+  String get welcomeAgainHint => 'You can see this again in Settings.';
 }

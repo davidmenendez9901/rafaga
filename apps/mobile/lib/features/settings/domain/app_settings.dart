@@ -25,6 +25,9 @@ abstract class AppSettings with _$AppSettings {
 
     /// Download only while the phone is charging.
     @Default(false) bool chargingOnly,
+
+    /// The iPhone's first-run screen has not been seen yet.
+    @Default(false) bool showWelcome,
   }) = _AppSettings;
 
   /// Theme from its saved name; the phone's setting for anything else.

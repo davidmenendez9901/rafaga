@@ -219,5 +219,17 @@
         "type": "int"
       }
     }
-  }
+  },
+  "welcomeTitle": "Ráfaga on iPhone",
+  "welcomeIntro": "Almost everything works as on Android and on your computer. Here is what changes:",
+  "welcomeSpeedTitle": "Full speed with the app open",
+  "welcomeSpeedBody": "Up to 16 connections per file while Ráfaga is on screen.",
+  "welcomeAwayTitle": "Downloads wait while you're away",
+  "welcomeAwayBody": "iOS doesn't let an app keep downloading when it isn't on screen. When you come back, Ráfaga picks up where it left off.",
+  "welcomeTorrentsTitle": "No torrents",
+  "welcomeTorrentsBody": "Apple doesn't allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.",
+  "welcomeFilesTitle": "Your files, in the Files app",
+  "welcomeFilesBody": "On My iPhone › Ráfaga, instead of a shared Downloads folder.",
+  "welcomeStart": "Get started",
+  "welcomeAgainHint": "You can see this again in Settings."
 }

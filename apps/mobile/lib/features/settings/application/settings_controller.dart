@@ -47,6 +47,15 @@ class SettingsController extends _$SettingsController {
     onConditionsChange?.call(state);
   }
 
+  /// The first-run screen was closed: not shown on later launches.
+  void welcomeDone() {
+    state = state.copyWith(showWelcome: false);
+    onUiChange?.call(welcomeKey, '1');
+  }
+
+  /// Saved once the iPhone's first-run screen has been seen.
+  static const welcomeKey = 'iphoneWelcomeSeen';
+
   /// Set in `main` to pass Wi-Fi-only and charging-only to Android's
   /// background job. Null in tests.
   static void Function(AppSettings)? onConditionsChange;

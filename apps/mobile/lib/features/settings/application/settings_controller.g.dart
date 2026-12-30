@@ -54,7 +54,7 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'a435dd8222c19f2bb388dff7a7e3e8da22f6e021';
+    r'36e39dead5307557b0ed460d8e2e0d28b18c6e19';
 
 /// App settings. Connections and downloads at once are saved by the engine
 /// (its settings table, which the background job also reads); `main` seeds

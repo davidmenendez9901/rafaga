@@ -450,4 +450,45 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updateDownloadFailed => 'No se pudo descargar la actualización';
+
+  @override
+  String get welcomeTitle => 'Ráfaga en iPhone';
+
+  @override
+  String get welcomeIntro =>
+      'Casi todo funciona igual que en Android y en el ordenador. Esto es lo que cambia:';
+
+  @override
+  String get welcomeSpeedTitle => 'Máxima velocidad con la app abierta';
+
+  @override
+  String get welcomeSpeedBody =>
+      'Hasta 16 conexiones por archivo mientras Ráfaga está en pantalla.';
+
+  @override
+  String get welcomeAwayTitle => 'Al salir, las descargas esperan';
+
+  @override
+  String get welcomeAwayBody =>
+      'iOS no deja seguir descargando a una app que no está en pantalla. Al volver, Ráfaga continúa desde donde iba.';
+
+  @override
+  String get welcomeTorrentsTitle => 'Sin torrents';
+
+  @override
+  String get welcomeTorrentsBody =>
+      'Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Android y para ordenador.';
+
+  @override
+  String get welcomeFilesTitle => 'Tus archivos, en la app Archivos';
+
+  @override
+  String get welcomeFilesBody =>
+      'En mi iPhone › Ráfaga, en lugar de una carpeta Descargas común.';
+
+  @override
+  String get welcomeStart => 'Empezar';
+
+  @override
+  String get welcomeAgainHint => 'Puedes volver a verlo en Ajustes.';
 }

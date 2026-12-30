@@ -880,6 +880,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not download the update'**
   String get updateDownloadFailed;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ráfaga on iPhone'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost everything works as on Android and on your computer. Here is what changes:'**
+  String get welcomeIntro;
+
+  /// No description provided for @welcomeSpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full speed with the app open'**
+  String get welcomeSpeedTitle;
+
+  /// No description provided for @welcomeSpeedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 16 connections per file while Ráfaga is on screen.'**
+  String get welcomeSpeedBody;
+
+  /// No description provided for @welcomeAwayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads wait while you\'re away'**
+  String get welcomeAwayTitle;
+
+  /// No description provided for @welcomeAwayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS doesn\'t let an app keep downloading when it isn\'t on screen. When you come back, Ráfaga picks up where it left off.'**
+  String get welcomeAwayBody;
+
+  /// No description provided for @welcomeTorrentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No torrents'**
+  String get welcomeTorrentsTitle;
+
+  /// No description provided for @welcomeTorrentsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple doesn\'t allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.'**
+  String get welcomeTorrentsBody;
+
+  /// No description provided for @welcomeFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your files, in the Files app'**
+  String get welcomeFilesTitle;
+
+  /// No description provided for @welcomeFilesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On My iPhone › Ráfaga, instead of a shared Downloads folder.'**
+  String get welcomeFilesBody;
+
+  /// No description provided for @welcomeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get welcomeStart;
+
+  /// No description provided for @welcomeAgainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see this again in Settings.'**
+  String get welcomeAgainHint;
 }
 
 class _AppLocalizationsDelegate

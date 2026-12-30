@@ -37,6 +37,9 @@ Future<void> main() async {
   final conditions = await backgroundConditions();
   final theme = await engine.uiSetting(key: 'theme');
   final locale = await engine.uiSetting(key: 'locale');
+  final welcomeSeen = await engine.uiSetting(
+    key: SettingsController.welcomeKey,
+  );
   SettingsController.initial = settings.copyWith(
     themeMode: AppSettings.themeFromSaved(theme),
     locale: AppSettings.localeFromSaved(locale),
@@ -45,6 +48,7 @@ Future<void> main() async {
     conditionsSupported: conditions.supported,
     wifiOnly: conditions.wifiOnly,
     chargingOnly: conditions.chargingOnly,
+    showWelcome: Platform.isIOS && welcomeSeen == null,
   );
   // Downloads cut off by a kill or a reboot continue, through the
   // background job, which also honors Wi-Fi-only and charging-only.

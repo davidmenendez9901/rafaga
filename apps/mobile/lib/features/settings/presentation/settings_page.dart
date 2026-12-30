@@ -145,6 +145,13 @@ class SettingsPage extends ConsumerWidget {
             ]),
             _Section(l.sectionBackup, backupTiles(context, ref)),
             _Section(l.sectionInfo, [
+              if (Theme.of(context).platform == TargetPlatform.iOS)
+                ListTile(
+                  leading: const Icon(Icons.phone_iphone),
+                  title: Text(l.welcomeTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/settings/iphone'),
+                ),
               ListTile(
                 leading: const Icon(Icons.info_outline),
                 title: Text(l.about),
