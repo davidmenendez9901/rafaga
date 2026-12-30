@@ -266,6 +266,7 @@ export default function App() {
           onStart={(id) => run(api.start(id))}
           onPause={(id) => run(api.pause(id))}
           onReorder={(ids) => run(api.reorder(ids).then(refresh))}
+          onFilesChanged={() => run(refresh())}
         />
         <Inspector
           download={current}

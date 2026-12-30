@@ -69,6 +69,11 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE torrents ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE torrents ADD COLUMN seeded_secs INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE torrents ADD COLUMN seed_done INTEGER NOT NULL DEFAULT 0;",
+    // 9 — per-file view: download the selected files one after another, and
+    // the verified bytes of each file (comma-separated, torrent order) as of
+    // the last run, shown while the torrent is not running.
+    "ALTER TABLE torrents ADD COLUMN sequential INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE torrents ADD COLUMN file_progress TEXT;",
 ];
 
 /// What protocol a download uses.
@@ -137,6 +142,10 @@ pub struct TorrentRecord {
     pub magnet: Option<String>,
     pub only_files: Option<Vec<usize>>,
     pub seed: SeedState,
+    /// Download the selected files one after another, in name order.
+    pub sequential: bool,
+    /// Verified bytes of each file (torrent order) as of the last run.
+    pub file_progress: Option<Vec<u64>>,
 }
 
 /// Queue priority. Higher runs first; ties keep the user's order.
@@ -436,7 +445,7 @@ impl Db {
         self.conn()
             .query_row(
                 "SELECT download_id, info_hash, metainfo, magnet, only_files,
-                        uploaded, seeded_secs, seed_done
+                        uploaded, seeded_secs, seed_done, sequential, file_progress
                  FROM torrents WHERE download_id = ?1",
                 [download_id],
                 |r| {
@@ -451,6 +460,10 @@ impl Db {
                             seeded_secs: from_i64(r.get(6)?),
                             done: r.get(7)?,
                         },
+                        sequential: r.get(8)?,
+                        file_progress: r
+                            .get::<_, Option<String>>(9)?
+                            .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()),
                     })
                 },
             )
@@ -497,6 +510,62 @@ impl Db {
             params![download_id, total_size.checked_sub(1).map(to_i64)],
         )?;
         tx.commit()
+    }
+
+    /// The user changed which files to download: stores the selection
+    /// (`None` = all), the selected size and the verified bytes of it.
+    pub fn set_torrent_selection(
+        &self,
+        download_id: i64,
+        only_files: Option<&[usize]>,
+        total_size: u64,
+        downloaded: u64,
+    ) -> rusqlite::Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE torrents SET only_files = ?2 WHERE download_id = ?1",
+            params![download_id, only_files.map(join_ids)],
+        )?;
+        tx.execute(
+            "UPDATE downloads SET total_size = ?2, updated_at = ?3 WHERE id = ?1",
+            params![download_id, to_i64(total_size), now()],
+        )?;
+        tx.execute(
+            "UPDATE segments SET end = ?2, downloaded = ?3 WHERE download_id = ?1",
+            params![
+                download_id,
+                total_size.checked_sub(1).map(to_i64),
+                to_i64(downloaded.min(total_size))
+            ],
+        )?;
+        tx.commit()
+    }
+
+    pub fn set_torrent_sequential(&self, download_id: i64, on: bool) -> rusqlite::Result<()> {
+        self.conn().execute(
+            "UPDATE torrents SET sequential = ?2 WHERE download_id = ?1",
+            params![download_id, on],
+        )?;
+        Ok(())
+    }
+
+    /// Verified bytes of each file, in torrent order.
+    pub fn set_torrent_file_progress(
+        &self,
+        download_id: i64,
+        bytes: &[u64],
+    ) -> rusqlite::Result<()> {
+        let text = bytes
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        self.conn().execute(
+            "UPDATE torrents SET file_progress = ?2 WHERE download_id = ?1",
+            params![download_id, text],
+        )?;
+        Ok(())
     }
 
     /// Stores seeding progress (cumulative).
@@ -1067,5 +1136,40 @@ mod tests {
         db.set_seed_state(id, SeedState { done: true, ..seed })
             .unwrap();
         assert!(db.torrents_to_seed().unwrap().is_empty());
+    }
+
+    #[test]
+    fn torrent_selection_order_and_file_progress_are_stored() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_torrent(&NewTorrent {
+                url: "magnet:?xt=urn:btih:01".into(),
+                file_path: "/tmp/t".into(),
+                info_hash: "01".into(),
+                metainfo: None,
+                magnet: None,
+                total_size: Some(30),
+                only_files: None,
+            })
+            .unwrap();
+        let t = db.torrent(id).unwrap().unwrap();
+        assert!(!t.sequential);
+        assert_eq!(t.file_progress, None);
+        db.set_torrent_selection(id, Some(&[0, 2]), 20, 25).unwrap();
+        db.set_torrent_sequential(id, true).unwrap();
+        db.set_torrent_file_progress(id, &[10, 0, 5_000_000_000])
+            .unwrap();
+        let t = db.torrent(id).unwrap().unwrap();
+        assert_eq!(t.only_files, Some(vec![0, 2]));
+        assert!(t.sequential);
+        assert_eq!(t.file_progress, Some(vec![10, 0, 5_000_000_000]));
+        assert_eq!(db.get(id).unwrap().unwrap().total_size, Some(20));
+        assert_eq!(
+            db.segments(id).unwrap()[0].downloaded,
+            20,
+            "never more than the selection"
+        );
+        db.set_torrent_selection(id, None, 30, 0).unwrap();
+        assert_eq!(db.torrent(id).unwrap().unwrap().only_files, None);
     }
 }
