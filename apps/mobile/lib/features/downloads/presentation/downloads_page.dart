@@ -48,6 +48,10 @@ class DownloadsPage extends ConsumerStatefulWidget {
 
 class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   var _filter = DownloadFilter.all;
+
+  /// The download shown beside the list when there are two panes. Kept
+  /// here, not in the pane, so folding and unfolding again finds it.
+  int? _selected;
   StreamSubscription<String>? _shares;
 
   @override
@@ -172,7 +176,8 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         child: LayoutBuilder(
           builder: (context, box) {
             // An unfolded foldable or a tablet: list and detail side by side.
-            final wide = box.maxWidth >= 720;
+            final wide = box.maxWidth >= twoPaneWidth;
+            final listWidth = twoPaneListWidth(box.maxWidth);
             final twoPane = wide && (downloads.value?.isNotEmpty ?? false);
             return Stack(
               children: [
@@ -185,8 +190,19 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                       list: (selected, onSelect) =>
                           _list(value, selected: selected, onSelect: onSelect),
                       ids: [for (final d in value) d.id],
+                      listWidth: listWidth,
+                      selected: _selected,
+                      onSelect: (id) => setState(() => _selected = id),
                     ),
-                    AsyncData(:final value) => _list(value),
+                    // One pane: a row opens its own screen, and stays the
+                    // one shown beside the list once the phone unfolds.
+                    AsyncData(:final value) => _list(
+                      value,
+                      onSelect: (id) {
+                        setState(() => _selected = id);
+                        showDownloadDetails(context, id);
+                      },
+                    ),
                     AsyncError(:final error) => _Empty(
                       '$error',
                       color: c.danger,
@@ -198,7 +214,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 // detail it would cover its actions.
                 Positioned(
                   right: twoPane
-                      ? box.maxWidth - _listWidth + Space.s4
+                      ? box.maxWidth - listWidth + Space.s4
                       : Space.s4,
                   bottom: MediaQuery.paddingOf(context).bottom + Space.s4,
                   child: FloatingActionButton(
@@ -216,8 +232,13 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   }
 }
 
-/// Width of the list beside the detail (two panes).
-const double _listWidth = 380;
+/// From this width the list and the detail sit side by side: an open
+/// foldable (iPhone Duo, Android book-style) or a tablet.
+const double twoPaneWidth = 600;
+
+/// Width of the list beside the detail: 40 % of the screen, so the detail
+/// keeps at least a phone's width on a 600-point screen.
+double twoPaneListWidth(double width) => (width * 0.4).clamp(260, 380);
 
 /// Total speed and what is running, above the filters (redesign).
 class _Summary extends ConsumerWidget {
@@ -421,40 +442,39 @@ class _Empty extends StatelessWidget {
 /// The list on the left, the selected download on the right (the redesign's
 /// open foldable). Keeps a selection; falls back to the first row when the
 /// selected one is removed.
-class _TwoPane extends StatefulWidget {
-  const _TwoPane({required this.list, required this.ids});
+class _TwoPane extends StatelessWidget {
+  const _TwoPane({
+    required this.list,
+    required this.ids,
+    required this.listWidth,
+    required this.selected,
+    required this.onSelect,
+  });
 
   final Widget Function(int? selected, void Function(int) onSelect) list;
   final List<int> ids;
+  final double listWidth;
 
-  @override
-  State<_TwoPane> createState() => _TwoPaneState();
-}
-
-class _TwoPaneState extends State<_TwoPane> {
-  int? _selected;
+  /// Kept by the page, so folding and unfolding again finds it.
+  final int? selected;
+  final void Function(int?) onSelect;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final selected = widget.ids.contains(_selected)
-        ? _selected
-        : widget.ids.firstOrNull;
+    final shown = ids.contains(selected) ? selected : ids.firstOrNull;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: _listWidth,
-          child: widget.list(selected, (id) => setState(() => _selected = id)),
-        ),
+        SizedBox(width: listWidth, child: list(shown, onSelect)),
         VerticalDivider(width: 1, color: c.border),
         Expanded(
-          child: selected == null
+          child: shown == null
               ? const SizedBox.shrink()
               : DownloadDetailsView(
-                  key: ValueKey(selected),
-                  id: selected,
-                  onRemoved: () => setState(() => _selected = null),
+                  key: ValueKey(shown),
+                  id: shown,
+                  onRemoved: () => onSelect(null),
                 ),
         ),
       ],

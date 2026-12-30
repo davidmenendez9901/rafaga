@@ -29,11 +29,11 @@ class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
   /// A message about the previous text no longer applies once it changes
   /// (moving the cursor alone keeps it).
   void _changed() => setState(() {
-        if (_controller.text != _text) {
-          _text = _controller.text;
-          _error = null;
-        }
-      });
+    if (_controller.text != _text) {
+      _text = _controller.text;
+      _error = null;
+    }
+  });
 
   /// The engine checks the link (a request to the server) before adding.
   bool _busy = false;

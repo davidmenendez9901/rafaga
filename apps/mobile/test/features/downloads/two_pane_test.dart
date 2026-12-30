@@ -78,4 +78,32 @@ void main() {
     final button = tester.getRect(find.byType(FloatingActionButton));
     expect(button.right, lessThanOrEqualTo(380));
   });
+
+  testWidgets('two panes from 600 points (an open iPhone Duo)', (tester) async {
+    await pumpAt(tester, const Size(600, 900));
+    expect(find.text('example.com'), findsOne);
+    // The detail keeps a phone's width; the list takes the rest.
+    final list = tester.getRect(find.text('a.zip'));
+    expect(list.right, lessThanOrEqualTo(260));
+  });
+
+  testWidgets('one pane below 600 points', (tester) async {
+    await pumpAt(tester, const Size(599, 900));
+    expect(find.text('example.com'), findsNothing);
+  });
+
+  testWidgets('the selection survives folding and unfolding', (tester) async {
+    await pumpAt(tester, const Size(1000, 900));
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    expect(find.text('mirror.example.org'), findsOne);
+
+    tester.view.physicalSize = const Size(400, 850);
+    await tester.pump();
+    expect(find.text('mirror.example.org'), findsNothing);
+
+    tester.view.physicalSize = const Size(1000, 900);
+    await tester.pump();
+    expect(find.text('mirror.example.org'), findsOne);
+  });
 }

@@ -68,6 +68,7 @@ class DownloadDetailsView extends ConsumerWidget {
             .showSnackBar(SnackBar(content: Text(failed)));
       }
     }
+
     final running = d.status == DownloadStatus.downloading;
     final pct = d.progress;
     final color = statusColor(c, d.status);
@@ -132,21 +133,26 @@ class DownloadDetailsView extends ConsumerWidget {
                       fontFeatures: _tabular,
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    running
-                        ? l.timeLeft(
-                            formatEta(
-                              d.totalSize == null
-                                  ? null
-                                  : d.totalSize! - d.downloaded,
-                              d.speed,
-                            ),
-                          )
-                        : statusLabel(l, d.status),
-                    style: TextStyle(
-                      color: running ? c.textMuted : color,
-                      fontFeatures: _tabular,
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Text(
+                      running
+                          ? l.timeLeft(
+                              formatEta(
+                                d.totalSize == null
+                                    ? null
+                                    : d.totalSize! - d.downloaded,
+                                d.speed,
+                              ),
+                            )
+                          : statusLabel(l, d.status),
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: running ? c.textMuted : color,
+                        fontFeatures: _tabular,
+                      ),
                     ),
                   ),
                 ],

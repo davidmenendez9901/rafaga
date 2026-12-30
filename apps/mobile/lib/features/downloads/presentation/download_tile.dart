@@ -147,32 +147,43 @@ class DownloadTile extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: Space.s2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            sizes,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: meta,
+                    LayoutBuilder(
+                      builder: (context, box) => Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              sizes,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: meta,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: Space.s3),
-                        // While downloading the bar shows the status, so the
-                        // right side gives speed and time left instead.
-                        Text(
-                          running
-                              ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
-                              : statusLabel(l, d.status),
-                          style: meta.copyWith(
-                            color: switch (d.status) {
-                              DownloadStatus.completed => c.success,
-                              DownloadStatus.failed => c.danger,
-                              _ => c.textMuted,
-                            },
+                          const SizedBox(width: Space.s3),
+                          // While downloading the bar shows the status, so the
+                          // right side gives speed and time left instead. At
+                          // most 60 % of the row, so a narrow list (two panes)
+                          // cuts it rather than overflowing.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * 0.6,
+                            ),
+                            child: Text(
+                              running
+                                  ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
+                                  : statusLabel(l, d.status),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: meta.copyWith(
+                                color: switch (d.status) {
+                                  DownloadStatus.completed => c.success,
+                                  DownloadStatus.failed => c.danger,
+                                  _ => c.textMuted,
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
