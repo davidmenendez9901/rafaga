@@ -136,7 +136,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get about => 'Acerca de Ráfaga';
 
   @override
-  String get aboutTagline => 'Descargas rápidas, libre y de código abierto.';
+  String get aboutTagline => 'Gestor de descargas libre y de código abierto.';
 
   @override
   String get developer => 'Desarrollador';
@@ -158,7 +158,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get licenseNotice =>
-      'Software libre con licencia GPL-3.0 o posterior.';
+      'Software libre bajo la licencia GPL-3.0 o posterior.';
 
   @override
   String get linkFailed => 'No se pudo abrir el enlace.';
@@ -649,4 +649,32 @@ class AppLocalizationsEs extends AppLocalizations {
   String sharedAddFailed(String link) {
     return 'No se pudo añadir $link';
   }
+
+  @override
+  String versionFor(String version, String platform) {
+    return 'Versión $version para $platform';
+  }
+
+  @override
+  String get developerRole => 'Creador y desarrollador de Ráfaga';
+
+  @override
+  String get project => 'Proyecto';
+
+  @override
+  String get privacy => 'Privacidad';
+
+  @override
+  String get privacySummary =>
+      'Sin cuentas, anuncios, analíticas ni telemetría. Tus descargas, enlaces y ajustes se quedan en tu teléfono, y las cookies de una descarga se borran al terminarla. Ráfaga solo se conecta a los sitios de los que descargas.';
+
+  @override
+  String get privacyUpdates =>
+      'Al buscar actualizaciones consulta GitHub, sin enviar ningún identificador.';
+
+  @override
+  String get privacyPolicy => 'Política de privacidad completa';
+
+  @override
+  String get madeWith => 'Hecho con Rust y Flutter.';
 }

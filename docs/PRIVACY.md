@@ -1,8 +1,9 @@
 # Privacy policy — Ráfaga
 
-*Last updated: 2026-12-29. [Español más abajo](#política-de-privacidad--ráfaga).*
+*Last updated: 2026-12-30. [Español más abajo](#política-de-privacidad--ráfaga).*
 
-Ráfaga is a download manager that runs on your computer. It has no account,
+Ráfaga is a download manager that runs on your computer, Android phone or
+iPhone. It has no account,
 no server of its own, no analytics and no telemetry. What it knows stays on
 your device.
 
@@ -69,6 +70,24 @@ Its settings (on/off, minimum size, file types, allowed and blocked sites)
 are stored with `chrome.storage.sync`, so Chrome copies them to your other
 computers if you use Chrome Sync. The extension sends nothing to any server.
 
+## On Android and iPhone
+
+The phone app keeps the same kind of data as the table above (links, names,
+progress, settings, the cookies of a download until it completes) inside its
+own app storage, which other apps cannot read. Downloads go to the folder
+you choose on Android, and to Files › On My iPhone › Ráfaga on iPhone.
+
+- **Notifications** show the progress and the result of your downloads; they
+  are created on the phone, not sent from a server.
+- **On iPhone, while you are away**, Ráfaga hands the pending parts of a
+  download to iOS, which keeps downloading them from the same server and
+  gives them back when you return. Nothing goes through any other server.
+- **Share › Ráfaga** (iPhone) checks the size and name of the shared link
+  with the server it points to, then leaves the link for the app; it reads
+  nothing else from the app you shared from.
+- The app has no ads and no tracking, and declares no collected data to
+  Apple or Google.
+
 ## Your control
 
 - Remove a download to delete what Ráfaga stored about it (and, if you
@@ -85,9 +104,10 @@ issue in the project's GitHub repository.
 
 # Política de privacidad — Ráfaga
 
-*Última actualización: 2026-12-29.*
+*Última actualización: 2026-12-30.*
 
-Ráfaga es un gestor de descargas que funciona en tu ordenador. No tiene
+Ráfaga es un gestor de descargas que funciona en tu ordenador, tu móvil
+Android o tu iPhone. No tiene
 cuentas ni servidor propio, ni analíticas ni telemetría. Lo que sabe se
 queda en tu equipo.
 
@@ -155,6 +175,25 @@ Sus ajustes (activada o no, tamaño mínimo, tipos de archivo, sitios
 permitidos y bloqueados) se guardan con `chrome.storage.sync`, así que Chrome
 los copia a tus otros ordenadores si usas la sincronización de Chrome. La
 extensión no envía nada a ningún servidor.
+
+## En Android y iPhone
+
+La app del móvil guarda el mismo tipo de datos que la tabla de arriba
+(enlaces, nombres, progreso, ajustes, las cookies de una descarga hasta que
+termina) dentro de su propio almacenamiento, que las demás apps no pueden
+leer. Las descargas van a la carpeta que elijas en Android, y a Archivos ›
+En mi iPhone › Ráfaga en el iPhone.
+
+- **Las notificaciones** muestran el progreso y el resultado de tus
+  descargas; se crean en el teléfono, no las envía ningún servidor.
+- **En el iPhone, mientras estás fuera**, Ráfaga pasa a iOS las partes
+  pendientes de una descarga; iOS las sigue bajando del mismo servidor y se
+  las devuelve al volver. Nada pasa por ningún otro servidor.
+- **Compartir › Ráfaga** (iPhone) consulta el tamaño y el nombre del enlace
+  compartido al servidor al que apunta y deja el enlace para la app; no lee
+  nada más de la app desde la que compartes.
+- La app no tiene anuncios ni rastreo, y no declara a Apple ni a Google
+  ningún dato recogido.
 
 ## Tú decides
 

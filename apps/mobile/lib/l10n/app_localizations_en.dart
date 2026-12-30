@@ -134,7 +134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get about => 'About Ráfaga';
 
   @override
-  String get aboutTagline => 'Fast downloads, free and open source.';
+  String get aboutTagline => 'A free and open-source download manager.';
 
   @override
   String get developer => 'Developer';
@@ -638,4 +638,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String sharedAddFailed(String link) {
     return 'Couldn\'t add $link';
   }
+
+  @override
+  String versionFor(String version, String platform) {
+    return 'Version $version for $platform';
+  }
+
+  @override
+  String get developerRole => 'Creator and developer of Ráfaga';
+
+  @override
+  String get project => 'Project';
+
+  @override
+  String get privacy => 'Privacy';
+
+  @override
+  String get privacySummary =>
+      'No account, ads, analytics or telemetry. Your downloads, links and settings stay on your phone, and a download\'s cookies are erased when it completes. Ráfaga only connects to the sites you download from.';
+
+  @override
+  String get privacyUpdates =>
+      'Checking for updates asks GitHub, without sending any identifier.';
+
+  @override
+  String get privacyPolicy => 'Full privacy policy';
+
+  @override
+  String get madeWith => 'Made with Rust and Flutter.';
 }

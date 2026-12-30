@@ -338,7 +338,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In en, this message translates to:
-  /// **'Fast downloads, free and open source.'**
+  /// **'A free and open-source download manager.'**
   String get aboutTagline;
 
   /// No description provided for @developer.
@@ -1156,6 +1156,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t add {link}'**
   String sharedAddFailed(String link);
+
+  /// No description provided for @versionFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} for {platform}'**
+  String versionFor(String version, String platform);
+
+  /// No description provided for @developerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator and developer of Ráfaga'**
+  String get developerRole;
+
+  /// No description provided for @project.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get project;
+
+  /// No description provided for @privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacy;
+
+  /// No description provided for @privacySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No account, ads, analytics or telemetry. Your downloads, links and settings stay on your phone, and a download\'s cookies are erased when it completes. Ráfaga only connects to the sites you download from.'**
+  String get privacySummary;
+
+  /// No description provided for @privacyUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates asks GitHub, without sending any identifier.'**
+  String get privacyUpdates;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Full privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @madeWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with Rust and Flutter.'**
+  String get madeWith;
 }
 
 class _AppLocalizationsDelegate
