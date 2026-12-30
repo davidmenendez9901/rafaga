@@ -40,12 +40,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: [macos-latest, ubuntu-latest, windows-latest]
         features: [default, all]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - name: Tauri system libraries (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -58,25 +60,10 @@ jobs:
       - name: Test (all features)
         if: matrix.features == 'all'
         run: cargo test --workspace --all-features
-
-  windows-build:
-    # Stage A: Windows only has to compile (plan.md §6a).
-    name: build (windows, ${{ matrix.features }})
-    strategy:
-      fail-fast: false
-      matrix:
-        features: [default, all]
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build (default features)
-        if: matrix.features == 'default'
-        run: cargo build --workspace --all-targets
-      - name: Build (all features)
-        if: matrix.features == 'all'
-        run: cargo build --workspace --all-targets --all-features
+      # The lint job runs on Linux and never sees the cfg(windows) code.
+      - name: Clippy (Windows code)
+        if: runner.os == 'Windows' && matrix.features == 'all'
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   deny:
     name: cargo-deny
