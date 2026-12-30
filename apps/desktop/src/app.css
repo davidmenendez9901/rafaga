@@ -170,7 +170,7 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 
 /* Torrent files under their row */
 .row-group.expanded > .row { border-bottom-color: transparent; }
-.tfiles { padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 22px); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.tfiles { padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 14px); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
 .tfiles-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 28px; padding: var(--space-1) 0; }
 .tfiles-bar > * { white-space: nowrap; }
 .tfiles-order { display: inline-flex; align-items: center; gap: var(--space-1); cursor: pointer; }
@@ -180,17 +180,44 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .tfiles-list { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .tfiles-nested .tfile { padding-left: calc(var(--space-2) + 26px); }
 .tfile {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) 64px 56px 44px 48px;
-  align-items: center; gap: var(--space-2);
-  min-height: 28px; padding: 0 var(--space-2);
+  /* Narrow list: the name gets its own line, size / bar / state below. */
+  display: grid; align-items: center; gap: 2px var(--space-2);
+  grid-template-columns: auto 64px minmax(0, 1fr) 64px 48px;
+  grid-template-areas: "check name name name actions" ". meta bar state state";
+  min-height: 28px; padding: var(--space-1) var(--space-2);
   font-variant-numeric: tabular-nums;
 }
 .tfile:hover { background: var(--bg-hover); }
-.tfile.tgroup { grid-template-columns: auto auto minmax(0, 1fr) 64px 56px 44px 48px; font-weight: 500; border-top: 1px solid var(--border); }
+.tfile.tgroup {
+  grid-template-columns: auto auto 64px minmax(0, 1fr) 64px 48px;
+  grid-template-areas: "disc check name name name actions" ". . meta bar state state";
+  font-weight: 500; border-top: 1px solid var(--border);
+}
+.tfile > input[type="checkbox"] { grid-area: check; margin: 0; }
+.tfile.tgroup > .icon-btn { grid-area: disc; }
+.tfile-name { grid-area: name; }
+.tfile-meta { grid-area: meta; }
+.tfile-bar { grid-area: bar; }
+.tfile-state { grid-area: state; }
+.tfile-actions { grid-area: actions; }
+.tfiles { container-type: inline-size; }
+/* Room for everything: one line per file. */
+@container (min-width: 520px) {
+  .tfile {
+    grid-template-columns: auto minmax(0, 1fr) 72px 96px 56px 48px;
+    grid-template-areas: "check name meta bar state actions";
+    padding-block: 0;
+  }
+  .tfile.tgroup {
+    grid-template-columns: auto auto minmax(0, 1fr) 72px 96px 56px 48px;
+    grid-template-areas: "disc check name meta bar state actions";
+  }
+}
 .tfiles-list > li:first-child > .tgroup { border-top: 0; }
 .tgroup-count { font-weight: 400; font-size: var(--text-xs); }
 .tfile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tfile-meta, .tfile-state { text-align: right; white-space: nowrap; }
+.tfile-meta { white-space: nowrap; }
+.tfile-state { text-align: right; white-space: nowrap; }
 .tfile.skipped .tfile-name { color: var(--text-muted); }
 .tfile-bar { margin: 0; }
 .tfile-bar.skipped { opacity: 0.5; }
