@@ -184,6 +184,8 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                #[cfg(not(target_os = "macos"))]
+                notify::still_running(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![
