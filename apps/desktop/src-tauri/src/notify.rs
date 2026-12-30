@@ -213,6 +213,56 @@ pub fn update_available(app: &AppHandle, version: &str) {
     }
 }
 
+/// Set once the "still running" notice was shown. Its own key, not part of
+/// [`Settings`]: the UI saves those whole and could write back an old copy.
+#[cfg(not(target_os = "macos"))]
+const STILL_RUNNING_KEY: &str = "desktop.still_running_shown";
+
+/// Whether closing the window should explain that the app stays open.
+#[cfg(not(target_os = "macos"))]
+fn still_running_due(db: &rafaga_core::db::Db, s: &Settings) -> bool {
+    s.notifications && matches!(db.get_setting(STILL_RUNNING_KEY), Ok(None))
+}
+
+/// The first time the window is closed: says that the app keeps running in
+/// the notification area and how to quit. Not on macOS, where an app staying
+/// open without windows is the norm. Quiet hours do not apply: it answers
+/// something the user has just done.
+#[cfg(not(target_os = "macos"))]
+pub fn still_running(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let db = state.manager.engine().db();
+    let settings = Settings::load(db);
+    if !still_running_due(db, &settings) {
+        return;
+    }
+    let (title, body) = still_running_texts(crate::tray::language(&settings));
+    match app.notification().builder().title(title).body(body).show() {
+        Ok(()) => {
+            if let Err(e) = db.set_setting(STILL_RUNNING_KEY, "1") {
+                tracing::warn!(error = %e, "could not remember the still-running notice");
+            }
+        }
+        Err(e) => tracing::debug!(error = %e, "notification not shown"),
+    }
+}
+
+/// The quit entry is named as in the tray menu (`tray::labels`).
+#[cfg(not(target_os = "macos"))]
+fn still_running_texts(lang: &str) -> (&'static str, &'static str) {
+    if lang == "es" {
+        (
+            "Ráfaga sigue abierta",
+            "Las descargas continúan. Para cerrarla del todo, haz clic en su icono junto al reloj y elige «Salir de Ráfaga».",
+        )
+    } else {
+        (
+            "Ráfaga is still running",
+            "Downloads continue. To close it completely, click its icon next to the clock and choose “Quit Ráfaga”.",
+        )
+    }
+}
+
 /// Registers the notification buttons in the app language.
 pub fn register_actions(app: &AppHandle, lang: &str) {
     let t = texts(lang);
@@ -427,6 +477,20 @@ impl Notifier {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn still_running_notice_shows_once_and_respects_the_switch() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = rafaga_core::db::Db::open(&dir.path().join("t.db")).unwrap();
+        let mut s = Settings::default();
+        assert!(still_running_due(&db, &s));
+        s.notifications = false;
+        assert!(!still_running_due(&db, &s));
+        s.notifications = true;
+        db.set_setting(STILL_RUNNING_KEY, "1").unwrap();
+        assert!(!still_running_due(&db, &s));
+    }
 
     #[test]
     fn quiet_hours_wrap_midnight() {

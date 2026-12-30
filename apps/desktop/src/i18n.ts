@@ -71,6 +71,11 @@ const en = {
     auto: "Check for updates automatically", checkNow: "Check now", checking: "Checking…", upToDate: "Ráfaga is up to date.",
     notif: "App update available",
   },
+  about: {
+    title: "About", version: "Ráfaga {{version}}",
+    license: "Free software under the GNU GPL, version 3 or later. It comes with no warranty.",
+    privacy: "Privacy policy", gplText: "License", libraries: "Libraries it uses", source: "Source code",
+  },
   dataSaver: {
     title: "Data saver", enabled: "Save data", daily: "Daily cap", monthly: "Monthly cap", warnAbove: "Ask before downloads over",
     singleOnSlow: "One download at a time when the connection is very slow", zeroHint: "0 = no limit.",
@@ -172,6 +177,11 @@ const es: typeof en = {
     available: "Ráfaga {{version}} está disponible.", install: "Instalar y reiniciar", installing: "Instalando…", later: "Más tarde",
     auto: "Buscar actualizaciones automáticamente", checkNow: "Buscar ahora", checking: "Buscando…", upToDate: "Ráfaga está al día.",
     notif: "Actualización disponible",
+  },
+  about: {
+    title: "Acerca de", version: "Ráfaga {{version}}",
+    license: "Software libre con licencia GNU GPL, versión 3 o posterior. Se ofrece sin ninguna garantía.",
+    privacy: "Política de privacidad", gplText: "Licencia", libraries: "Bibliotecas que usa", source: "Código fuente",
   },
   dataSaver: {
     title: "Ahorro de datos", enabled: "Ahorrar datos", daily: "Tope diario", monthly: "Tope mensual", warnAbove: "Preguntar antes de descargas de más de",

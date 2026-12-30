@@ -1,7 +1,8 @@
-name: Release (macOS)
+name: Release (desktop)
 
-# Builds a signed, notarized and stapled arm64 .dmg (plan.md Sprint 6).
-# Runs on version tags or by hand. Secrets (repository settings):
+# Builds a signed, notarized and stapled arm64 .dmg (plan.md Sprint 6) and the
+# x64 Windows installers (.msi, not code-signed yet; Sprint 17).
+# Runs on version tags, or by hand to try a build (publishes nothing). Secrets (repository settings):
 #   MACOS_CERT_P12_BASE64   Developer ID Application certificate + key (.p12, base64)
 #   MACOS_CERT_PASSWORD     password of that .p12
 #   NOTARY_KEY_P8_BASE64    App Store Connect API key (.p8, base64)
@@ -12,22 +13,47 @@ name: Release (macOS)
 #   APP_PROFILE_BASE64      Developer ID provisioning profile, app.rafaga.desktop (base64)
 #   SAFARI_PROFILE_BASE64   same for app.rafaga.desktop.safari (Safari extension)
 # The runner's Xcode must open the Xcode 27 project format (apps/safari).
-# A tag v* publishes a draft GitHub Release with the .dmg, the update archive,
-# latest.json and SHA256SUMS; publishing the draft makes the update live.
+# Windows only uses the two TAURI_SIGNING_* ones, and builds without them (no
+# update files then).
+# A tag v* publishes a draft GitHub Release with both platforms, the update
+# files, one latest.json and SHA256SUMS; publishing the draft makes the update
+# live. It needs both builds: a latest.json without a platform would leave its
+# installed copies without updates.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: What to build
+        type: choice
+        options: [all, macos, windows]
+        default: all
 
 permissions:
-  contents: write # create the draft release
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: tag matches the app version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME, but tauri.conf.json says $version"
+            exit 1
+          fi
+
   macos:
+    needs: version
+    if: github.event_name == 'push' || inputs.platform != 'windows'
     runs-on: macos-latest # Apple Silicon
     timeout-minutes: 60
     steps:
@@ -99,18 +125,57 @@ jobs:
             target/release/bundle/dist/SHA256SUMS
           if-no-files-found: error
 
-      - name: Draft GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd target/release/bundle/dist
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
-            --title "Ráfaga ${GITHUB_REF_NAME#v}" --notes-file ../../../../CHANGELOG.md \
-            ./*.dmg ./*.tar.gz ./*.sig latest.json SHA256SUMS
-
       - name: Remove secrets
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/notary.p8"
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+
+  windows:
+    needs: version
+    if: github.event_name == 'push' || inputs.platform != 'macos'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the installers
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
+        run: ./scripts/release-windows.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rafaga-windows-x64
+          path: target/release/bundle/dist/
+          if-no-files-found: error
+
+  draft:
+    name: draft GitHub Release
+    needs: [macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the draft release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - run: node scripts/merge-release.mjs release dist/rafaga-macos-arm64 dist/rafaga-windows-x64
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Ráfaga ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md release/*

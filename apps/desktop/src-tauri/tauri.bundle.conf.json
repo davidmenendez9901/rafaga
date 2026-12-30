@@ -2,6 +2,10 @@
   "bundle": {
     "externalBin": [
       "binaries/rafaga-host"
-    ]
+    ],
+    "resources": {
+      "../../../LICENSE": "LICENSE.txt",
+      "licenses/THIRD-PARTY.txt": "THIRD-PARTY.txt"
+    }
   }
 }

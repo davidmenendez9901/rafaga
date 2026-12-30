@@ -297,11 +297,39 @@ pub mod client {
         cmd: Command,
         timeout: Duration,
     ) -> std::io::Result<Response> {
+        let start = std::time::Instant::now();
         let mut stream = connect(&endpoint.path, timeout)?;
-        if let Some(key) = &endpoint.key {
-            auth::challenge(&mut stream, key)?;
+        let key = endpoint.key;
+        let talk = move || {
+            if let Some(key) = &key {
+                auth::challenge(&mut stream, key)?;
+            }
+            exchange(stream, cmd)
+        };
+        // Unix sockets time out by themselves (see `connect`).
+        if cfg!(windows) {
+            within(timeout.saturating_sub(start.elapsed()), talk)
+        } else {
+            talk()
         }
-        exchange(stream, cmd)
+    }
+
+    /// Runs `f` on its own thread and gives up on it after `timeout`: a pipe
+    /// opened as a file has no read timeout. A thread left behind ends when
+    /// the app closes the pipe or this process exits.
+    fn within<T: Send + 'static>(
+        timeout: Duration,
+        f: impl FnOnce() -> std::io::Result<T> + Send + 'static,
+    ) -> std::io::Result<T> {
+        use std::sync::mpsc::{RecvTimeoutError, channel};
+        let (tx, rx) = channel();
+        std::thread::spawn(move || tx.send(f()));
+        rx.recv_timeout(timeout).unwrap_or_else(|e| {
+            Err(match e {
+                RecvTimeoutError::Timeout => std::io::ErrorKind::TimedOut.into(),
+                RecvTimeoutError::Disconnected => std::io::Error::other("IPC thread failed"),
+            })
+        })
     }
 
     #[cfg(unix)]
@@ -315,8 +343,8 @@ pub mod client {
         Ok(stream)
     }
 
-    /// Windows: `socket` is the pipe path. A pipe has no read timeout; the
-    /// app answers or closes within its own 10 s limit.
+    /// Windows: `socket` is the pipe path. `timeout` covers waiting for a
+    /// free instance; [`within`] covers the conversation.
     #[cfg(windows)]
     fn connect(socket: &Path, timeout: Duration) -> std::io::Result<std::fs::File> {
         use std::os::windows::fs::OpenOptionsExt;
@@ -434,6 +462,8 @@ mod tests {
         assert!(parse_request(&huge).unwrap_err().contains("too large"));
     }
 
+    // On Windows there is no fixed path: it is known only while the app runs.
+    #[cfg(not(windows))]
     #[test]
     fn env_override() {
         // Only checks the default shape; the override is used by tests.

@@ -150,6 +150,40 @@ pub fn register(exe: &Path) -> std::io::Result<usize> {
     Ok(written)
 }
 
+/// Undoes [`register`] when `exe` is uninstalled. Entries that belong to
+/// another copy of Ráfaga, or to another program, stay.
+#[cfg(windows)]
+pub fn unregister(exe: &Path) {
+    use windows_registry::CURRENT_USER;
+    let ours = |class: &str| {
+        CURRENT_USER
+            .open(format!(r"Software\Classes\{class}\shell\open\command"))
+            .and_then(|k| k.get_string(""))
+            .is_ok_and(|cmd| cmd == open_command(exe))
+    };
+    if ours("magnet") {
+        let _ = CURRENT_USER.remove_tree(r"Software\Classes\magnet");
+    }
+    if !ours(MAGNET_PROG_ID) {
+        return;
+    }
+    for id in [MAGNET_PROG_ID, TORRENT_PROG_ID] {
+        let _ = CURRENT_USER.remove_tree(format!(r"Software\Classes\{id}"));
+    }
+    let _ = CURRENT_USER.remove_tree(r"Software\Rafaga");
+    for (key, value) in [
+        (r"Software\RegisteredApplications", "Rafaga"),
+        (
+            r"Software\Classes\.torrent\OpenWithProgids",
+            TORRENT_PROG_ID,
+        ),
+    ] {
+        if let Ok(k) = CURRENT_USER.options().read().write().open(key) {
+            let _ = k.remove_value(value);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

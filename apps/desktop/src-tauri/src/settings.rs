@@ -261,17 +261,22 @@ mod tests {
 
     #[test]
     fn category_dirs_default_to_subfolders_and_honor_overrides() {
+        // "/movies" is not absolute on Windows: it has no drive.
+        let movies = PathBuf::from(if cfg!(windows) {
+            r"C:\movies"
+        } else {
+            "/movies"
+        });
         let mut s = Settings {
             download_dir: PathBuf::from("/d"),
             ..Default::default()
         };
-        s.category_dirs
-            .insert(Category::Video, PathBuf::from("/movies"));
+        s.category_dirs.insert(Category::Video, movies.clone());
         s.category_dirs
             .insert(Category::Music, PathBuf::from("relative"));
         let dirs = s.category_dirs();
         let get = |c| dirs.iter().find(|(k, _)| *k == c).unwrap().1.clone();
-        assert_eq!(get(Category::Video), PathBuf::from("/movies"));
+        assert_eq!(get(Category::Video), movies);
         assert_eq!(get(Category::Music), PathBuf::from("/d/Music"));
         assert_eq!(get(Category::Archives), PathBuf::from("/d/Archives"));
         s.sort_by_type = false;

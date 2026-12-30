@@ -215,3 +215,64 @@ mod tests {
         assert!(skip.is_err());
     }
 }
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::{Endpoint, auth, client, new_pipe_endpoint};
+
+    async fn send(e: &Endpoint, timeout: Duration) -> io::Result<Response> {
+        let e = e.clone();
+        tokio::task::spawn_blocking(move || client::send_to(&e, Command::Ping, timeout))
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_real_pipe_answers_only_the_holder_of_the_key() {
+        let good = new_pipe_endpoint();
+        let name = good.path.to_str().unwrap().to_owned();
+        let first = bind_pipe(&name).unwrap();
+        // Nobody else can create the same pipe.
+        assert!(bind_pipe(&name).is_err());
+        let key = good.key.unwrap();
+        tokio::spawn(async move {
+            serve_pipe(&name, key, first, |_| async {
+                Response {
+                    version: Some("real".into()),
+                    ..Response::ok()
+                }
+            })
+            .await
+        });
+        let t = Duration::from_secs(5);
+        // Several in a row: each connection gets a new pipe instance.
+        for _ in 0..3 {
+            let reply = send(&good, t).await.unwrap();
+            assert_eq!(reply.version.as_deref(), Some("real"));
+        }
+        let wrong = Endpoint {
+            key: Some(auth::random()),
+            ..good.clone()
+        };
+        let err = send(&wrong, t).await.unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        let skip = Endpoint { key: None, ..good };
+        assert!(send(&skip, t).await.is_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_hung_app_does_not_hang_the_client() {
+        let e = new_pipe_endpoint();
+        let name = e.path.to_str().unwrap().to_owned();
+        let key = e.key.unwrap();
+        let first = bind_pipe(&name).unwrap();
+        tokio::spawn(async move {
+            serve_pipe(&name, key, first, |_| std::future::pending::<Response>()).await
+        });
+        let start = std::time::Instant::now();
+        let err = send(&e, Duration::from_millis(300)).await.unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+}

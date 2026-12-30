@@ -9,9 +9,13 @@ your device.
 
 ## What Ráfaga stores, and where
 
-Everything is kept in your user folder on macOS,
-`~/Library/Application Support/app.rafaga.desktop/`, and in your download
-folders:
+Everything is kept in your user folder, and in your download folders:
+
+- macOS: `~/Library/Application Support/app.rafaga.desktop/`
+- Windows: `%APPDATA%\app.rafaga.desktop\` (and the window's own cache in
+  `%LOCALAPPDATA%\app.rafaga.desktop\`)
+
+What it keeps there:
 
 | Data | Why | How long |
 | --- | --- | --- |
@@ -70,6 +74,12 @@ Its settings (on/off, minimum size, file types, allowed and blocked sites)
 are stored with `chrome.storage.sync`, so Chrome copies them to your other
 computers if you use Chrome Sync. The extension sends nothing to any server.
 
+The use of information received from Google APIs will adhere to the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+including the Limited Use requirements. In short: the data above is used only
+to download what you asked for; it is never sold, used for ads or credit
+decisions, or read by a person.
+
 ## On Android and iPhone
 
 The phone app keeps the same kind of data as the table above (links, names,
@@ -92,7 +102,8 @@ you choose on Android, and to Files › On My iPhone › Ráfaga on iPhone.
 
 - Remove a download to delete what Ráfaga stored about it (and, if you
   choose, the file).
-- Delete the folder above to erase everything Ráfaga stored.
+- Delete the folders above to erase everything Ráfaga stored. Uninstalling
+  the app does not delete them.
 - Turn off "Check for updates automatically" in Settings.
 
 ## Contact
@@ -113,9 +124,13 @@ queda en tu equipo.
 
 ## Qué guarda Ráfaga y dónde
 
-Todo se guarda en tu carpeta de usuario de macOS,
-`~/Library/Application Support/app.rafaga.desktop/`, y en tus carpetas de
-descarga:
+Todo se guarda en tu carpeta de usuario y en tus carpetas de descarga:
+
+- macOS: `~/Library/Application Support/app.rafaga.desktop/`
+- Windows: `%APPDATA%\app.rafaga.desktop\` (y la caché de la propia ventana en
+  `%LOCALAPPDATA%\app.rafaga.desktop\`)
+
+Lo que guarda ahí:
 
 | Dato | Para qué | Cuánto tiempo |
 | --- | --- | --- |
@@ -176,6 +191,12 @@ permitidos y bloqueados) se guardan con `chrome.storage.sync`, así que Chrome
 los copia a tus otros ordenadores si usas la sincronización de Chrome. La
 extensión no envía nada a ningún servidor.
 
+El uso de la información recibida de las API de Google cumple la
+[política de datos de usuario de Chrome Web Store](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+incluidos los requisitos de uso limitado. En resumen: esos datos solo se usan
+para descargar lo que has pedido; nunca se venden, ni se usan para publicidad
+o para valorar tu solvencia, ni los lee ninguna persona.
+
 ## En Android y iPhone
 
 La app del móvil guarda el mismo tipo de datos que la tabla de arriba
@@ -199,7 +220,8 @@ En mi iPhone › Ráfaga en el iPhone.
 
 - Quita una descarga para borrar lo que Ráfaga guardó de ella (y, si
   quieres, el archivo).
-- Borra la carpeta indicada arriba para eliminar todo lo que Ráfaga guardó.
+- Borra las carpetas indicadas arriba para eliminar todo lo que Ráfaga guardó.
+  Desinstalar la app no las borra.
 - Desactiva "Buscar actualizaciones automáticamente" en Ajustes.
 
 ## Contacto

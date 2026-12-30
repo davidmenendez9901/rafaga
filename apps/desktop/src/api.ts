@@ -48,6 +48,9 @@ export interface UpdateInfo {
   current: string;
   notes: string | null;
 }
+/** What Settings → About opens (`about::Page`), in the order shown. */
+export const ABOUT_PAGES = ["privacy", "gplText", "libraries", "source"] as const;
+export type AboutPage = (typeof ABOUT_PAGES)[number];
 export type Priority = "low" | "normal" | "high";
 export type FailureKind = "generic" | "linkExpired" | "fileChanged" | "checksumMismatch" | "lowDiskSpace" | "protected";
 
@@ -164,6 +167,7 @@ export const api = {
   setPriority: (id: number, priority: Priority) => invoke<void>("set_priority", { id, priority }),
   setDownloadLimit: (id: number, kib: number) => invoke<void>("set_download_limit", { id, kib }),
   reorder: (ids: number[]) => invoke<void>("reorder", { ids }),
+  openAbout: (page: AboutPage, lang: string) => invoke<void>("open_about", { page, lang }),
   checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   getUsage: () => invoke<UsageView>("get_usage"),

@@ -4691,6 +4691,7 @@ dependencies = [
 name = "rafaga-winsys"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "windows-registry",
 ]
 

@@ -273,7 +273,7 @@ fn info_of<B: AsRef<[u8]>>(
 ) -> Result<TorrentInfo> {
     let mut files = Vec::new();
     for f in info.iter_file_details() {
-        files.push((f.filename.to_pathbuf(), f.len));
+        files.push((storage::safe_path(&f.filename.to_pathbuf()), f.len));
     }
     let name = info
         .name()
@@ -386,6 +386,15 @@ impl LibrqbitRunner {
             .unwrap()
             .get(info_hash)
             .cloned()
+    }
+
+    /// Closes a file if it is open, so another program can open it: Windows
+    /// runs no program, and many players open nothing, that someone has open
+    /// for writing. It is opened again when a peer asks for it.
+    pub fn release_file(&self, info_hash: &str, index: usize) {
+        if let Some(pool) = self.inner.pools.lock().unwrap().get(info_hash) {
+            pool.close(index);
+        }
     }
 
     /// Download the selected files one after another (applies while
@@ -600,6 +609,17 @@ impl Inner {
         self.start_coordinator(&session, &limits.global);
         let mut handle = match self.managed(&record.info_hash) {
             Some(h) if self.applied_own(&record.info_hash) == Some(own) => {
+                if h.is_paused() {
+                    // librqbit forgets a piece whose hash was being checked
+                    // when the torrent was paused: neither had nor queued,
+                    // it is never asked for again and the download hangs.
+                    // Selecting files queues every piece they still miss,
+                    // but only for files that were not selected.
+                    session
+                        .update_only_files(&h, &HashSet::new())
+                        .await
+                        .map_err(err)?;
+                }
                 session.update_only_files(&h, &asked).await.map_err(err)?;
                 if h.is_paused() {
                     session.unpause(&h).await.map_err(err)?;
@@ -1295,6 +1315,50 @@ mod tests {
             metainfo: Vec::new(),
         };
         assert_eq!(multi.root_in(Path::new("/dl")), Path::new("/dl/abc"));
+    }
+
+    /// librqbit only refuses `..` and separators inside names.
+    #[cfg(windows)]
+    #[test]
+    fn names_windows_reads_as_other_places_stay_in_the_folder() {
+        let paths: [&[&str]; 6] = [
+            &["C:", "evil.txt"],
+            &["S01", "D:", "evil.txt"],
+            &[".. ", "...", "evil.txt"],
+            &["What? Part 1: x.mkv"],
+            &["nul.txt"],
+            &["Season 1", ".hidden E1 [1080p].mkv"],
+        ];
+        let string = |s: &str| format!("{}:{s}", s.len());
+        let files: String = paths
+            .iter()
+            .map(|p| {
+                let path: String = p.iter().map(|c| string(c)).collect();
+                format!("d6:lengthi1e4:pathl{path}ee")
+            })
+            .collect();
+        let torrent = format!(
+            "d4:infod5:filesl{files}e4:name4:pack12:piece lengthi16384e6:pieces20:{}ee",
+            "A".repeat(20)
+        );
+        let info = parse_torrent(torrent.as_bytes()).unwrap();
+        let output = info.output_folder(Path::new(r"C:\dl"));
+        for (path, _) in &info.files {
+            assert!(output.join(path).starts_with(&output), "{path:?} escapes");
+        }
+        let names: Vec<_> = info.files.iter().map(|(p, _)| p.clone()).collect();
+        assert_eq!(
+            names,
+            [
+                r"C_\evil.txt",
+                r"D_\evil.txt",
+                r"_\_\evil.txt",
+                "What_ Part 1_ x.mkv",
+                "_nul.txt",
+                r"Season 1\.hidden E1 [1080p].mkv",
+            ]
+            .map(PathBuf::from)
+        );
     }
 
     #[test]

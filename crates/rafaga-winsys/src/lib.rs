@@ -5,4 +5,5 @@
 
 pub mod assoc;
 pub mod login;
+pub mod motw;
 pub mod power;

@@ -1,5 +1,6 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
+mod about;
 mod commands;
 mod datasaver;
 mod ipc;
@@ -41,6 +42,23 @@ pub struct AppState {
     #[cfg(feature = "torrent")]
     pub torrents: Arc<torrents::Torrents>,
     _log_guard: Option<rafaga_core::logging::WorkerGuard>,
+}
+
+/// Removes what the app wrote to this user's registry (browser hosts, open
+/// at login, magnet and .torrent). Downloads and settings are kept.
+#[cfg(windows)]
+pub fn unregister() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    rafaga_winsys::assoc::unregister(&exe);
+    rafaga_winsys::login::unregister(&exe);
+    if let Some(data) = dirs::data_dir() {
+        rafaga_ipc::host_manifest::unregister_windows(
+            &exe.with_file_name("rafaga-host.exe"),
+            &data.join(rafaga_ipc::APP_ID).join("native-host"),
+        );
+    }
 }
 
 pub fn run() {
@@ -167,6 +185,8 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                #[cfg(not(target_os = "macos"))]
+                notify::still_running(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -210,6 +230,7 @@ pub fn run() {
             commands::set_torrent_files,
             commands::set_torrent_in_order,
             commands::open_torrent_file,
+            about::open_about,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");

@@ -28,7 +28,7 @@ function inline(text) {
 }
 
 function render(md) {
-  const lines = md.split("\n");
+  const lines = md.split(/\r?\n/);
   const html = [];
   let i = 0;
   while (i < lines.length) {
@@ -71,7 +71,7 @@ function render(md) {
   return html.join("\n");
 }
 
-const page = `<!DOCTYPE html>
+const template = `<!DOCTYPE html>
 <!-- Generated from docs/PRIVACY.md by scripts/build-privacy.mjs. Do not edit. -->
 <html lang="en">
 <head>
@@ -96,9 +96,12 @@ ${render(readFileSync(src, "utf8"))}
 </html>
 `;
 
+// A Windows checkout may give this script CRLF line ends.
+const page = template.replace(/\r\n/g, "\n");
+
 if (process.argv.includes("--check")) {
   let current = "";
-  try { current = readFileSync(out, "utf8"); } catch {}
+  try { current = readFileSync(out, "utf8").replace(/\r\n/g, "\n"); } catch {}
   if (current !== page) {
     console.error("site/privacy/index.html is out of date: run node scripts/build-privacy.mjs");
     process.exit(1);

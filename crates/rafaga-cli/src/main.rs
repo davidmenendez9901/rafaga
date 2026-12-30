@@ -39,6 +39,8 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+// Parsed once per run, so the size of `Add` does not matter.
+#[allow(clippy::large_enum_variant)]
 enum Command {
     /// Add a download and start it (unless --no-start).
     Add {

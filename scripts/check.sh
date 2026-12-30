@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs locally the same checks as .github/workflows/ci.yml (minus the Windows job).
+# Runs locally the same checks as .github/workflows/ci.yml (minus the Windows and Linux runs).
 set -eu
 cd "$(dirname "$0")/.."
 

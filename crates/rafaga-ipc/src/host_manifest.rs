@@ -98,6 +98,35 @@ pub fn register_windows(host: &Path, dir: &Path) -> std::io::Result<Vec<String>>
     Ok(written)
 }
 
+/// Undoes [`register_windows`] when the app with `host` is uninstalled.
+/// Does nothing if the manifests in `dir` name another copy's host.
+#[cfg(windows)]
+pub fn unregister_windows(host: &Path, dir: &Path) {
+    use windows_registry::CURRENT_USER;
+    let ours = |family| {
+        std::fs::read_to_string(dir.join(manifest_file_name(family)))
+            .is_ok_and(|s| s == manifest_json(host, family))
+    };
+    for (base, family) in WINDOWS_KEYS {
+        let path = format!(r"{base}\{NATIVE_HOST_NAME}");
+        let file = dir.join(manifest_file_name(*family));
+        let points_here = CURRENT_USER
+            .open(&path)
+            .and_then(|k| k.get_string(""))
+            .is_ok_and(|v| v == file.to_string_lossy());
+        if points_here && ours(*family) {
+            let _ = CURRENT_USER.remove_tree(&path);
+        }
+    }
+    for family in [Family::Chromium, Family::Firefox] {
+        if ours(family) {
+            let _ = std::fs::remove_file(dir.join(manifest_file_name(family)));
+        }
+    }
+    // Only goes if it is empty.
+    let _ = std::fs::remove_dir(dir);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "./i18n";
+import { ABOUT_PAGES } from "./api";
 import { NOTICE_ACTIONS } from "./components/NotificationCenter";
 
 describe("i18n", () => {
@@ -18,6 +19,12 @@ describe("i18n", () => {
     const keys = (lng: string) => Object.keys(i18n.getResourceBundle(lng, "translation").safari).sort();
     expect(keys("es")).toEqual(keys("en"));
     expect(keys("en")).toContain("open");
+  });
+
+  it("names every About button in both languages", () => {
+    for (const lng of ["en", "es"]) {
+      for (const p of ABOUT_PAGES) expect(i18n.exists(`about.${p}`, { lng }), `${lng} about.${p}`).toBe(true);
+    }
   });
 
   it("has the torrent dialog in both languages with the same keys", () => {
