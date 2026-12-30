@@ -45,9 +45,9 @@ jobs:
       - uses: actions/checkout@v4
       - if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          version="$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)"
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
           if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME, but tauri.conf.json says $version"
+            echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml [workspace.package] says $version"
             exit 1
           fi
 

@@ -30,8 +30,12 @@ if ($env:TAURI_SIGNING_PRIVATE_KEY -and -not $env:RELEASE_BASE_URL) {
     throw 'RELEASE_BASE_URL is required to write latest.json'
 }
 
-$conf = [IO.File]::ReadAllText("$PWD/apps/desktop/src-tauri/tauri.conf.json") | ConvertFrom-Json
-$version = $conf.version
+# The one desktop version: [workspace.package] in Cargo.toml (Tauri reads it too).
+$cargo = [IO.File]::ReadAllText("$PWD/Cargo.toml")
+if ($cargo -notmatch '(?ms)^\[workspace\.package\][^\[]*?^version = "([^"]+)"') {
+    throw 'no version in [workspace.package] of Cargo.toml'
+}
+$version = $Matches[1]
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD/target" }
 $msiDir = "$target/release/bundle/msi"
 $out = "$PWD/target/release/bundle/dist"

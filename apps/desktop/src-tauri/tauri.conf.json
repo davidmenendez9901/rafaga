@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Ráfaga",
-  "version": "0.1.0",
   "identifier": "app.rafaga.desktop",
   "build": {
     "beforeDevCommand": "pnpm build:host && pnpm build:licenses && pnpm dev",

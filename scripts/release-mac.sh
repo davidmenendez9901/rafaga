@@ -49,7 +49,9 @@ if [[ "${SKIP_NOTARIZE:-0}" != 1 ]]; then
   fi
 fi
 
-VERSION="$(sed -n 's/^  "version": "\(.*\)",/\1/p' apps/desktop/src-tauri/tauri.conf.json)"
+# The one desktop version: [workspace.package] in Cargo.toml (Tauri reads it too).
+VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+[[ -n "$VERSION" ]] || die "no version in [workspace.package] of Cargo.toml"
 APP="target/release/bundle/macos/Ráfaga.app"
 OUT="target/release/bundle/dist"
 DMG="$OUT/Rafaga_${VERSION}_aarch64.dmg"

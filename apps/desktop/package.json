@@ -1,7 +1,6 @@
 {
   "name": "@rafaga/desktop",
   "private": true,
-  "version": "0.1.0",
   "license": "GPL-3.0-or-later",
   "description": "Ráfaga desktop app (Tauri 2 + React)",
   "type": "module",
