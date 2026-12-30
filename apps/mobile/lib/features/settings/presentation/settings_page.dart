@@ -153,11 +153,10 @@ class SettingsPage extends ConsumerWidget {
                   subtitle: Text(l.filesHint),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
-                    if (!await files.showDownloadsFolder() &&
-                        context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l.filesCantOpen)),
-                      );
+                    if (!await files.showDownloadsFolder() && context.mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(l.filesCantOpen)));
                     }
                   },
                 ),

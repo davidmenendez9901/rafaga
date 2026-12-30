@@ -9,6 +9,7 @@ import '../../../app/widgets/surface_card.dart';
 import '../../settings/application/settings_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/downloads_providers.dart';
+import '../data/away_notices.dart';
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
 import 'add_download_sheet.dart';
@@ -52,16 +53,49 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   /// The download shown beside the list when there are two panes. Kept
   /// here, not in the pane, so folding and unfolding again finds it.
   int? _selected;
+
+  /// iOS stops Ráfaga once it leaves the screen: what was running then, so
+  /// the return can say so (`_back`) and the notification can go.
+  late final AppLifecycleListener _lifecycle;
+  List<Download> _leftRunning = const [];
+  List<Download> _back = const [];
   StreamSubscription<String>? _shares;
 
   @override
   void initState() {
     super.initState();
     _shares = ref.read(sharedTextSourceProvider)().listen(_onShared);
+    _lifecycle = AppLifecycleListener(onHide: _leaving, onShow: _returning);
+  }
+
+  AwayNotices? get _away =>
+      ref.read(awayNoticesProvider)(Theme.of(context).platform);
+
+  void _leaving() {
+    final away = _away;
+    final running = [
+      for (final d in ref.read(downloadsProvider).value ?? const <Download>[])
+        if (d.canPause) d,
+    ];
+    _leftRunning = running;
+    if (away == null || running.isEmpty) return;
+    final l = AppLocalizations.of(context);
+    away.leaving(
+      title: l.awayTitle,
+      body: l.awayBody(running.length, running.first.fileName),
+    );
+  }
+
+  void _returning() {
+    if (_leftRunning.isEmpty) return;
+    _away?.back();
+    if (_away != null) setState(() => _back = _leftRunning);
+    _leftRunning = const [];
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _shares?.cancel();
     super.dispose();
   }
@@ -81,12 +115,20 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
     _openAddSheet(link);
   }
 
-  void _openAddSheet([String? link]) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => AddDownloadSheet(initialLink: link),
-  );
+  void _openAddSheet([String? link]) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => AddDownloadSheet(initialLink: link),
+      ).then((_) {
+        // With something to download, the notice for leaving may be needed:
+        // iOS asks the user once.
+        if (mounted &&
+            (ref.read(downloadsProvider).value?.isNotEmpty ?? false)) {
+          _away?.ask();
+        }
+      });
 
   /// Summary, filters and rows; with [onSelect], a tap selects the row for
   /// the detail pane instead of opening the detail screen.
@@ -99,6 +141,11 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
     return Column(
       children: [
         _Summary(downloads: value),
+        if (_back.isNotEmpty)
+          _BackBanner(
+            downloads: _back,
+            onClose: () => setState(() => _back = const []),
+          ),
         _FilterBar(
           selected: _filter,
           counts: {
@@ -478,6 +525,76 @@ class _TwoPane extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// After leaving with downloads running: iOS paused them, and they go on
+/// now (the redesign's "Mientras estabas fuera…").
+class _BackBanner extends StatelessWidget {
+  const _BackBanner({required this.downloads, required this.onClose});
+
+  final List<Download> downloads;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = context.colors;
+    return Padding(
+      // Lined up with the summary card above it.
+      padding: const EdgeInsets.fromLTRB(Space.s4, Space.s3, Space.s4, 0),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(Space.s3, Space.s2, 0, Space.s2),
+          decoration: BoxDecoration(
+            color: c.accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(Radii.lg),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s2),
+                child: Icon(Icons.bedtime_outlined, size: 20, color: c.accent),
+              ),
+              const SizedBox(width: Space.s2),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: Space.s2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.backBanner(
+                          downloads.length,
+                          downloads.first.fileName,
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 36),
+                          foregroundColor: c.accent,
+                        ),
+                        onPressed: () => context.go('/settings/iphone'),
+                        child: Text(l.backBannerWhy),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: l.closeNotice,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

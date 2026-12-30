@@ -1000,6 +1000,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What\'s different on iPhone'**
   String get welcomeSettingsTile;
+
+  /// No description provided for @awayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads are waiting'**
+  String get awayTitle;
+
+  /// No description provided for @awayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{name} goes on when you open Ráfaga again.} other{{count} downloads go on when you open Ráfaga again.}}'**
+  String awayBody(int count, String name);
+
+  /// No description provided for @backBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{While you were away, iOS paused {name}. It\'s going again.} other{While you were away, iOS paused {count} downloads. They\'re going again.}}'**
+  String backBanner(int count, String name);
+
+  /// No description provided for @backBannerWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get backBannerWhy;
+
+  /// No description provided for @closeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Close notice'**
+  String get closeNotice;
 }
 
 class _AppLocalizationsDelegate

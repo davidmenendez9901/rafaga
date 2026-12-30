@@ -159,6 +159,59 @@ final class FileActionsProvider
 
 String _$fileActionsHash() => r'04789398935e8c604f7a07cd601ab9b36c476918';
 
+/// The notice for leaving with downloads running (tests override it).
+
+@ProviderFor(awayNotices)
+final awayNoticesProvider = AwayNoticesProvider._();
+
+/// The notice for leaving with downloads running (tests override it).
+
+final class AwayNoticesProvider
+    extends
+        $FunctionalProvider<
+          AwayNotices? Function(TargetPlatform),
+          AwayNotices? Function(TargetPlatform),
+          AwayNotices? Function(TargetPlatform)
+        >
+    with $Provider<AwayNotices? Function(TargetPlatform)> {
+  /// The notice for leaving with downloads running (tests override it).
+  AwayNoticesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'awayNoticesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$awayNoticesHash();
+
+  @$internal
+  @override
+  $ProviderElement<AwayNotices? Function(TargetPlatform)> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AwayNotices? Function(TargetPlatform) create(Ref ref) {
+    return awayNotices(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AwayNotices? Function(TargetPlatform) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<AwayNotices? Function(TargetPlatform)>(value),
+    );
+  }
+}
+
+String _$awayNoticesHash() => r'b585d2aa4e975725bfaab1027dba3714dc4dad83';
+
 /// Text shared from other apps, for the add sheet (tests override it).
 
 @ProviderFor(sharedTextSource)

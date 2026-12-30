@@ -516,4 +516,36 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get welcomeSettingsTile => 'Qué cambia en iPhone';
+
+  @override
+  String get awayTitle => 'Tus descargas te esperan';
+
+  @override
+  String awayBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas siguen cuando vuelvas a abrir Ráfaga.',
+      one: '$name sigue cuando vuelvas a abrir Ráfaga.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backBanner(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Mientras estabas fuera, iOS pausó $count descargas. Ya siguen descargando.',
+      one: 'Mientras estabas fuera, iOS pausó $name. Ya sigue descargando.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backBannerWhy => '¿Por qué?';
+
+  @override
+  String get closeNotice => 'Cerrar aviso';
 }

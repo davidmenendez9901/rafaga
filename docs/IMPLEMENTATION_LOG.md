@@ -5,7 +5,8 @@
 
 ## Current position
 
-- **Sprint:** 20 — Android self-update, backup and GitHub APK, **code complete 2026-12-29; AC waits on the user** (release key, then two real releases). Sprint 19 code complete, its real-phone AC waits on the user. Sprint 18 bridge and the desktop-matching UI are done. Telegram (14–16) is postponed by the user; Sprint 17 waits on a Windows machine and store accounts; Sprints 5–13 wait only on the user (see "Waiting on the user").
+- **Sprint:** 22 — iOS app, **in progress (started 2026-12-29)**: done are the first-run screen, Show in Files / Share, two panes from 600 pt, and the leave notice and return banner (see Sprint history). Left: iOS look (large titles, "+" in the nav bar, swipe actions, grouped settings). Its AC needs a physical iPhone (see "Waiting on the user").
+- **Previous:** 20 — Android self-update, backup and GitHub APK, **code complete 2026-12-29; AC waits on the user** (release key, then two real releases). Sprint 19 code complete, its real-phone AC waits on the user. Sprint 18 bridge and the desktop-matching UI are done. Telegram (14–16) is postponed by the user; Sprint 17 waits on a Windows machine and store accounts; Sprints 5–13 wait only on the user (see "Waiting on the user").
 - **Status:** Sprint 13 implemented (de3e3fb, e6388ae, 83711b4). Sprint 14 offline spike: 3e31979; 29a10ef verified it (libsql, `cargo deny`, one connection per DC), fixed the Sprint 13 review leftovers, and made the flaky dynamic-split test deterministic with the testkit `slow_from` option.
 - **Next step:**
   - Plan gate: grammers has no MTProxy, so the user must choose between SOCKS5-only with grammers and evaluating TDLib (see "Waiting on the user"). Until then, build nothing on grammers APIs.
@@ -188,6 +189,8 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 - **Sprint 19 checks only a device can do.** The emulator AVDs are all Android 37, so the Android 8–13 foreground-service fallback and MediaStore on Android 10 (API 29) are unverified (installing an older system image needs your OK). The AC's "longer than 6 hours is not killed" needs a multi-hour run, and OEM battery killers (Xiaomi, Samsung, Huawei) need those phones: best done on your own phone with a release build.
 (Things only the user can do or decide. The loop keeps working on everything else.)
 
+- **Sprint 22 AC: a physical iPhone.** Signing for a device needs your Apple team set in Xcode (Runner › Signing & Capabilities); I don't put `DEVELOPMENT_TEAM` in the repo or register App IDs without asking. Then check on the phone: Files › On My iPhone › Ráfaga shows the downloads; Show in Files and Share work; leaving with a download running posts "Tus descargas te esperan" and coming back shows the banner and resumes; the Duo (or landscape) shows two panes.
+
 - **Sprint 20: Android release key (≈5 min, only on your Mac; blocks the AC).** I don't create it or see its passwords. Run, outside the repo:
   `keytool -genkeypair -v -keystore ~/.android-keys/rafaga-release.jks -alias rafaga -keyalg RSA -keysize 4096 -validity 10000` (make the folder first; pick a strong password). Then create `apps/mobile/android/key.properties` (git-ignored) with `storeFile=/Users/<you>/.android-keys/rafaga-release.jks`, `storePassword=…`, `keyAlias=rafaga`, `keyPassword=…`. Back up the .jks and passwords in your password manager: **if lost, installed copies can never be updated** (Android refuses another key). Then tell me "listo": I run `./scripts/release-android.sh`.
 - **Sprint 20 AC (needs you and a friend).** (1) Publish `android-v0.1.0` (I'll ask before running `gh release create`; public). (2) A friend installs that APK (allow "install unknown apps" for their browser). (3) Bump to 0.1.1, publish `android-v0.1.1`. (4) The friend taps About › Check for updates and installs it; downloads and settings stay. Then I add the APK link to the landing.
@@ -261,6 +264,13 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 22 — iOS app (in progress, 2026-12-29)
+- 352f7fe: "Ráfaga en iPhone" first-run screen (`/welcome`, again from Settings as "Qué cambia en iPhone"). Wording is honest until Sprint 23: downloads wait while the app is away.
+- dd95b0f: Show in Files (opens `shareddocuments://` at the folder; Files needs the path with composed accents, so it is NFC-normalized) and Share (UIActivityViewController); Settings › Archivos › "Abrir carpeta en Archivos". Channel `rafaga/files` in AppDelegate.swift only accepts paths inside Documents. The engine's `file_path` now reaches Dart.
+- b860306: two panes from 600 pt (list 40 % of the width, 260–380); the selection lives on the page, so folding and unfolding keeps it. Status texts ellipsize instead of overflowing.
+- Leave notice and return banner: channel `rafaga/away` (UNUserNotificationCenter). Permission is asked once, when the add sheet closes with downloads in the list. Leaving with downloads running posts "Tus descargas te esperan"; returning removes it and shows "Mientras estabas fuera, iOS pausó …" with "¿Por qué?" → the first-run screen. Verified in the iPhone 18 Pro Max simulator.
+- **Deviation:** the canvas wording ("iOS siguió descargando más despacio") describes Sprint 23's background URLSession; until then the texts say iOS paused the downloads.
 
 ### Sprint 13 — Torrent polish, 1.2 (implemented 2026-12-18; AC waits on the user: manual §4d and the 1.2 updater release)
 

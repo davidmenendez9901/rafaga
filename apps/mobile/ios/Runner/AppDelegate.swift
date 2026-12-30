@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -14,6 +15,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RafagaFiles") {
       FilesChannel.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RafagaAway") {
+      AwayChannel.register(with: registrar)
     }
   }
 }
@@ -99,3 +103,55 @@ final class FilesChannel: NSObject, FlutterPlugin {
     result(true)
   }
 }
+
+/// `rafaga/away` on iOS: iOS stops an app it no longer shows, so leaving
+/// with downloads running posts a local notification saying they wait, and
+/// coming back removes it. The text comes from Dart, in the app's language.
+final class AwayChannel: NSObject, FlutterPlugin {
+  private static let id = "rafaga.away"
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "rafaga/away", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(AwayChannel(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let center = UNUserNotificationCenter.current()
+    switch call.method {
+    case "ask":
+      // iOS shows its prompt once; later calls answer at once.
+      center.requestAuthorization(options: [.alert, .sound]) { _, _ in
+        DispatchQueue.main.async { result(nil) }
+      }
+    case "leaving":
+      guard let args = call.arguments as? [String: Any],
+        let title = args["title"] as? String,
+        let body = args["body"] as? String
+      else {
+        result(nil)
+        return
+      }
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      // Asks for a moment to hand the request over before iOS suspends us.
+      let app = UIApplication.shared
+      var task = UIBackgroundTaskIdentifier.invalid
+      task = app.beginBackgroundTask { app.endBackgroundTask(task) }
+      center.add(UNNotificationRequest(identifier: Self.id, content: content, trigger: nil)) { _ in
+        DispatchQueue.main.async {
+          result(nil)
+          app.endBackgroundTask(task)
+        }
+      }
+    case "back":
+      center.removeDeliveredNotifications(withIdentifiers: [Self.id])
+      center.removePendingNotificationRequests(withIdentifiers: [Self.id])
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+}
+

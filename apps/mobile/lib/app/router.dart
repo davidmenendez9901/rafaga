@@ -59,10 +59,8 @@ GoRouter router(Ref ref) {
               ),
               GoRoute(
                 path: 'iphone',
-                builder: (context, state) => WelcomePage(
-                  firstRun: false,
-                  onDone: () => context.pop(),
-                ),
+                builder: (context, state) =>
+                    WelcomePage(firstRun: false, onDone: () => context.pop()),
               ),
             ],
           ),

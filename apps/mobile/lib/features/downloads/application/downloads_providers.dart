@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/bridge_downloads_repository.dart';
+import '../data/away_notices.dart';
 import '../data/file_actions.dart';
 import '../data/shared_links.dart';
 import '../domain/download.dart';
@@ -24,6 +25,11 @@ Stream<List<Download>> downloads(Ref ref) =>
 @Riverpod(keepAlive: true)
 FileActions? Function(TargetPlatform) fileActions(Ref ref) =>
     platformFileActions;
+
+/// The notice for leaving with downloads running (tests override it).
+@Riverpod(keepAlive: true)
+AwayNotices? Function(TargetPlatform) awayNotices(Ref ref) =>
+    platformAwayNotices;
 
 /// Text shared from other apps, for the add sheet (tests override it).
 @Riverpod(keepAlive: true)

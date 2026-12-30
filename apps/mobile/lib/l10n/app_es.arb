@@ -150,5 +150,10 @@
   "sectionFiles": "Archivos",
   "openFolderInFiles": "Abrir carpeta en Archivos",
   "filesHint": "Tus descargas están en Archivos › En mi iPhone › Ráfaga.",
-  "welcomeSettingsTile": "Qué cambia en iPhone"
+  "welcomeSettingsTile": "Qué cambia en iPhone",
+  "awayTitle": "Tus descargas te esperan",
+  "awayBody": "{count, plural, =1{{name} sigue cuando vuelvas a abrir Ráfaga.} other{{count} descargas siguen cuando vuelvas a abrir Ráfaga.}}",
+  "backBanner": "{count, plural, =1{Mientras estabas fuera, iOS pausó {name}. Ya sigue descargando.} other{Mientras estabas fuera, iOS pausó {count} descargas. Ya siguen descargando.}}",
+  "backBannerWhy": "¿Por qué?",
+  "closeNotice": "Cerrar aviso"
 }

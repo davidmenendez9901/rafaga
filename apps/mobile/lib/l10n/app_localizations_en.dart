@@ -506,4 +506,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeSettingsTile => 'What\'s different on iPhone';
+
+  @override
+  String get awayTitle => 'Your downloads are waiting';
+
+  @override
+  String awayBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count downloads go on when you open Ráfaga again.',
+      one: '$name goes on when you open Ráfaga again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backBanner(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'While you were away, iOS paused $count downloads. They\'re going again.',
+      one: 'While you were away, iOS paused $name. It\'s going again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backBannerWhy => 'Why?';
+
+  @override
+  String get closeNotice => 'Close notice';
 }

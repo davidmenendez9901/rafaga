@@ -239,5 +239,30 @@
   "sectionFiles": "Files",
   "openFolderInFiles": "Open folder in Files",
   "filesHint": "Your downloads are in Files › On My iPhone › Ráfaga.",
-  "welcomeSettingsTile": "What's different on iPhone"
+  "welcomeSettingsTile": "What's different on iPhone",
+  "awayTitle": "Your downloads are waiting",
+  "awayBody": "{count, plural, =1{{name} goes on when you open Ráfaga again.} other{{count} downloads go on when you open Ráfaga again.}}",
+  "@awayBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "backBanner": "{count, plural, =1{While you were away, iOS paused {name}. It's going again.} other{While you were away, iOS paused {count} downloads. They're going again.}}",
+  "@backBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "backBannerWhy": "Why?",
+  "closeNotice": "Close notice"
 }

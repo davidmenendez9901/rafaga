@@ -21,8 +21,7 @@ class IosFileActions implements FileActions {
 
   Future<bool> _call(String method, String path) async {
     try {
-      return await _channel.invokeMethod<bool>(method, {'path': path}) ==
-          true;
+      return await _channel.invokeMethod<bool>(method, {'path': path}) == true;
     } on PlatformException {
       return false;
     }
