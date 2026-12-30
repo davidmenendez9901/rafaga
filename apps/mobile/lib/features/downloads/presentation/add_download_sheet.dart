@@ -22,8 +22,18 @@ class AddDownloadSheet extends ConsumerStatefulWidget {
 
 class _AddDownloadSheetState extends ConsumerState<AddDownloadSheet> {
   late final _controller = TextEditingController(text: widget.initialLink)
-    ..addListener(() => setState(() {}));
+    ..addListener(_changed);
+  late String _text = _controller.text;
   String? _error;
+
+  /// A message about the previous text no longer applies once it changes
+  /// (moving the cursor alone keeps it).
+  void _changed() => setState(() {
+        if (_controller.text != _text) {
+          _text = _controller.text;
+          _error = null;
+        }
+      });
 
   /// The engine checks the link (a request to the server) before adding.
   bool _busy = false;
