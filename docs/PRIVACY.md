@@ -2,7 +2,8 @@
 
 *Last updated: 2026-12-30. [Español más abajo](#política-de-privacidad--ráfaga).*
 
-Ráfaga is a download manager that runs on your computer. It has no account,
+Ráfaga is a download manager that runs on your computer, Android phone or
+iPhone. It has no account,
 no server of its own, no analytics and no telemetry. What it knows stays on
 your device.
 
@@ -79,12 +80,31 @@ including the Limited Use requirements. In short: the data above is used only
 to download what you asked for; it is never sold, used for ads or credit
 decisions, or read by a person.
 
+## On Android and iPhone
+
+The phone app keeps the same kind of data as the table above (links, names,
+progress, settings, the cookies of a download until it completes) inside its
+own app storage, which other apps cannot read. Downloads go to the folder
+you choose on Android, and to Files › On My iPhone › Ráfaga on iPhone.
+
+- **Notifications** show the progress and the result of your downloads; they
+  are created on the phone, not sent from a server.
+- **On iPhone, while you are away**, Ráfaga hands the pending parts of a
+  download to iOS, which keeps downloading them from the same server and
+  gives them back when you return. Nothing goes through any other server.
+- **Share › Ráfaga** (iPhone) checks the size and name of the shared link
+  with the server it points to, then leaves the link for the app; it reads
+  nothing else from the app you shared from.
+- The app has no ads and no tracking, and declares no collected data to
+  Apple or Google.
+
 ## Your control
 
 - Remove a download to delete what Ráfaga stored about it (and, if you
   choose, the file).
-- Delete the folders above to erase everything Ráfaga stored. Uninstalling
-  the app does not delete them.
+- On a computer, delete the folders above to erase everything Ráfaga stored;
+  uninstalling the app does not delete them. On a phone, uninstalling the app
+  erases its storage.
 - Turn off "Check for updates automatically" in Settings.
 
 ## Contact
@@ -98,7 +118,8 @@ issue in the project's GitHub repository.
 
 *Última actualización: 2026-12-30.*
 
-Ráfaga es un gestor de descargas que funciona en tu ordenador. No tiene
+Ráfaga es un gestor de descargas que funciona en tu ordenador, tu móvil
+Android o tu iPhone. No tiene
 cuentas ni servidor propio, ni analíticas ni telemetría. Lo que sabe se
 queda en tu equipo.
 
@@ -177,12 +198,32 @@ incluidos los requisitos de uso limitado. En resumen: esos datos solo se usan
 para descargar lo que has pedido; nunca se venden, ni se usan para publicidad
 o para valorar tu solvencia, ni los lee ninguna persona.
 
+## En Android y iPhone
+
+La app del móvil guarda el mismo tipo de datos que la tabla de arriba
+(enlaces, nombres, progreso, ajustes, las cookies de una descarga hasta que
+termina) dentro de su propio almacenamiento, que las demás apps no pueden
+leer. Las descargas van a la carpeta que elijas en Android, y a Archivos ›
+En mi iPhone › Ráfaga en el iPhone.
+
+- **Las notificaciones** muestran el progreso y el resultado de tus
+  descargas; se crean en el teléfono, no las envía ningún servidor.
+- **En el iPhone, mientras estás fuera**, Ráfaga pasa a iOS las partes
+  pendientes de una descarga; iOS las sigue bajando del mismo servidor y se
+  las devuelve al volver. Nada pasa por ningún otro servidor.
+- **Compartir › Ráfaga** (iPhone) consulta el tamaño y el nombre del enlace
+  compartido al servidor al que apunta y deja el enlace para la app; no lee
+  nada más de la app desde la que compartes.
+- La app no tiene anuncios ni rastreo, y no declara a Apple ni a Google
+  ningún dato recogido.
+
 ## Tú decides
 
 - Quita una descarga para borrar lo que Ráfaga guardó de ella (y, si
   quieres, el archivo).
-- Borra las carpetas indicadas arriba para eliminar todo lo que Ráfaga guardó.
-  Desinstalar la app no las borra.
+- En un ordenador, borra las carpetas indicadas arriba para eliminar todo lo
+  que Ráfaga guardó; desinstalar la app no las borra. En el móvil, desinstalar
+  la app borra su almacenamiento.
 - Desactiva "Buscar actualizaciones automáticamente" en Ajustes.
 
 ## Contacto

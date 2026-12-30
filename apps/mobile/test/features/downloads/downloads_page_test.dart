@@ -115,6 +115,9 @@ void main() {
       find.byKey(const Key('link')),
       'https://example.com/files/big.iso',
     );
+    await settle(tester);
+    // The message was about the old text.
+    expect(find.text('Paste a single http or https link.'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Download'));
     await settle(tester);
     expect(find.text('big.iso'), findsOneWidget);

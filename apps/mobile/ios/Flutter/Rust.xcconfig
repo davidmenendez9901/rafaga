@@ -3,3 +3,8 @@
 // them in the process at run time.
 OTHER_LDFLAGS[sdk=iphonesimulator*] = $(inherited) -force_load $(PROJECT_DIR)/rust/sim/librafaga_mobile.a
 OTHER_LDFLAGS[sdk=iphoneos*] = $(inherited) -force_load $(PROJECT_DIR)/rust/device/librafaga_mobile.a
+// Release builds would otherwise drop those symbols twice over: dead-code
+// stripping removes them (nothing references them) and the final strip
+// deletes global symbols, so Dart finds nothing and the app opens blank.
+DEAD_CODE_STRIPPING = NO
+STRIP_STYLE = non-global

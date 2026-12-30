@@ -338,7 +338,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In en, this message translates to:
-  /// **'Fast downloads, free and open source.'**
+  /// **'A free and open-source download manager.'**
   String get aboutTagline;
 
   /// No description provided for @developer.
@@ -880,6 +880,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not download the update'**
   String get updateDownloadFailed;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ráfaga on iPhone'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost everything works as on Android and on your computer. Here is what changes:'**
+  String get welcomeIntro;
+
+  /// No description provided for @welcomeSpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full speed with the app open'**
+  String get welcomeSpeedTitle;
+
+  /// No description provided for @welcomeSpeedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 16 connections per file while Ráfaga is on screen.'**
+  String get welcomeSpeedBody;
+
+  /// No description provided for @welcomeAwayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When you leave, it goes on in the background'**
+  String get welcomeAwayTitle;
+
+  /// No description provided for @welcomeAwayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS keeps downloading, more slowly and when the system decides. When you\'re back, Ráfaga goes on at full speed.'**
+  String get welcomeAwayBody;
+
+  /// No description provided for @welcomeTorrentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No torrents'**
+  String get welcomeTorrentsTitle;
+
+  /// No description provided for @welcomeTorrentsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple doesn\'t allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.'**
+  String get welcomeTorrentsBody;
+
+  /// No description provided for @welcomeFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your files, in the Files app'**
+  String get welcomeFilesTitle;
+
+  /// No description provided for @welcomeFilesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On My iPhone › Ráfaga, instead of a shared Downloads folder.'**
+  String get welcomeFilesBody;
+
+  /// No description provided for @welcomeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get welcomeStart;
+
+  /// No description provided for @welcomeAgainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see this again in Settings.'**
+  String get welcomeAgainHint;
+
+  /// No description provided for @showInFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in Files'**
+  String get showInFiles;
+
+  /// No description provided for @shareFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareFile;
+
+  /// No description provided for @filesCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open Files.'**
+  String get filesCantOpen;
+
+  /// No description provided for @shareCantOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the file.'**
+  String get shareCantOpen;
+
+  /// No description provided for @sectionFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get sectionFiles;
+
+  /// No description provided for @openFolderInFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder in Files'**
+  String get openFolderInFiles;
+
+  /// No description provided for @filesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads are in Files › On My iPhone › Ráfaga.'**
+  String get filesHint;
+
+  /// No description provided for @welcomeSettingsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s different on iPhone'**
+  String get welcomeSettingsTile;
+
+  /// No description provided for @awayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads are waiting'**
+  String get awayTitle;
+
+  /// No description provided for @awayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{name} goes on when you open Ráfaga again.} other{{count} downloads go on when you open Ráfaga again.}}'**
+  String awayBody(int count, String name);
+
+  /// No description provided for @backBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{While you were away, iOS paused {name}. It\'s going again.} other{While you were away, iOS paused {count} downloads. They\'re going again.}}'**
+  String backBanner(int count, String name);
+
+  /// No description provided for @backBannerWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get backBannerWhy;
+
+  /// No description provided for @closeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Close notice'**
+  String get closeNotice;
+
+  /// No description provided for @navCompletedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get navCompletedShort;
+
+  /// No description provided for @navFailedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get navFailedShort;
+
+  /// No description provided for @swipeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a download to the left to pause or remove it.'**
+  String get swipeHint;
+
+  /// No description provided for @openFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openFile;
+
+  /// No description provided for @stepLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer'**
+  String get stepLess;
+
+  /// No description provided for @stepMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get stepMore;
+
+  /// No description provided for @bgLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ráfaga keeps downloading'**
+  String get bgLeaveTitle;
+
+  /// No description provided for @bgLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{name} goes on in the background, more slowly. Open Ráfaga for full speed.} other{{count} downloads go on in the background, more slowly. Open Ráfaga for full speed.}}'**
+  String bgLeaveBody(int count, String name);
+
+  /// No description provided for @bgDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} downloaded'**
+  String bgDone(String name);
+
+  /// No description provided for @bgFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} couldn\'t finish'**
+  String bgFailed(String name);
+
+  /// No description provided for @bgOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get bgOpen;
+
+  /// No description provided for @bgRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get bgRetry;
+
+  /// No description provided for @bgBackBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{While you were away, iOS kept downloading {name} ({size}). It\'s back at full speed.} other{While you were away, iOS kept downloading {count} downloads ({size}). They\'re back at full speed.}}'**
+  String bgBackBanner(int count, String name, String size);
+
+  /// No description provided for @bgRowState.
+  ///
+  /// In en, this message translates to:
+  /// **'Continues in the background'**
+  String get bgRowState;
+
+  /// No description provided for @bgSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads go on when you leave'**
+  String get bgSheetTitle;
+
+  /// No description provided for @bgSheetOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'With Ráfaga open, each file uses up to 16 connections: full speed.'**
+  String get bgSheetOpen;
+
+  /// No description provided for @bgSheetAway.
+  ///
+  /// In en, this message translates to:
+  /// **'When you leave or lock your iPhone, iOS keeps downloading, more slowly and when the system decides.'**
+  String get bgSheetAway;
+
+  /// No description provided for @bgSheetBack.
+  ///
+  /// In en, this message translates to:
+  /// **'When you\'re back, Ráfaga picks up where it was, at full speed again.'**
+  String get bgSheetBack;
+
+  /// No description provided for @bgSheetOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get bgSheetOk;
+
+  /// No description provided for @sharedAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added from Share: {name}} other{{count} downloads added from Share}}'**
+  String sharedAdded(int count, String name);
+
+  /// No description provided for @sharedAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add {link}'**
+  String sharedAddFailed(String link);
+
+  /// No description provided for @versionFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} for {platform}'**
+  String versionFor(String version, String platform);
+
+  /// No description provided for @developerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator and developer of Ráfaga'**
+  String get developerRole;
+
+  /// No description provided for @project.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get project;
+
+  /// No description provided for @privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacy;
+
+  /// No description provided for @privacySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No account, ads, analytics or telemetry. Your downloads, links and settings stay on your phone, and a download\'s cookies are erased when it completes. Ráfaga only connects to the sites you download from.'**
+  String get privacySummary;
+
+  /// No description provided for @privacyUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates asks GitHub, without sending any identifier.'**
+  String get privacyUpdates;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Full privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @madeWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with Rust and Flutter.'**
+  String get madeWith;
 }
 
 class _AppLocalizationsDelegate

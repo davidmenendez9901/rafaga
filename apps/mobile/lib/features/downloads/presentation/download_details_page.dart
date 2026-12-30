@@ -58,6 +58,17 @@ class DownloadDetailsView extends ConsumerWidget {
         ?.where((x) => x.id == id)
         .firstOrNull;
     if (d == null) return const SizedBox.shrink();
+    final files = ref.read(fileActionsProvider)(Theme.of(context).platform);
+    Future<void> run(
+      Future<bool> Function(String) action,
+      String failed,
+    ) async {
+      if (!await action(d.filePath) && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failed)));
+      }
+    }
+
     final running = d.status == DownloadStatus.downloading;
     final pct = d.progress;
     final color = statusColor(c, d.status);
@@ -122,21 +133,26 @@ class DownloadDetailsView extends ConsumerWidget {
                       fontFeatures: _tabular,
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    running
-                        ? l.timeLeft(
-                            formatEta(
-                              d.totalSize == null
-                                  ? null
-                                  : d.totalSize! - d.downloaded,
-                              d.speed,
-                            ),
-                          )
-                        : statusLabel(l, d.status),
-                    style: TextStyle(
-                      color: running ? c.textMuted : color,
-                      fontFeatures: _tabular,
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Text(
+                      running
+                          ? l.timeLeft(
+                              formatEta(
+                                d.totalSize == null
+                                    ? null
+                                    : d.totalSize! - d.downloaded,
+                                d.speed,
+                              ),
+                            )
+                          : downloadLabel(l, d),
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: running ? c.textMuted : color,
+                        fontFeatures: _tabular,
+                      ),
                     ),
                   ),
                 ],
@@ -148,7 +164,7 @@ class DownloadDetailsView extends ConsumerWidget {
                   value: pct ?? (running ? null : 0),
                   color: color,
                   minHeight: 6,
-                  semanticsLabel: statusLabel(l, d.status),
+                  semanticsLabel: downloadLabel(l, d),
                 ),
               ),
               if (d.segments.length > 1) ...[
@@ -231,6 +247,28 @@ class DownloadDetailsView extends ConsumerWidget {
             ),
           ],
         ),
+        if (files != null && d.filePath.isNotEmpty) ...[
+          const SizedBox(height: Space.s2),
+          SurfaceCard(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.folder_open_outlined),
+                  title: Text(l.showInFiles),
+                  onTap: () => run(files.showInFiles, l.filesCantOpen),
+                ),
+                if (d.status == DownloadStatus.completed) ...[
+                  const Divider(indent: Space.s4),
+                  ListTile(
+                    leading: const Icon(Icons.ios_share),
+                    title: Text(l.shareFile),
+                    onTap: () => run(files.share, l.shareCantOpen),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: Space.s2),
         SurfaceCard(
           child: Column(

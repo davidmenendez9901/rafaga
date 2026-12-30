@@ -125,6 +125,7 @@ Download _toDownload(engine.EngineDownload d) => Download(
   id: d.id,
   url: d.url,
   fileName: d.fileName,
+  filePath: d.filePath,
   totalSize: d.totalSize,
   downloaded: d.downloaded,
   status: switch (d.state) {
@@ -137,4 +138,5 @@ Download _toDownload(engine.EngineDownload d) => Download(
   error: d.error,
   speed: d.speed,
   segments: [for (final f in d.segments) f.toDouble()],
+  background: d.background,
 );

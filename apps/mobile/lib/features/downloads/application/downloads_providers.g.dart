@@ -106,6 +106,112 @@ final class DownloadsProvider
 
 String _$downloadsHash() => r'a10d6977a5aaf149e6fae65b1d1b66a187033d08';
 
+/// Files and the share sheet for this platform (tests override it).
+
+@ProviderFor(fileActions)
+final fileActionsProvider = FileActionsProvider._();
+
+/// Files and the share sheet for this platform (tests override it).
+
+final class FileActionsProvider
+    extends
+        $FunctionalProvider<
+          FileActions? Function(TargetPlatform),
+          FileActions? Function(TargetPlatform),
+          FileActions? Function(TargetPlatform)
+        >
+    with $Provider<FileActions? Function(TargetPlatform)> {
+  /// Files and the share sheet for this platform (tests override it).
+  FileActionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'fileActionsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$fileActionsHash();
+
+  @$internal
+  @override
+  $ProviderElement<FileActions? Function(TargetPlatform)> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  FileActions? Function(TargetPlatform) create(Ref ref) {
+    return fileActions(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FileActions? Function(TargetPlatform) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<FileActions? Function(TargetPlatform)>(value),
+    );
+  }
+}
+
+String _$fileActionsHash() => r'04789398935e8c604f7a07cd601ab9b36c476918';
+
+/// The notice for leaving with downloads running (tests override it).
+
+@ProviderFor(awayNotices)
+final awayNoticesProvider = AwayNoticesProvider._();
+
+/// The notice for leaving with downloads running (tests override it).
+
+final class AwayNoticesProvider
+    extends
+        $FunctionalProvider<
+          AwayNotices? Function(TargetPlatform),
+          AwayNotices? Function(TargetPlatform),
+          AwayNotices? Function(TargetPlatform)
+        >
+    with $Provider<AwayNotices? Function(TargetPlatform)> {
+  /// The notice for leaving with downloads running (tests override it).
+  AwayNoticesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'awayNoticesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$awayNoticesHash();
+
+  @$internal
+  @override
+  $ProviderElement<AwayNotices? Function(TargetPlatform)> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AwayNotices? Function(TargetPlatform) create(Ref ref) {
+    return awayNotices(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AwayNotices? Function(TargetPlatform) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<AwayNotices? Function(TargetPlatform)>(value),
+    );
+  }
+}
+
+String _$awayNoticesHash() => r'b585d2aa4e975725bfaab1027dba3714dc4dad83';
+
 /// Text shared from other apps, for the add sheet (tests override it).
 
 @ProviderFor(sharedTextSource)
@@ -157,6 +263,62 @@ final class SharedTextSourceProvider
 }
 
 String _$sharedTextSourceHash() => r'ebc8d62986816e3da3dae8396fc5919f676b5a01';
+
+/// iOS: links from the Share extension (tests override it).
+
+@ProviderFor(sharedInbox)
+final sharedInboxProvider = SharedInboxProvider._();
+
+/// iOS: links from the Share extension (tests override it).
+
+final class SharedInboxProvider
+    extends
+        $FunctionalProvider<
+          Future<List<String>> Function()? Function(TargetPlatform),
+          Future<List<String>> Function()? Function(TargetPlatform),
+          Future<List<String>> Function()? Function(TargetPlatform)
+        >
+    with $Provider<Future<List<String>> Function()? Function(TargetPlatform)> {
+  /// iOS: links from the Share extension (tests override it).
+  SharedInboxProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sharedInboxProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sharedInboxHash();
+
+  @$internal
+  @override
+  $ProviderElement<Future<List<String>> Function()? Function(TargetPlatform)>
+  $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+
+  @override
+  Future<List<String>> Function()? Function(TargetPlatform) create(Ref ref) {
+    return sharedInbox(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(
+    Future<List<String>> Function()? Function(TargetPlatform) value,
+  ) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<
+            Future<List<String>> Function()? Function(TargetPlatform)
+          >(value),
+    );
+  }
+}
+
+String _$sharedInboxHash() => r'68a92f1658527ecb20b14c5f5dc62dd50081a039';
 
 /// The notification center's history and whether any of it is new since
 /// the user last looked. Refreshed whenever the list changes, which is when

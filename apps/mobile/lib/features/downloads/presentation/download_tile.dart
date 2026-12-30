@@ -16,6 +16,10 @@ String statusLabel(AppLocalizations l, DownloadStatus s) => switch (s) {
   DownloadStatus.failed => l.statusFailed,
 };
 
+/// The row's status, or that iOS continues it in the background.
+String downloadLabel(AppLocalizations l, Download d) =>
+    d.background ? l.bgRowState : statusLabel(l, d.status);
+
 /// Colour of the progress bar and status label, as in the desktop rows.
 Color statusColor(RafagaColors c, DownloadStatus s) => switch (s) {
   DownloadStatus.completed => c.success,
@@ -80,6 +84,7 @@ class DownloadTile extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final c = context.colors;
     final repo = ref.read(downloadsRepositoryProvider);
+    final files = ref.read(fileActionsProvider)(Theme.of(context).platform);
     final d = download;
     final running = d.status == DownloadStatus.downloading;
     final active = d.canPause;
@@ -141,57 +146,88 @@ class DownloadTile extends ConsumerWidget {
                         value: pct ?? (running ? null : 0),
                         // The status for screen readers (the row only writes
                         // it when not downloading).
-                        semanticsLabel: statusLabel(l, d.status),
+                        semanticsLabel: downloadLabel(l, d),
                         color: statusColor(c, d.status),
                         minHeight: progressHeight,
                       ),
                     ),
                     const SizedBox(height: Space.s2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            sizes,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: meta,
+                    LayoutBuilder(
+                      builder: (context, box) => Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              sizes,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: meta,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: Space.s3),
-                        // While downloading the bar shows the status, so the
-                        // right side gives speed and time left instead.
-                        Text(
-                          running
-                              ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
-                              : statusLabel(l, d.status),
-                          style: meta.copyWith(
-                            color: switch (d.status) {
-                              DownloadStatus.completed => c.success,
-                              DownloadStatus.failed => c.danger,
-                              _ => c.textMuted,
-                            },
+                          const SizedBox(width: Space.s3),
+                          // While downloading the bar shows the status, so the
+                          // right side gives speed and time left instead. At
+                          // most 60 % of the row, so a narrow list (two panes)
+                          // cuts it rather than overflowing.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * 0.6,
+                            ),
+                            child: Text(
+                              running
+                                  ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
+                                  : downloadLabel(l, d),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: meta.copyWith(
+                                color: switch (d.status) {
+                                  _ when d.background => c.accent,
+                                  DownloadStatus.completed => c.success,
+                                  DownloadStatus.failed => c.danger,
+                                  _ => c.textMuted,
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              SizedBox(
-                width: 48,
-                child: d.status == DownloadStatus.completed
-                    ? null
-                    : IconButton(
-                        tooltip: active ? l.pause : l.resume,
-                        icon: Icon(
-                          active
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+              if (d.status == DownloadStatus.completed && files != null)
+                // iOS: a finished file opens in Quick Look (the redesign).
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.s3),
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+                      shape: const StadiumBorder(),
+                      foregroundColor: c.accent,
+                      backgroundColor: c.accent.withValues(alpha: 0.12),
+                    ),
+                    onPressed: d.filePath.isEmpty
+                        ? null
+                        : () => files.open(d.filePath),
+                    child: Text(l.openFile),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: 48,
+                  child: d.status == DownloadStatus.completed
+                      ? null
+                      : IconButton(
+                          tooltip: active ? l.pause : l.resume,
+                          icon: Icon(
+                            active
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          onPressed: () =>
+                              active ? repo.pause(d.id) : repo.resume(d.id),
                         ),
-                        onPressed: () =>
-                            active ? repo.pause(d.id) : repo.resume(d.id),
-                      ),
-              ),
+                ),
             ],
           ),
         ),

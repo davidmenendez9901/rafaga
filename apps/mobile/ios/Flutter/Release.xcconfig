@@ -1,2 +1,4 @@
 #include "Generated.xcconfig"
 #include "Rust.xcconfig"
+// Your Apple team, kept out of the repository (see Team.xcconfig.example).
+#include? "Team.xcconfig"

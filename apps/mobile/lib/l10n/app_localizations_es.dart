@@ -136,7 +136,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get about => 'Acerca de Ráfaga';
 
   @override
-  String get aboutTagline => 'Descargas rápidas, libre y de código abierto.';
+  String get aboutTagline => 'Gestor de descargas libre y de código abierto.';
 
   @override
   String get developer => 'Desarrollador';
@@ -158,7 +158,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get licenseNotice =>
-      'Software libre con licencia GPL-3.0 o posterior.';
+      'Software libre bajo la licencia GPL-3.0 o posterior.';
 
   @override
   String get linkFailed => 'No se pudo abrir el enlace.';
@@ -450,4 +450,231 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updateDownloadFailed => 'No se pudo descargar la actualización';
+
+  @override
+  String get welcomeTitle => 'Ráfaga en iPhone';
+
+  @override
+  String get welcomeIntro =>
+      'Casi todo funciona igual que en Android y en el ordenador. Esto es lo que cambia:';
+
+  @override
+  String get welcomeSpeedTitle => 'Máxima velocidad con la app abierta';
+
+  @override
+  String get welcomeSpeedBody =>
+      'Hasta 16 conexiones por archivo mientras Ráfaga está en pantalla.';
+
+  @override
+  String get welcomeAwayTitle => 'Al salir, sigue en segundo plano';
+
+  @override
+  String get welcomeAwayBody =>
+      'iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide. Al volver, Ráfaga continúa a toda velocidad.';
+
+  @override
+  String get welcomeTorrentsTitle => 'Sin torrents';
+
+  @override
+  String get welcomeTorrentsBody =>
+      'Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Android y para ordenador.';
+
+  @override
+  String get welcomeFilesTitle => 'Tus archivos, en la app Archivos';
+
+  @override
+  String get welcomeFilesBody =>
+      'En mi iPhone › Ráfaga, en lugar de una carpeta Descargas común.';
+
+  @override
+  String get welcomeStart => 'Empezar';
+
+  @override
+  String get welcomeAgainHint => 'Puedes volver a verlo en Ajustes.';
+
+  @override
+  String get showInFiles => 'Mostrar en Archivos';
+
+  @override
+  String get shareFile => 'Compartir';
+
+  @override
+  String get filesCantOpen => 'No se pudo abrir Archivos.';
+
+  @override
+  String get shareCantOpen => 'No se pudo compartir el archivo.';
+
+  @override
+  String get sectionFiles => 'Archivos';
+
+  @override
+  String get openFolderInFiles => 'Abrir carpeta en Archivos';
+
+  @override
+  String get filesHint =>
+      'Tus descargas están en Archivos › En mi iPhone › Ráfaga.';
+
+  @override
+  String get welcomeSettingsTile => 'Qué cambia en iPhone';
+
+  @override
+  String get awayTitle => 'Tus descargas te esperan';
+
+  @override
+  String awayBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas siguen cuando vuelvas a abrir Ráfaga.',
+      one: '$name sigue cuando vuelvas a abrir Ráfaga.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backBanner(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Mientras estabas fuera, iOS pausó $count descargas. Ya siguen descargando.',
+      one: 'Mientras estabas fuera, iOS pausó $name. Ya sigue descargando.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backBannerWhy => '¿Por qué?';
+
+  @override
+  String get closeNotice => 'Cerrar aviso';
+
+  @override
+  String get navCompletedShort => 'Listas';
+
+  @override
+  String get navFailedShort => 'Fallidas';
+
+  @override
+  String get swipeHint =>
+      'Desliza una descarga hacia la izquierda para pausarla o quitarla.';
+
+  @override
+  String get openFile => 'Abrir';
+
+  @override
+  String get stepLess => 'Menos';
+
+  @override
+  String get stepMore => 'Más';
+
+  @override
+  String get bgLeaveTitle => 'Ráfaga sigue descargando';
+
+  @override
+  String bgLeaveBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count descargas siguen en segundo plano, más despacio. Abre Ráfaga para ir a toda velocidad.',
+      one:
+          '$name sigue en segundo plano, más despacio. Abre Ráfaga para ir a toda velocidad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bgDone(String name) {
+    return '$name se descargó';
+  }
+
+  @override
+  String bgFailed(String name) {
+    return 'No se pudo terminar $name';
+  }
+
+  @override
+  String get bgOpen => 'Abrir';
+
+  @override
+  String get bgRetry => 'Reintentar';
+
+  @override
+  String bgBackBanner(int count, String name, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Mientras estabas fuera, iOS siguió descargando $count descargas ($size). Ya van a toda velocidad.',
+      one:
+          'Mientras estabas fuera, iOS siguió descargando $name ($size). Ya va a toda velocidad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bgRowState => 'Continúa en segundo plano';
+
+  @override
+  String get bgSheetTitle => 'Tus descargas siguen aunque salgas';
+
+  @override
+  String get bgSheetOpen =>
+      'Con Ráfaga abierta, cada archivo usa hasta 16 conexiones: la máxima velocidad.';
+
+  @override
+  String get bgSheetAway =>
+      'Al salir o bloquear el iPhone, iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide.';
+
+  @override
+  String get bgSheetBack =>
+      'Al volver, Ráfaga continúa desde donde iba, otra vez a toda velocidad.';
+
+  @override
+  String get bgSheetOk => 'Entendido';
+
+  @override
+  String sharedAdded(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count descargas añadidas desde Compartir',
+      one: 'Añadida desde Compartir: $name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sharedAddFailed(String link) {
+    return 'No se pudo añadir $link';
+  }
+
+  @override
+  String versionFor(String version, String platform) {
+    return 'Versión $version para $platform';
+  }
+
+  @override
+  String get developerRole => 'Creador y desarrollador de Ráfaga';
+
+  @override
+  String get project => 'Proyecto';
+
+  @override
+  String get privacy => 'Privacidad';
+
+  @override
+  String get privacySummary =>
+      'Sin cuentas, anuncios, analíticas ni telemetría. Tus descargas, enlaces y ajustes se quedan en tu teléfono, y las cookies de una descarga se borran al terminarla. Ráfaga solo se conecta a los sitios de los que descargas.';
+
+  @override
+  String get privacyUpdates =>
+      'Al buscar actualizaciones consulta GitHub, sin enviar ningún identificador.';
+
+  @override
+  String get privacyPolicy => 'Política de privacidad completa';
+
+  @override
+  String get madeWith => 'Hecho con Rust y Flutter.';
 }

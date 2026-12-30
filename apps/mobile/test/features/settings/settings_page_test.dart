@@ -39,6 +39,7 @@ void main() {
     await tester.pumpWidget(page());
     expect(find.text('NETWORK'), findsNothing);
     expect(find.text('Background downloads'), findsNothing);
+    await tester.scrollUntilVisible(find.text('About Ráfaga'), 100);
     expect(find.text('About Ráfaga'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
@@ -80,5 +81,22 @@ void main() {
     expect(AppSettings.localeFromSaved(saved['locale']), isNull);
     expect(AppSettings.themeFromSaved(null), ThemeMode.system);
     expect(AppSettings.themeFromSaved('nonsense'), ThemeMode.system);
+  });
+
+  testWidgets('on iOS the counts use steppers, not sliders', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    SettingsController.initial = const AppSettings(connections: 16);
+    await tester.pumpWidget(page());
+    expect(find.byType(Slider), findsNothing);
+    // At the maximum, "More" can't go further.
+    final more = find.ancestor(
+      of: find.byTooltip('More').first,
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(more.first).onPressed, isNull);
+    await tester.tap(find.byTooltip('Fewer').first);
+    await tester.pump();
+    expect(find.text('15'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

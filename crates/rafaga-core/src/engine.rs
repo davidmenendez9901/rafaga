@@ -845,12 +845,15 @@ fn check_unchanged(d: &Download, info: &RemoteInfo) -> Result<()> {
     Ok(())
 }
 
+/// What the engine says it is, unless a download carries the browser's.
+pub const USER_AGENT: &str = concat!("Rafaga/", env!("CARGO_PKG_VERSION"));
+
 /// HTTP client. HTTP/1.1 only (plan.md §2a): concurrent requests each get
 /// their own TCP connection, so N segments really use N connections.
 pub fn http_client(proxy: Option<&str>) -> Result<Client> {
     let mut builder = Client::builder()
         .http1_only()
-        .user_agent(concat!("Rafaga/", env!("CARGO_PKG_VERSION")))
+        .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(Duration::from_secs(60))
         .no_proxy();

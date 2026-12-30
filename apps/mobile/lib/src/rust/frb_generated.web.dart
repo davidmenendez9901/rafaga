@@ -43,10 +43,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineDownload dco_decode_engine_download(dynamic raw);
 
   @protected
+  EngineHandoff dco_decode_engine_handoff(dynamic raw);
+
+  @protected
   EngineNotice dco_decode_engine_notice(dynamic raw);
 
   @protected
+  EngineRange dco_decode_engine_range(dynamic raw);
+
+  @protected
   EngineState dco_decode_engine_state(dynamic raw);
+
+  @protected
+  EngineTakeBack dco_decode_engine_take_back(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
@@ -61,10 +70,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EngineDownload> dco_decode_list_engine_download(dynamic raw);
 
   @protected
+  List<EngineHandoff> dco_decode_list_engine_handoff(dynamic raw);
+
+  @protected
   List<EngineNotice> dco_decode_list_engine_notice(dynamic raw);
 
   @protected
+  List<EngineRange> dco_decode_list_engine_range(dynamic raw);
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
+
+  @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
@@ -107,10 +125,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineDownload sse_decode_engine_download(SseDeserializer deserializer);
 
   @protected
+  EngineHandoff sse_decode_engine_handoff(SseDeserializer deserializer);
+
+  @protected
   EngineNotice sse_decode_engine_notice(SseDeserializer deserializer);
 
   @protected
+  EngineRange sse_decode_engine_range(SseDeserializer deserializer);
+
+  @protected
   EngineState sse_decode_engine_state(SseDeserializer deserializer);
+
+  @protected
+  EngineTakeBack sse_decode_engine_take_back(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -127,12 +154,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<EngineHandoff> sse_decode_list_engine_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<EngineNotice> sse_decode_list_engine_notice(
     SseDeserializer deserializer,
   );
 
   @protected
+  List<EngineRange> sse_decode_list_engine_range(SseDeserializer deserializer);
+
+  @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
+
+  @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
@@ -186,10 +224,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_handoff(EngineHandoff self, SseSerializer serializer);
+
+  @protected
   void sse_encode_engine_notice(EngineNotice self, SseSerializer serializer);
 
   @protected
+  void sse_encode_engine_range(EngineRange self, SseSerializer serializer);
+
+  @protected
   void sse_encode_engine_state(EngineState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_engine_take_back(
+    EngineTakeBack self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
@@ -207,14 +257,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_engine_handoff(
+    List<EngineHandoff> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_engine_notice(
     List<EngineNotice> self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_engine_range(
+    List<EngineRange> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
     SseSerializer serializer,
   );
 
