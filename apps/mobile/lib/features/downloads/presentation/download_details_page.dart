@@ -145,7 +145,7 @@ class DownloadDetailsView extends ConsumerWidget {
                                 d.speed,
                               ),
                             )
-                          : statusLabel(l, d.status),
+                          : downloadLabel(l, d),
                       textAlign: TextAlign.end,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -164,7 +164,7 @@ class DownloadDetailsView extends ConsumerWidget {
                   value: pct ?? (running ? null : 0),
                   color: color,
                   minHeight: 6,
-                  semanticsLabel: statusLabel(l, d.status),
+                  semanticsLabel: downloadLabel(l, d),
                 ),
               ),
               if (d.segments.length > 1) ...[

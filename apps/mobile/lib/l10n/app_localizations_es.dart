@@ -466,11 +466,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Hasta 16 conexiones por archivo mientras Ráfaga está en pantalla.';
 
   @override
-  String get welcomeAwayTitle => 'Al salir, las descargas esperan';
+  String get welcomeAwayTitle => 'Al salir, sigue en segundo plano';
 
   @override
   String get welcomeAwayBody =>
-      'iOS no deja seguir descargando a una app que no está en pantalla. Al volver, Ráfaga continúa desde donde iba.';
+      'iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide. Al volver, Ráfaga continúa a toda velocidad.';
 
   @override
   String get welcomeTorrentsTitle => 'Sin torrents';
@@ -567,4 +567,70 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stepMore => 'Más';
+
+  @override
+  String get bgLeaveTitle => 'Ráfaga sigue descargando';
+
+  @override
+  String bgLeaveBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count descargas siguen en segundo plano, más despacio. Abre Ráfaga para ir a toda velocidad.',
+      one:
+          '$name sigue en segundo plano, más despacio. Abre Ráfaga para ir a toda velocidad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bgDone(String name) {
+    return '$name se descargó';
+  }
+
+  @override
+  String bgFailed(String name) {
+    return 'No se pudo terminar $name';
+  }
+
+  @override
+  String get bgOpen => 'Abrir';
+
+  @override
+  String get bgRetry => 'Reintentar';
+
+  @override
+  String bgBackBanner(int count, String name, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Mientras estabas fuera, iOS siguió descargando $count descargas ($size). Ya van a toda velocidad.',
+      one:
+          'Mientras estabas fuera, iOS siguió descargando $name ($size). Ya va a toda velocidad.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bgRowState => 'Continúa en segundo plano';
+
+  @override
+  String get bgSheetTitle => 'Tus descargas siguen aunque salgas';
+
+  @override
+  String get bgSheetOpen =>
+      'Con Ráfaga abierta, cada archivo usa hasta 16 conexiones: la máxima velocidad.';
+
+  @override
+  String get bgSheetAway =>
+      'Al salir o bloquear el iPhone, iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide.';
+
+  @override
+  String get bgSheetBack =>
+      'Al volver, Ráfaga continúa desde donde iba, otra vez a toda velocidad.';
+
+  @override
+  String get bgSheetOk => 'Entendido';
 }

@@ -15,6 +15,7 @@ import '../data/away_notices.dart';
 import '../domain/download.dart';
 import '../domain/downloads_repository.dart';
 import 'add_download_sheet.dart';
+import 'background_sheet.dart';
 import 'download_details_page.dart';
 import 'download_tile.dart';
 import 'format.dart';
@@ -70,13 +71,23 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   late final AppLifecycleListener _lifecycle;
   List<Download> _leftRunning = const [];
   List<Download> _back = const [];
+
+  /// Bytes iOS downloaded in the background while the app was away.
+  int _backBytes = 0;
   StreamSubscription<String>? _shares;
+  StreamSubscription<void>? _actions;
 
   @override
   void initState() {
     super.initState();
     _shares = ref.read(sharedTextSourceProvider)().listen(_onShared);
     _lifecycle = AppLifecycleListener(onHide: _leaving, onShow: _returning);
+    // A notification tapped before (it launched the app) or while it runs.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _actions = _away?.actions.listen((_) => _takeAction());
+      _takeAction();
+    });
   }
 
   bool get _ios => Theme.of(context).platform == TargetPlatform.iOS;
@@ -120,30 +131,72 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
 
   void _leaving() {
     final away = _away;
+    if (away == null) return;
     final running = [
       for (final d in ref.read(downloadsProvider).value ?? const <Download>[])
         if (d.canPause) d,
     ];
     _leftRunning = running;
-    if (away == null || running.isEmpty) return;
     final l = AppLocalizations.of(context);
+    // Always called: iOS holds the app awake until it is.
     away.leaving(
-      title: l.awayTitle,
-      body: l.awayBody(running.length, running.first.fileName),
+      (handedOff) => AwayTexts(
+        title: running.isEmpty
+            ? null
+            : handedOff.isNotEmpty
+            ? l.bgLeaveTitle
+            : l.awayTitle,
+        body: running.isEmpty
+            ? null
+            : handedOff.isNotEmpty
+            ? l.bgLeaveBody(handedOff.length, handedOff.first)
+            : l.awayBody(running.length, running.first.fileName),
+        done: l.bgDone('{name}'),
+        failed: l.bgFailed('{name}'),
+        open: l.bgOpen,
+        retry: l.bgRetry,
+      ),
     );
   }
 
-  void _returning() {
-    if (_leftRunning.isEmpty) return;
-    _away?.back();
-    if (_away != null) setState(() => _back = _leftRunning);
+  Future<void> _returning() async {
+    final away = _away;
+    if (away == null) return;
+    final back = await away.back();
+    if (!mounted || back == null) return;
+    final left = _leftRunning;
     _leftRunning = const [];
+    if (left.isEmpty) return;
+    setState(() {
+      _back = left;
+      _backBytes = back.bytes;
+    });
+  }
+
+  /// Open or Retry from a notification: the download's detail screen.
+  Future<void> _takeAction() async {
+    final action = await _away?.takeAction();
+    if (action == null || !mounted) return;
+    if (action.kind == AwayActionKind.retry) {
+      final d = ref
+          .read(downloadsProvider)
+          .value
+          ?.where((d) => d.id == action.id)
+          .firstOrNull;
+      if (d != null && d.status == DownloadStatus.failed) {
+        unawaited(ref.read(downloadsRepositoryProvider).resume(d.id));
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    showDownloadDetails(context, action.id);
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _shares?.cancel();
+    _actions?.cancel();
     super.dispose();
   }
 
@@ -168,13 +221,19 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         isScrollControlled: true,
         showDragHandle: true,
         builder: (_) => AddDownloadSheet(initialLink: link),
-      ).then((_) {
-        // With something to download, the notice for leaving may be needed:
-        // iOS asks the user once.
-        if (mounted &&
-            (ref.read(downloadsProvider).value?.isNotEmpty ?? false)) {
-          _away?.ask();
+      ).then((_) async {
+        if (!mounted ||
+            !(ref.read(downloadsProvider).value?.isNotEmpty ?? false)) {
+          return;
         }
+        // The first download on iPhone: what happens on leaving, once.
+        final settings = ref.read(settingsControllerProvider);
+        if (_away != null && settings.showBackgroundSheet) {
+          await showBackgroundSheet(context);
+          ref.read(settingsControllerProvider.notifier).backgroundSheetDone();
+        }
+        // Then iOS asks once whether Ráfaga may notify.
+        if (mounted) await _away?.ask();
       });
 
   /// Summary, filters and rows; with [onSelect], a tap selects the row for
@@ -191,6 +250,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         if (_back.isNotEmpty)
           _BackBanner(
             downloads: _back,
+            bytes: _backBytes,
             onClose: () => setState(() => _back = const []),
           ),
         (_ios ? _Segments.new : _FilterBar.new)(
@@ -606,9 +666,16 @@ class _TwoPane extends StatelessWidget {
 /// After leaving with downloads running: iOS paused them, and they go on
 /// now (the redesign's "Mientras estabas fuera…").
 class _BackBanner extends StatelessWidget {
-  const _BackBanner({required this.downloads, required this.onClose});
+  const _BackBanner({
+    required this.downloads,
+    required this.bytes,
+    required this.onClose,
+  });
 
   final List<Download> downloads;
+
+  /// Downloaded in the background meanwhile; 0: iOS paused them.
+  final int bytes;
   final VoidCallback onClose;
 
   @override
@@ -632,7 +699,13 @@ class _BackBanner extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: Space.s2),
-                child: Icon(Icons.bedtime_outlined, size: 20, color: c.accent),
+                child: Icon(
+                  bytes > 0
+                      ? Icons.cloud_download_outlined
+                      : Icons.bedtime_outlined,
+                  size: 20,
+                  color: c.accent,
+                ),
               ),
               const SizedBox(width: Space.s2),
               Expanded(
@@ -642,10 +715,16 @@ class _BackBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l.backBanner(
-                          downloads.length,
-                          downloads.first.fileName,
-                        ),
+                        bytes > 0
+                            ? l.bgBackBanner(
+                                downloads.length,
+                                downloads.first.fileName,
+                                formatBytes(bytes),
+                              )
+                            : l.backBanner(
+                                downloads.length,
+                                downloads.first.fileName,
+                              ),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(

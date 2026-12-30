@@ -75,6 +75,25 @@ Future<void> startEngine({
 Future<int> resumeInterrupted() =>
     RustLib.instance.api.crateApiResumeInterrupted();
 
+/// iOS: the app is leaving. Stops the downloads a background transfer can
+/// continue and returns their missing ranges (at most `max_range` bytes
+/// each). `allow_http` only for tests: iOS refuses plain HTTP.
+Future<List<EngineHandoff>> handOff({
+  required PlatformInt64 maxRange,
+  required bool allowHttp,
+}) => RustLib.instance.api.crateApiHandOff(
+  maxRange: maxRange,
+  allowHttp: allowHttp,
+);
+
+/// iOS: the app is back. `done`: segment ids whose background transfer
+/// wrote its bytes; `resume` continues the downloads with the engine (not
+/// when iOS launched the app in the background).
+Future<EngineTakeBack> takeBack({
+  required Int64List done,
+  required bool resume,
+}) => RustLib.instance.api.crateApiTakeBack(done: done, resume: resume);
+
 /// One row of the list (the Dart `Download`).
 class EngineDownload {
   final PlatformInt64 id;
@@ -95,6 +114,9 @@ class EngineDownload {
   /// Fill of each connection's range, 0.0–1.0, in file order.
   final Float32List segments;
 
+  /// Continues in iOS's background transfers until the app takes it back.
+  final bool background;
+
   const EngineDownload({
     required this.id,
     required this.url,
@@ -106,6 +128,7 @@ class EngineDownload {
     this.error,
     required this.speed,
     required this.segments,
+    required this.background,
   });
 
   @override
@@ -119,7 +142,8 @@ class EngineDownload {
       state.hashCode ^
       error.hashCode ^
       speed.hashCode ^
-      segments.hashCode;
+      segments.hashCode ^
+      background.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -135,7 +159,64 @@ class EngineDownload {
           state == other.state &&
           error == other.error &&
           speed == other.speed &&
-          segments == other.segments;
+          segments == other.segments &&
+          background == other.background;
+}
+
+/// A download handed to iOS's background transfers.
+class EngineHandoff {
+  final PlatformInt64 id;
+  final String url;
+  final String fileName;
+  final String filePath;
+  final PlatformInt64 totalSize;
+  final String? ifRange;
+  final String? referer;
+  final String? userAgent;
+  final String? cookies;
+  final List<EngineRange> ranges;
+
+  const EngineHandoff({
+    required this.id,
+    required this.url,
+    required this.fileName,
+    required this.filePath,
+    required this.totalSize,
+    this.ifRange,
+    this.referer,
+    this.userAgent,
+    this.cookies,
+    required this.ranges,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      url.hashCode ^
+      fileName.hashCode ^
+      filePath.hashCode ^
+      totalSize.hashCode ^
+      ifRange.hashCode ^
+      referer.hashCode ^
+      userAgent.hashCode ^
+      cookies.hashCode ^
+      ranges.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineHandoff &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          url == other.url &&
+          fileName == other.fileName &&
+          filePath == other.filePath &&
+          totalSize == other.totalSize &&
+          ifRange == other.ifRange &&
+          referer == other.referer &&
+          userAgent == other.userAgent &&
+          cookies == other.cookies &&
+          ranges == other.ranges;
 }
 
 /// One entry of the notification center (§6b).
@@ -187,5 +268,49 @@ class EngineNotice {
           failed == other.failed;
 }
 
+/// One byte range for an iOS background transfer (`end` inclusive).
+class EngineRange {
+  final PlatformInt64 segmentId;
+  final PlatformInt64 start;
+  final PlatformInt64 end;
+
+  const EngineRange({
+    required this.segmentId,
+    required this.start,
+    required this.end,
+  });
+
+  @override
+  int get hashCode => segmentId.hashCode ^ start.hashCode ^ end.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineRange &&
+          runtimeType == other.runtimeType &&
+          segmentId == other.segmentId &&
+          start == other.start &&
+          end == other.end;
+}
+
 /// Same states as the core's `Status` (the Dart `DownloadStatus`).
 enum EngineState { queued, downloading, paused, completed, failed }
+
+/// What came back from the background.
+class EngineTakeBack {
+  final Int64List ids;
+  final PlatformInt64 bytes;
+
+  const EngineTakeBack({required this.ids, required this.bytes});
+
+  @override
+  int get hashCode => ids.hashCode ^ bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineTakeBack &&
+          runtimeType == other.runtimeType &&
+          ids == other.ids &&
+          bytes == other.bytes;
+}

@@ -64,13 +64,16 @@ pub struct DownloadItem {
     /// How full each connection's byte range is (0.0–1.0), in file order:
     /// the detail screen's segment map. Empty for a single unsized stream.
     pub segments: Vec<f32>,
+    /// Handed to iOS's background transfers ([`Mobile::hand_off`]) and not
+    /// taken back yet.
+    pub background: bool,
 }
 
 impl DownloadItem {
     /// `wanted`: the download should be running but waits for the system
     /// (background job not started yet, Wi-Fi-only, charging-only), so a
     /// paused one shows as queued.
-    fn from_view(v: DownloadView, speed: u64, wanted: bool) -> Self {
+    fn from_view(v: DownloadView, speed: u64, wanted: bool, background: bool) -> Self {
         let state = match DownloadState::from(v.status) {
             DownloadState::Paused if wanted => DownloadState::Queued,
             s => s,
@@ -88,6 +91,7 @@ impl DownloadItem {
             .collect();
         Self {
             segments,
+            background,
             id: v.id,
             url: v.url,
             file_name: v.file_name,
@@ -116,6 +120,46 @@ const UI_PREFIX: &str = "mobile.ui.";
 /// `paused` in the database, so this marker is what tells "interrupted"
 /// apart from "paused by the user" after a restart or a reboot.
 const KEY_WANTED: &str = "mobile.wanted";
+/// Downloads handed to iOS's background transfers (comma-separated ids),
+/// kept until [`Mobile::take_back`] so a kill in the background loses
+/// nothing.
+const KEY_BACKGROUND: &str = "mobile.background";
+
+/// One byte range for a background transfer. It is a whole segment in the
+/// database, so finishing it means the segment is complete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandoffRange {
+    pub segment_id: i64,
+    pub start: u64,
+    /// Inclusive.
+    pub end: u64,
+}
+
+/// A download handed to iOS's background transfers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Handoff {
+    pub id: i64,
+    pub url: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub total_size: u64,
+    /// `If-Range` value: a strong ETag, else Last-Modified, so a changed
+    /// file answers 200 instead of mixing two versions.
+    pub if_range: Option<String>,
+    pub referer: Option<String>,
+    pub user_agent: Option<String>,
+    pub cookies: Option<String>,
+    pub ranges: Vec<HandoffRange>,
+}
+
+/// What [`Mobile::take_back`] found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TakeBack {
+    /// Downloads that were in the background.
+    pub ids: Vec<i64>,
+    /// Bytes the background transfers wrote.
+    pub bytes: u64,
+}
 
 /// What the background job shows and decides on (Kotlin reads it as JSON).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -138,6 +182,7 @@ pub struct Mobile {
     manager: Arc<Manager>,
     db: Arc<Db>,
     wanted: Arc<Mutex<BTreeSet<i64>>>,
+    background: Arc<Mutex<BTreeSet<i64>>>,
     download_dir: PathBuf,
     /// Latest speed per running download (the stored rows carry none).
     speeds: Arc<Mutex<HashMap<i64, u64>>>,
@@ -190,6 +235,14 @@ impl Mobile {
         });
         let wanted = Arc::new(Mutex::new(wanted));
         save_wanted(&db, &wanted.lock().unwrap_or_else(|e| e.into_inner()));
+        let background: BTreeSet<i64> = db
+            .get_setting(KEY_BACKGROUND)
+            .map_err(err)?
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|x| x.parse().ok())
+            .collect();
+        let background = Arc::new(Mutex::new(background));
         let engine = Engine::with_config(
             Arc::clone(&db),
             backend,
@@ -221,6 +274,7 @@ impl Mobile {
             manager,
             db,
             wanted,
+            background,
             download_dir: PathBuf::from(&config.download_dir),
             speeds,
         })
@@ -233,6 +287,11 @@ impl Mobile {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
+        let background = self
+            .background
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         Ok(self
             .manager
             .list()
@@ -241,7 +300,8 @@ impl Mobile {
             .map(|v| {
                 let speed = speeds.get(&v.id).copied().unwrap_or(0);
                 let w = wanted.contains(&v.id);
-                DownloadItem::from_view(v, speed, w)
+                let b = background.contains(&v.id);
+                DownloadItem::from_view(v, speed, w, b)
             })
             .collect())
     }
@@ -440,9 +500,11 @@ impl Mobile {
         let manager = Arc::clone(&self.manager);
         let speeds = Arc::clone(&self.speeds);
         let wanted = Arc::clone(&self.wanted);
+        let background = Arc::clone(&self.background);
         let snapshot = move || -> Vec<DownloadItem> {
             let speeds = speeds.lock().unwrap_or_else(|e| e.into_inner());
             let wanted = wanted.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let background = background.lock().unwrap_or_else(|e| e.into_inner()).clone();
             manager
                 .list()
                 .unwrap_or_default()
@@ -450,7 +512,8 @@ impl Mobile {
                 .map(|v| {
                     let speed = speeds.get(&v.id).copied().unwrap_or(0);
                     let w = wanted.contains(&v.id);
-                    DownloadItem::from_view(v, speed, w)
+                    let b = background.contains(&v.id);
+                    DownloadItem::from_view(v, speed, w, b)
                 })
                 .collect()
         };
@@ -487,6 +550,171 @@ impl Mobile {
         }
     }
 
+    /// iOS is about to suspend the app: stops the running HTTP downloads
+    /// that a background transfer can continue (byte ranges, known size;
+    /// `https` only unless `allow_http`, as iOS refuses plain HTTP) and
+    /// returns what is left of each, as ranges of at most `max_range`
+    /// bytes. Each range becomes its own segment, so a finished transfer
+    /// completes a segment and [`Self::take_back`] only has to credit it.
+    /// The downloads stay wanted; the others are left alone.
+    pub fn hand_off(&self, max_range: u64, allow_http: bool) -> Result<Vec<Handoff>, String> {
+        let max_range = max_range.max(1);
+        let wanted = self
+            .wanted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let db = self.manager.engine().db();
+        let mut out = Vec::new();
+        for d in db.list().map_err(err)? {
+            let scheme_ok =
+                d.url.starts_with("https://") || (allow_http && d.url.starts_with("http://"));
+            let Some(total) = d.total_size else { continue };
+            if !wanted.contains(&d.id)
+                || !self.manager.is_running(d.id)
+                || d.kind != rafaga_core::db::Kind::Http
+                || !d.accepts_ranges
+                || !scheme_ok
+                || total == 0
+            {
+                continue;
+            }
+            // Waits until the progress is saved; `wanted` is untouched.
+            self.rt.block_on(self.manager.pause(d.id)).map_err(err)?;
+            // Background transfers write at offsets into the file the
+            // engine preallocated; without it they have nowhere to go.
+            let len = std::fs::metadata(&d.file_path).map(|m| m.len()).ok();
+            if len != Some(total) {
+                continue;
+            }
+            let mut ranges = Vec::new();
+            for seg in db.segments(d.id).map_err(err)? {
+                let end = seg.end.unwrap_or(total - 1);
+                let from = seg.start + seg.downloaded;
+                if from > end {
+                    continue;
+                }
+                let mut id = seg.id;
+                if seg.downloaded > 0 {
+                    // The written prefix keeps the old row, now complete.
+                    id = db.split_segment(d.id, seg.id, from - 1, end).map_err(err)?;
+                }
+                let mut start = from;
+                while end - start + 1 > max_range {
+                    let next = db
+                        .split_segment(d.id, id, start + max_range - 1, end)
+                        .map_err(err)?;
+                    ranges.push(HandoffRange {
+                        segment_id: id,
+                        start,
+                        end: start + max_range - 1,
+                    });
+                    start += max_range;
+                    id = next;
+                }
+                ranges.push(HandoffRange {
+                    segment_id: id,
+                    start,
+                    end,
+                });
+            }
+            if ranges.is_empty() {
+                continue;
+            }
+            let if_range = d
+                .etag
+                .clone()
+                .filter(|e| !e.starts_with("W/"))
+                .or_else(|| d.last_modified.clone());
+            let file_name = d
+                .file_path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            out.push(Handoff {
+                id: d.id,
+                url: d.url,
+                file_name,
+                file_path: d.file_path.to_string_lossy().into_owned(),
+                total_size: total,
+                if_range,
+                referer: d.request.referer,
+                // The engine's own when the browser gave none: iOS's
+                // default ("… CFNetwork/… Darwin/…") is refused by some
+                // servers, and the same client should ask throughout.
+                user_agent: Some(
+                    d.request
+                        .user_agent
+                        .unwrap_or_else(|| rafaga_core::engine::USER_AGENT.to_string()),
+                ),
+                cookies: d.request.cookies,
+                ranges,
+            });
+        }
+        {
+            let mut b = self.background.lock().unwrap_or_else(|e| e.into_inner());
+            b.extend(out.iter().map(|h| h.id));
+            save_ids(&self.db, KEY_BACKGROUND, &b);
+        }
+        // The rows show "continues in the background".
+        for h in &out {
+            self.manager.engine().emit(Event::StatusChanged {
+                id: h.id,
+                status: Status::Paused,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The app is back: credits the segments whose background transfer
+    /// finished (`done`: segment ids; their bytes are already in the
+    /// file) and, with `resume`, continues the handed-off downloads with
+    /// the engine. Segment ids of other downloads are ignored.
+    pub fn take_back(&self, done: &[i64], resume: bool) -> Result<TakeBack, String> {
+        let ids: Vec<i64> = {
+            let mut b = self.background.lock().unwrap_or_else(|e| e.into_inner());
+            let ids = b.iter().copied().collect();
+            b.clear();
+            save_ids(&self.db, KEY_BACKGROUND, &b);
+            ids
+        };
+        let db = self.manager.engine().db();
+        let mut out = TakeBack::default();
+        for &id in &ids {
+            let Some(d) = db.get(id).map_err(err)? else {
+                continue;
+            };
+            let Some(total) = d.total_size else { continue };
+            let mut credit = Vec::new();
+            for seg in db.segments(id).map_err(err)? {
+                if done.contains(&seg.id) {
+                    let len = seg.end.unwrap_or(total - 1) - seg.start + 1;
+                    out.bytes += len.saturating_sub(seg.downloaded);
+                    credit.push((seg.id, len));
+                }
+            }
+            db.persist_progress(&credit).map_err(err)?;
+            out.ids.push(id);
+        }
+        let wanted = self
+            .wanted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let _rt = self.rt.enter();
+        for &id in &out.ids {
+            let status = db.get(id).map_err(err)?.map(|d| d.status);
+            if resume && wanted.contains(&id) && status == Some(Status::Paused) {
+                self.manager.start(id).map_err(err)?;
+            } else if let Some(status) = status {
+                self.manager
+                    .engine()
+                    .emit(Event::StatusChanged { id, status });
+            }
+        }
+        Ok(out)
+    }
+
     /// Saves progress and stops running downloads.
     pub fn shutdown(&self) {
         self.rt.block_on(self.manager.shutdown());
@@ -494,9 +722,13 @@ impl Mobile {
 }
 
 fn save_wanted(db: &Db, ids: &BTreeSet<i64>) {
+    save_ids(db, KEY_WANTED, ids);
+}
+
+fn save_ids(db: &Db, key: &str, ids: &BTreeSet<i64>) {
     let v: Vec<String> = ids.iter().map(i64::to_string).collect();
-    if let Err(e) = db.set_setting(KEY_WANTED, &v.join(",")) {
-        tracing::warn!(error = %e, "could not save the running downloads");
+    if let Err(e) = db.set_setting(key, &v.join(",")) {
+        tracing::warn!(error = %e, key, "could not save download ids");
     }
 }
 

@@ -45,7 +45,8 @@ void main() {
     expect(find.text('Ráfaga on iPhone'), findsOneWidget);
     expect(find.text('No torrents'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Get started'));
+    // Longer texts push the button below a lazily built list's end.
+    await tester.scrollUntilVisible(find.text('Get started'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();

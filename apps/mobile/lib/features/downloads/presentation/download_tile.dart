@@ -16,6 +16,10 @@ String statusLabel(AppLocalizations l, DownloadStatus s) => switch (s) {
   DownloadStatus.failed => l.statusFailed,
 };
 
+/// The row's status, or that iOS continues it in the background.
+String downloadLabel(AppLocalizations l, Download d) =>
+    d.background ? l.bgRowState : statusLabel(l, d.status);
+
 /// Colour of the progress bar and status label, as in the desktop rows.
 Color statusColor(RafagaColors c, DownloadStatus s) => switch (s) {
   DownloadStatus.completed => c.success,
@@ -142,7 +146,7 @@ class DownloadTile extends ConsumerWidget {
                         value: pct ?? (running ? null : 0),
                         // The status for screen readers (the row only writes
                         // it when not downloading).
-                        semanticsLabel: statusLabel(l, d.status),
+                        semanticsLabel: downloadLabel(l, d),
                         color: statusColor(c, d.status),
                         minHeight: progressHeight,
                       ),
@@ -171,11 +175,12 @@ class DownloadTile extends ConsumerWidget {
                             child: Text(
                               running
                                   ? '${l.perSecond(formatBytes(d.speed))} · ${formatEta(d.totalSize == null ? null : d.totalSize! - d.downloaded, d.speed)}'
-                                  : statusLabel(l, d.status),
+                                  : downloadLabel(l, d),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: meta.copyWith(
                                 color: switch (d.status) {
+                                  _ when d.background => c.accent,
                                   DownloadStatus.completed => c.success,
                                   DownloadStatus.failed => c.danger,
                                   _ => c.textMuted,

@@ -9,7 +9,34 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    // Reconnects to transfers still running from an earlier launch, so
+    // their events arrive.
+    _ = BackgroundTransfers.shared.session
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    handleEventsForBackgroundURLSession identifier: String,
+    completionHandler: @escaping () -> Void
+  ) {
+    guard identifier == BackgroundTransfers.identifier else {
+      super.application(
+        application, handleEventsForBackgroundURLSession: identifier,
+        completionHandler: completionHandler)
+      return
+    }
+    BackgroundTransfers.shared.eventsDone = completionHandler
+    _ = BackgroundTransfers.shared.session
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    AwayChannel.received(response)
+    completionHandler()
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -58,7 +85,7 @@ final class FilesChannel: NSObject, FlutterPlugin {
   }
 
   /// Only files under Documents (what Files shows as On My iPhone › Ráfaga).
-  private static func document(_ path: String) -> URL? {
+  static func document(_ path: String) -> URL? {
     guard
       let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     else { return nil }
@@ -139,16 +166,63 @@ extension FilesChannel: QLPreviewControllerDataSource {
   }
 }
 
-/// `rafaga/away` on iOS: iOS stops an app it no longer shows, so leaving
-/// with downloads running posts a local notification saying they wait, and
-/// coming back removes it. The text comes from Dart, in the app's language.
+/// `rafaga/away` on iOS: leaving and coming back. Leaving hands the
+/// running downloads to `BackgroundTransfers` and posts a notification
+/// (texts from Dart, in the app's language); coming back takes them back
+/// and removes it. Notification actions (Open, Retry) reach Dart through
+/// `takeAction`.
 final class AwayChannel: NSObject, FlutterPlugin {
   private static let id = "rafaga.away"
+  static var shared: AwayChannel?
+
+  private var channel: FlutterMethodChannel?
+  /// The last notification action tapped, until Dart takes it (static: a
+  /// tap can launch the app before the channel exists).
+  private static var pendingAction: [String: Any]?
+  /// Holds the app awake from leaving until Dart handed the downloads off.
+  private var leavingTask = UIBackgroundTaskIdentifier.invalid
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "rafaga/away", binaryMessenger: registrar.messenger())
-    registrar.addMethodCallDelegate(AwayChannel(), channel: channel)
+    let instance = AwayChannel()
+    instance.channel = channel
+    shared = instance
+    registrar.addMethodCallDelegate(instance, channel: channel)
+    NotificationCenter.default.addObserver(
+      instance, selector: #selector(didEnterBackground),
+      name: UIScene.didEnterBackgroundNotification, object: nil)
+  }
+
+  /// Dart's `onHide` runs after this returns, when iOS may already be
+  /// suspending us: ask for time now, give it back in `leaving`.
+  @objc private func didEnterBackground() {
+    guard leavingTask == .invalid else { return }
+    let app = UIApplication.shared
+    leavingTask = app.beginBackgroundTask { [weak self] in self?.endLeaving() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.endLeaving() }
+  }
+
+  private func endLeaving() {
+    guard leavingTask != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(leavingTask)
+    leavingTask = .invalid
+  }
+
+  /// A notification (or one of its actions) was tapped.
+  static func received(_ response: UNNotificationResponse) {
+    let info = response.notification.request.content.userInfo
+    guard let id = info["download"] as? NSNumber else { return }
+    let kind: String
+    switch response.actionIdentifier {
+    case "retry": kind = "retry"
+    case "open": kind = "open"
+    default:
+      kind = response.notification.request.content.categoryIdentifier == "rafaga.failed"
+        ? "retry" : "open"
+    }
+    pendingAction = ["kind": kind, "id": id]
+    shared?.channel?.invokeMethod("action", arguments: nil)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -160,33 +234,48 @@ final class AwayChannel: NSObject, FlutterPlugin {
         DispatchQueue.main.async { result(nil) }
       }
     case "leaving":
-      guard let args = call.arguments as? [String: Any],
-        let title = args["title"] as? String,
-        let body = args["body"] as? String
-      else {
+      let args = call.arguments as? [String: Any] ?? [:]
+      var texts: BackgroundTransfers.Texts?
+      if let t = args["texts"] as? [String: String], let done = t["done"],
+        let failed = t["failed"], let open = t["open"], let retry = t["retry"]
+      {
+        texts = .init(done: done, failed: failed, open: open, retry: retry)
+        BackgroundTransfers.registerCategories(texts!)
+      }
+      if let plan = args["plan"] as? [[String: Any]], !plan.isEmpty {
+        BackgroundTransfers.shared.start(plan: plan, texts: texts)
+      }
+      guard let title = args["title"] as? String, let body = args["body"] as? String else {
         result(nil)
+        endLeaving()
         return
       }
       let content = UNMutableNotificationContent()
       content.title = title
       content.body = body
-      // Asks for a moment to hand the request over before iOS suspends us.
-      let app = UIApplication.shared
-      var task = UIBackgroundTaskIdentifier.invalid
-      task = app.beginBackgroundTask { app.endBackgroundTask(task) }
-      center.add(UNNotificationRequest(identifier: Self.id, content: content, trigger: nil)) { _ in
+      center.add(UNNotificationRequest(identifier: Self.id, content: content, trigger: nil)) {
+        _ in
         DispatchQueue.main.async {
           result(nil)
-          app.endBackgroundTask(task)
+          self.endLeaving()
         }
       }
     case "back":
+      // Launched in the background for transfer events: leave them be.
+      guard UIApplication.shared.applicationState != .background else {
+        result(["active": false])
+        return
+      }
       center.removeDeliveredNotifications(withIdentifiers: [Self.id])
       center.removePendingNotificationRequests(withIdentifiers: [Self.id])
-      result(nil)
+      BackgroundTransfers.shared.takeBack { done in
+        result(["active": true, "done": done.map { NSNumber(value: $0) }])
+      }
+    case "takeAction":
+      result(Self.pendingAction)
+      Self.pendingAction = nil
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 }
-

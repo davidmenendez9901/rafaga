@@ -456,11 +456,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Up to 16 connections per file while Ráfaga is on screen.';
 
   @override
-  String get welcomeAwayTitle => 'Downloads wait while you\'re away';
+  String get welcomeAwayTitle => 'When you leave, it goes on in the background';
 
   @override
   String get welcomeAwayBody =>
-      'iOS doesn\'t let an app keep downloading when it isn\'t on screen. When you come back, Ráfaga picks up where it left off.';
+      'iOS keeps downloading, more slowly and when the system decides. When you\'re back, Ráfaga goes on at full speed.';
 
   @override
   String get welcomeTorrentsTitle => 'No torrents';
@@ -556,4 +556,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepMore => 'More';
+
+  @override
+  String get bgLeaveTitle => 'Ráfaga keeps downloading';
+
+  @override
+  String bgLeaveBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count downloads go on in the background, more slowly. Open Ráfaga for full speed.',
+      one:
+          '$name goes on in the background, more slowly. Open Ráfaga for full speed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bgDone(String name) {
+    return '$name downloaded';
+  }
+
+  @override
+  String bgFailed(String name) {
+    return '$name couldn\'t finish';
+  }
+
+  @override
+  String get bgOpen => 'Open';
+
+  @override
+  String get bgRetry => 'Retry';
+
+  @override
+  String bgBackBanner(int count, String name, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'While you were away, iOS kept downloading $count downloads ($size). They\'re back at full speed.',
+      one:
+          'While you were away, iOS kept downloading $name ($size). It\'s back at full speed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bgRowState => 'Continues in the background';
+
+  @override
+  String get bgSheetTitle => 'Your downloads go on when you leave';
+
+  @override
+  String get bgSheetOpen =>
+      'With Ráfaga open, each file uses up to 16 connections: full speed.';
+
+  @override
+  String get bgSheetAway =>
+      'When you leave or lock your iPhone, iOS keeps downloading, more slowly and when the system decides.';
+
+  @override
+  String get bgSheetBack =>
+      'When you\'re back, Ráfaga picks up where it was, at full speed again.';
+
+  @override
+  String get bgSheetOk => 'Got it';
 }

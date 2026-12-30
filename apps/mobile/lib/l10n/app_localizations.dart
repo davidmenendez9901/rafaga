@@ -908,13 +908,13 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeAwayTitle.
   ///
   /// In en, this message translates to:
-  /// **'Downloads wait while you\'re away'**
+  /// **'When you leave, it goes on in the background'**
   String get welcomeAwayTitle;
 
   /// No description provided for @welcomeAwayBody.
   ///
   /// In en, this message translates to:
-  /// **'iOS doesn\'t let an app keep downloading when it isn\'t on screen. When you come back, Ráfaga picks up where it left off.'**
+  /// **'iOS keeps downloading, more slowly and when the system decides. When you\'re back, Ráfaga goes on at full speed.'**
   String get welcomeAwayBody;
 
   /// No description provided for @welcomeTorrentsTitle.
@@ -1066,6 +1066,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get stepMore;
+
+  /// No description provided for @bgLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ráfaga keeps downloading'**
+  String get bgLeaveTitle;
+
+  /// No description provided for @bgLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{name} goes on in the background, more slowly. Open Ráfaga for full speed.} other{{count} downloads go on in the background, more slowly. Open Ráfaga for full speed.}}'**
+  String bgLeaveBody(int count, String name);
+
+  /// No description provided for @bgDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} downloaded'**
+  String bgDone(String name);
+
+  /// No description provided for @bgFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} couldn\'t finish'**
+  String bgFailed(String name);
+
+  /// No description provided for @bgOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get bgOpen;
+
+  /// No description provided for @bgRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get bgRetry;
+
+  /// No description provided for @bgBackBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{While you were away, iOS kept downloading {name} ({size}). It\'s back at full speed.} other{While you were away, iOS kept downloading {count} downloads ({size}). They\'re back at full speed.}}'**
+  String bgBackBanner(int count, String name, String size);
+
+  /// No description provided for @bgRowState.
+  ///
+  /// In en, this message translates to:
+  /// **'Continues in the background'**
+  String get bgRowState;
+
+  /// No description provided for @bgSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads go on when you leave'**
+  String get bgSheetTitle;
+
+  /// No description provided for @bgSheetOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'With Ráfaga open, each file uses up to 16 connections: full speed.'**
+  String get bgSheetOpen;
+
+  /// No description provided for @bgSheetAway.
+  ///
+  /// In en, this message translates to:
+  /// **'When you leave or lock your iPhone, iOS keeps downloading, more slowly and when the system decides.'**
+  String get bgSheetAway;
+
+  /// No description provided for @bgSheetBack.
+  ///
+  /// In en, this message translates to:
+  /// **'When you\'re back, Ráfaga picks up where it was, at full speed again.'**
+  String get bgSheetBack;
+
+  /// No description provided for @bgSheetOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get bgSheetOk;
 }
 
 class _AppLocalizationsDelegate

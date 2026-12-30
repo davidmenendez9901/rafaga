@@ -224,8 +224,8 @@
   "welcomeIntro": "Almost everything works as on Android and on your computer. Here is what changes:",
   "welcomeSpeedTitle": "Full speed with the app open",
   "welcomeSpeedBody": "Up to 16 connections per file while Ráfaga is on screen.",
-  "welcomeAwayTitle": "Downloads wait while you're away",
-  "welcomeAwayBody": "iOS doesn't let an app keep downloading when it isn't on screen. When you come back, Ráfaga picks up where it left off.",
+  "welcomeAwayTitle": "When you leave, it goes on in the background",
+  "welcomeAwayBody": "iOS keeps downloading, more slowly and when the system decides. When you're back, Ráfaga goes on at full speed.",
   "welcomeTorrentsTitle": "No torrents",
   "welcomeTorrentsBody": "Apple doesn't allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.",
   "welcomeFilesTitle": "Your files, in the Files app",
@@ -270,5 +270,55 @@
   "swipeHint": "Swipe a download to the left to pause or remove it.",
   "openFile": "Open",
   "stepLess": "Fewer",
-  "stepMore": "More"
+  "stepMore": "More",
+  "bgLeaveTitle": "Ráfaga keeps downloading",
+  "bgLeaveBody": "{count, plural, =1{{name} goes on in the background, more slowly. Open Ráfaga for full speed.} other{{count} downloads go on in the background, more slowly. Open Ráfaga for full speed.}}",
+  "bgDone": "{name} downloaded",
+  "bgFailed": "{name} couldn't finish",
+  "bgOpen": "Open",
+  "bgRetry": "Retry",
+  "bgBackBanner": "{count, plural, =1{While you were away, iOS kept downloading {name} ({size}). It's back at full speed.} other{While you were away, iOS kept downloading {count} downloads ({size}). They're back at full speed.}}",
+  "bgRowState": "Continues in the background",
+  "bgSheetTitle": "Your downloads go on when you leave",
+  "bgSheetOpen": "With Ráfaga open, each file uses up to 16 connections: full speed.",
+  "bgSheetAway": "When you leave or lock your iPhone, iOS keeps downloading, more slowly and when the system decides.",
+  "bgSheetBack": "When you're back, Ráfaga picks up where it was, at full speed again.",
+  "bgSheetOk": "Got it",
+  "@bgLeaveBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@bgBackBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@bgDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@bgFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

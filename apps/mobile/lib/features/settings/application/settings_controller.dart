@@ -56,6 +56,15 @@ class SettingsController extends _$SettingsController {
   /// Saved once the iPhone's first-run screen has been seen.
   static const welcomeKey = 'iphoneWelcomeSeen';
 
+  /// The sheet on background downloads was closed: shown only once.
+  void backgroundSheetDone() {
+    state = state.copyWith(showBackgroundSheet: false);
+    onUiChange?.call(backgroundSheetKey, '1');
+  }
+
+  /// Saved once the iPhone's sheet on background downloads has been seen.
+  static const backgroundSheetKey = 'iphoneBackgroundSeen';
+
   /// Set in `main` to pass Wi-Fi-only and charging-only to Android's
   /// background job. Null in tests.
   static void Function(AppSettings)? onConditionsChange;

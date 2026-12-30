@@ -28,6 +28,9 @@ abstract class AppSettings with _$AppSettings {
 
     /// The iPhone's first-run screen has not been seen yet.
     @Default(false) bool showWelcome,
+
+    /// iPhone: the sheet on background downloads has not been seen yet.
+    @Default(false) bool showBackgroundSheet,
   }) = _AppSettings;
 
   /// Theme from its saved name; the phone's setting for anything else.

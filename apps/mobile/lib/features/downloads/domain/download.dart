@@ -27,6 +27,10 @@ abstract class Download with _$Download {
 
     /// Fill of each connection's byte range (0.0–1.0), in file order.
     @Default(<double>[]) List<double> segments,
+
+    /// iOS: handed to the system's background transfers until the app
+    /// takes it back.
+    @Default(false) bool background,
   }) = _Download;
 
   /// 0.0–1.0, or null while the size is unknown.

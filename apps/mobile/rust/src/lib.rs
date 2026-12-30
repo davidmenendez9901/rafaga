@@ -21,4 +21,7 @@ pub mod mobile;
 pub mod notices;
 pub mod relocate;
 
-pub use mobile::{DownloadItem, DownloadState, Mobile, MobileConfig, global, init};
+pub use mobile::{
+    DownloadItem, DownloadState, Handoff, HandoffRange, Mobile, MobileConfig, TakeBack, global,
+    init,
+};

@@ -47,6 +47,35 @@ pub struct EngineDownload {
     pub speed: i64,
     /// Fill of each connection's range, 0.0–1.0, in file order.
     pub segments: Vec<f32>,
+    /// Continues in iOS's background transfers until the app takes it back.
+    pub background: bool,
+}
+
+/// One byte range for an iOS background transfer (`end` inclusive).
+pub struct EngineRange {
+    pub segment_id: i64,
+    pub start: i64,
+    pub end: i64,
+}
+
+/// A download handed to iOS's background transfers.
+pub struct EngineHandoff {
+    pub id: i64,
+    pub url: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub total_size: i64,
+    pub if_range: Option<String>,
+    pub referer: Option<String>,
+    pub user_agent: Option<String>,
+    pub cookies: Option<String>,
+    pub ranges: Vec<EngineRange>,
+}
+
+/// What came back from the background.
+pub struct EngineTakeBack {
+    pub ids: Vec<i64>,
+    pub bytes: i64,
 }
 
 fn to_i64(n: u64) -> i64 {
@@ -66,6 +95,7 @@ impl From<DownloadItem> for EngineDownload {
             error: d.error,
             speed: to_i64(d.speed),
             segments: d.segments,
+            background: d.background,
         }
     }
 }
@@ -191,4 +221,45 @@ pub fn resume_interrupted() -> Result<u32, String> {
     mobile::global()?
         .resume_interrupted()
         .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// iOS: the app is leaving. Stops the downloads a background transfer can
+/// continue and returns their missing ranges (at most `max_range` bytes
+/// each). `allow_http` only for tests: iOS refuses plain HTTP.
+pub fn hand_off(max_range: i64, allow_http: bool) -> Result<Vec<EngineHandoff>, String> {
+    let plan = mobile::global()?.hand_off(u64::try_from(max_range).unwrap_or(1), allow_http)?;
+    Ok(plan
+        .into_iter()
+        .map(|h| EngineHandoff {
+            id: h.id,
+            url: h.url,
+            file_name: h.file_name,
+            file_path: h.file_path,
+            total_size: to_i64(h.total_size),
+            if_range: h.if_range,
+            referer: h.referer,
+            user_agent: h.user_agent,
+            cookies: h.cookies,
+            ranges: h
+                .ranges
+                .into_iter()
+                .map(|r| EngineRange {
+                    segment_id: r.segment_id,
+                    start: to_i64(r.start),
+                    end: to_i64(r.end),
+                })
+                .collect(),
+        })
+        .collect())
+}
+
+/// iOS: the app is back. `done`: segment ids whose background transfer
+/// wrote its bytes; `resume` continues the downloads with the engine (not
+/// when iOS launched the app in the background).
+pub fn take_back(done: Vec<i64>, resume: bool) -> Result<EngineTakeBack, String> {
+    let t = mobile::global()?.take_back(&done, resume)?;
+    Ok(EngineTakeBack {
+        ids: t.ids,
+        bytes: to_i64(t.bytes),
+    })
 }

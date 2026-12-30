@@ -5,7 +5,7 @@
 
 ## Current position
 
-- **Sprint:** 22 — iOS app, **in progress (started 2026-12-29)**: done are the first-run screen, Show in Files / Share, two panes from 600 pt, and the leave notice and return banner (see Sprint history). Left: iOS look (large titles, "+" in the nav bar, swipe actions, grouped settings). Its AC needs a physical iPhone (see "Waiting on the user").
+- **Sprint:** 23 — Background transfers, Share extension and notifications, **in progress (started 2026-12-29)**: background hand-off, take-back, notifications and the explanation sheet are done (see Sprint history). Left: the Share extension. Sprint 22 is code complete; its AC and Sprint 23's need a physical iPhone (see "Waiting on the user").
 - **Previous:** 20 — Android self-update, backup and GitHub APK, **code complete 2026-12-29; AC waits on the user** (release key, then two real releases). Sprint 19 code complete, its real-phone AC waits on the user. Sprint 18 bridge and the desktop-matching UI are done. Telegram (14–16) is postponed by the user; Sprint 17 waits on a Windows machine and store accounts; Sprints 5–13 wait only on the user (see "Waiting on the user").
 - **Status:** Sprint 13 implemented (de3e3fb, e6388ae, 83711b4). Sprint 14 offline spike: 3e31979; 29a10ef verified it (libsql, `cargo deny`, one connection per DC), fixed the Sprint 13 review leftovers, and made the flaky dynamic-split test deterministic with the testkit `slow_from` option.
 - **Next step:**
@@ -189,6 +189,8 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 - **Sprint 19 checks only a device can do.** The emulator AVDs are all Android 37, so the Android 8–13 foreground-service fallback and MediaStore on Android 10 (API 29) are unverified (installing an older system image needs your OK). The AC's "longer than 6 hours is not killed" needs a multi-hour run, and OEM battery killers (Xiaomi, Samsung, Huawei) need those phones: best done on your own phone with a release build.
 (Things only the user can do or decide. The loop keeps working on everything else.)
 
+- **Sprint 23 AC: a physical iPhone, locked.** Start a 1 GB https download, lock the phone, wait: it should finish (notification "… se descargó" with Abrir), and opening Ráfaga mid-way should show "iOS siguió descargando … (size)" and go on at full speed. **Top risk:** the background tasks are created after the scene has gone to the background, and iOS marks them discretionary (`opt-in: 0` in the log) despite `isDiscretionary = false`; the simulator runs them at once, a phone on battery may wait for Wi-Fi and charging. If that happens on the device, the next step is to hand off from `sceneWillResignActive` (before leaving) instead.
+
 - **Sprint 22 AC: a physical iPhone.** Signing for a device needs your Apple team set in Xcode (Runner › Signing & Capabilities); I don't put `DEVELOPMENT_TEAM` in the repo or register App IDs without asking. Then check on the phone: Files › On My iPhone › Ráfaga shows the downloads; Show in Files and Share work; leaving with a download running posts "Tus descargas te esperan" and coming back shows the banner and resumes; the Duo (or landscape) shows two panes.
 
 - **Sprint 20: Android release key (≈5 min, only on your Mac; blocks the AC).** I don't create it or see its passwords. Run, outside the repo:
@@ -264,6 +266,14 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 ## Sprint history
 
 (Newest first. For each sprint: tasks done, AC result, deviations from plan, follow-ups.)
+
+### Sprint 23 — Background transfers, Share extension, notifications (in progress, 2026-12-29)
+- Background hand-off (iOS): on leaving, `Mobile::hand_off` pauses each running https download that has byte ranges, a size and a file of full length; it splits what is left into ranges of at most 16 MiB, each its own segment, and returns them with the download's `If-Range` (strong ETag, else Last-Modified). `BackgroundTransfers.swift` starts one background `URLSession` download task per range (4 per host) and, for each one, accepts only a 206 whose Content-Range matches; it writes the bytes at their offset, syncs and journals the segment id (`Application Support/background-transfers.json`). On return, `back` cancels the tasks, waits for their last events and `take_back` credits the finished segments; the engine continues with 16 connections. A cold start takes back before `resumeInterrupted`, and not at all when iOS launched the app in the background for transfer events (Swift then works without Dart: files, journal, notifications).
+- Notifications: "{name} se descargó" (Abrir → detail screen) and "No se pudo terminar {name}" (Reintentar → resume + detail), texts localized in Dart and passed at hand-off. A tap that launches the app is kept until Dart asks (`takeAction`).
+- Row state "Continúa en segundo plano"; a one-time sheet "Tus descargas siguen aunque salgas" (canvas iOSBackground) after the first add, before the notification permission prompt; the welcome screen and the leave notification now say downloads go on; the return banner says how much iOS downloaded.
+- Verified in the 18 Pro Max simulator against a local throttled Range server (`http://127.0.0.1`, hand-off of http allowed only in debug builds): 16 ranges done while backgrounded, the file is byte-identical to the source, the banner shows the size.
+- Found on the way: the default iOS User-Agent ("… CFNetwork/… Darwin/…") is refused by some servers (Hetzner's speed test drops the connection), so the hand-off sends the engine's own (`rafaga_core::engine::USER_AGENT`) unless the browser gave one.
+- **Deviations:** ranges still in flight when the app returns are lost and downloaded again by the engine (at most 16 MiB each); downloads queued but not running, plain http (release builds), and servers without byte ranges are not handed off and wait for the app; busy answers (408, 429, 5xx) and network errors leave the range for the engine, without marking the download failed. iOS delivers the session's events in batches, so the journal fills when the batch ends, not per range.
 
 ### Sprint 22 — iOS app (in progress, 2026-12-29)
 - 352f7fe: "Ráfaga en iPhone" first-run screen (`/welcome`, again from Settings as "Qué cambia en iPhone"). Wording is honest until Sprint 23: downloads wait while the app is away.
