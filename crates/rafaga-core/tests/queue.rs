@@ -230,21 +230,21 @@ async fn queue_finished_is_reported_once_and_not_after_a_pause() {
     .await;
     let tmp = tempfile::tempdir().unwrap();
     let m = manager();
-    // Hold the queue while adding: `add` probes the server first, and a
-    // 64 KiB local download can finish during the next probe, leaving the
-    // queue really idle for a moment (a correct "queue finished").
-    m.set_max_concurrent(0);
+    // Add them paused and start them together: `add` probes the server first,
+    // and a 64 KiB local download can finish during the next probe, leaving
+    // the queue really idle for a moment (a correct "queue finished").
+    m.set_max_concurrent(1);
     let mut rx = m.subscribe();
     for i in 0..3 {
         m.add(
             &server.url("q.bin"),
             &opts(tmp.path(), &format!("q{i}.bin")),
-            true,
+            false,
         )
         .await
         .unwrap();
     }
-    m.set_max_concurrent(1);
+    m.resume_all().unwrap();
     let mut finished = Vec::new();
     let mut completed = 0;
     tokio::time::timeout(Duration::from_secs(20), async {
