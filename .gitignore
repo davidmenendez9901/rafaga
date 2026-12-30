@@ -35,6 +35,7 @@ dist/
 
 # --- Tauri ---
 apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/licenses/
 
 # --- Flutter / Android ---
 apps/mobile/build/

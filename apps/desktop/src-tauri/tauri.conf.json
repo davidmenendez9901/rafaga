@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "app.rafaga.desktop",
   "build": {
-    "beforeDevCommand": "pnpm build:host && pnpm dev",
+    "beforeDevCommand": "pnpm build:host && pnpm build:licenses && pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build:host && pnpm build",
+    "beforeBuildCommand": "pnpm build:host && pnpm build:licenses && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {

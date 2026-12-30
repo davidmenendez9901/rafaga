@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, CATEGORIES, CATEGORY_FOLDER, type Category, type LoginItem, type NotifyPrefs, type Settings } from "../api";
+import { AboutFields } from "./AboutFields";
 import { Modal } from "./Modal";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { DataSaverFields } from "./DataSaverFields";
@@ -232,6 +233,7 @@ export function SettingsDialog(props: { settings: Settings; onCancel: () => void
             </label>
           </fieldset>
         )}
+        <AboutFields />
         {error && <p className="error-text">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={props.onCancel}>

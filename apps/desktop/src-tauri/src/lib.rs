@@ -1,5 +1,6 @@
 //! Ráfaga desktop app: a Tauri shell around `rafaga_core::Manager`.
 
+mod about;
 mod commands;
 mod datasaver;
 mod ipc;
@@ -229,6 +230,7 @@ pub fn run() {
             commands::set_torrent_files,
             commands::set_torrent_in_order,
             commands::open_torrent_file,
+            about::open_about,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Ráfaga app");
