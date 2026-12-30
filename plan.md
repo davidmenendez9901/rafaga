@@ -320,7 +320,7 @@ Sprints are 2 weeks. Each sprint lists tasks and acceptance criteria (AC).
 
 **Sprint 17 — Windows release**
 - [ ] Windows pass: manual test of every desktop feature on Windows 11 (sleep prevention, quarantine equivalent via Mark-of-the-Web, launch at login, notifications, tray).
-- [ ] CI builds `.msi`; Windows code signing (evaluate Azure Trusted Signing); submit builds to Microsoft for false-positive review.
+- [ ] CI builds `.msi`; Windows code signing (evaluate Azure Trusted Signing); submit builds to Microsoft for false-positive review. **Decided 2026-12-30: the first releases ship unsigned (no paid certificate for now); signing comes later.** The updater signature (minisign, free) still protects updates.
 - [ ] `rafaga-host` registration for Chrome and Edge on Windows (registry keys).
 - [ ] Firefox extension: Native Messaging host manifest on macOS and Windows; AMO signing and listing.
 - [ ] Edge Add-ons listing.

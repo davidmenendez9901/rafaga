@@ -257,6 +257,8 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 
 ## Standing decisions
 
+- **Windows ships unsigned for now (author, 2026-12-30).** No paid code-signing certificate yet: the MSIs go out unsigned, SmartScreen warns on first run (landing explains More info › Run anyway). Updates stay protected by the Tauri updater signature. Revisit Azure Trusted Signing or a certificate later; do not ask again before then.
+
 - **Versions: one place per product, never in code.** Desktop app, CLI, host and engine: `[workspace.package] version` in `Cargo.toml` (Tauri falls back to it when `tauri.conf.json` has no version — checked 2026-12-30 by building with 0.1.99; `release-mac.sh`, `release-windows.ps1` and `release.yml` read it there). Phone apps: `version:` in `apps/mobile/pubspec.yaml` (Android `versionName/Code`, iOS and the Share extension through `FLUTTER_BUILD_NAME/NUMBER`, About via `package_info_plus`). Browser extension: `extension/package.json` (written into every manifest by `scripts/manifest.mjs`; stores need their own bumps). Safari appex: `release-mac.sh` passes the desktop version. The User-Agent says the engine's version (`Rafaga/<workspace version>`), also on phones.
 
 - 2026-12-18 — Delivery order: macOS first (Stage A, Sprints 1–13), then Stage B (see plan.md §1, §6a).
