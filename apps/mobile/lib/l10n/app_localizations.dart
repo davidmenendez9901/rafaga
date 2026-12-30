@@ -926,7 +926,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeTorrentsBody.
   ///
   /// In en, this message translates to:
-  /// **'Apple doesn\'t allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.'**
+  /// **'Apple doesn\'t allow torrent apps on the App Store. You have them in Ráfaga for Mac and Windows.'**
   String get welcomeTorrentsBody;
 
   /// No description provided for @welcomeFilesTitle.

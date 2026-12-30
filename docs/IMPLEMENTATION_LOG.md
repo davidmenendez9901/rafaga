@@ -207,6 +207,8 @@ Next: the iOS items above, then Sprint 20 per plan.md; real-phone AC from Sprint
 
 ## Waiting on the user
 
+- **Landing screenshots (later, author asked to note it 2026-12-30).** Add an "Así se ve / How it looks" section under the hero, keeping the segment card: one Mac screenshot with downloads in progress and one iPhone screenshot (reuse the App Store ones), light and dark (`<picture>` + `prefers-color-scheme`), WebP with width/height and alt text, sample downloads only (Ubuntu ISO, test files), no personal names or paths. Show them to the author before publishing.
+
 - **Sprint 19 checks only a device can do.** The emulator AVDs are all Android 37, so the Android 8–13 foreground-service fallback and MediaStore on Android 10 (API 29) are unverified (installing an older system image needs your OK). The AC's "longer than 6 hours is not killed" needs a multi-hour run, and OEM battery killers (Xiaomi, Samsung, Huawei) need those phones: best done on your own phone with a release build.
 (Things only the user can do or decide. The loop keeps working on everything else.)
 

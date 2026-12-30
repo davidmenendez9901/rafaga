@@ -477,7 +477,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get welcomeTorrentsBody =>
-      'Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Android y para ordenador.';
+      'Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Mac y Windows.';
 
   @override
   String get welcomeFilesTitle => 'Tus archivos, en la app Archivos';

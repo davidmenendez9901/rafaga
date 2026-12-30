@@ -138,7 +138,7 @@
   "welcomeAwayTitle": "Al salir, sigue en segundo plano",
   "welcomeAwayBody": "iOS se encarga de seguir descargando, más despacio y cuando el sistema lo decide. Al volver, Ráfaga continúa a toda velocidad.",
   "welcomeTorrentsTitle": "Sin torrents",
-  "welcomeTorrentsBody": "Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Android y para ordenador.",
+  "welcomeTorrentsBody": "Apple no admite apps de torrents en la App Store. Los tienes en Ráfaga para Mac y Windows.",
   "welcomeFilesTitle": "Tus archivos, en la app Archivos",
   "welcomeFilesBody": "En mi iPhone › Ráfaga, en lugar de una carpeta Descargas común.",
   "welcomeStart": "Empezar",

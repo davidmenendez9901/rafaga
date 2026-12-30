@@ -227,7 +227,7 @@
   "welcomeAwayTitle": "When you leave, it goes on in the background",
   "welcomeAwayBody": "iOS keeps downloading, more slowly and when the system decides. When you're back, Ráfaga goes on at full speed.",
   "welcomeTorrentsTitle": "No torrents",
-  "welcomeTorrentsBody": "Apple doesn't allow torrent apps on the App Store. You have them in Ráfaga for Android and for computers.",
+  "welcomeTorrentsBody": "Apple doesn't allow torrent apps on the App Store. You have them in Ráfaga for Mac and Windows.",
   "welcomeFilesTitle": "Your files, in the Files app",
   "welcomeFilesBody": "On My iPhone › Ráfaga, instead of a shared Downloads folder.",
   "welcomeStart": "Get started",
